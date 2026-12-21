@@ -1,0 +1,56 @@
+/**
+ * `createVitestConfig`: Vitest with V8 coverage reported (not gated) over
+ * `src/` on every run; `app` runs in jsdom and covers `.tsx`. The repo's
+ * own options merge over it. Loaded by Vitest, so it imports `vitest` (a peer).
+ *
+ * @module
+ */
+import { defineConfig, mergeConfig, type ViteUserConfig } from 'vitest/config';
+
+import type { Kind } from '../detect/schema.ts';
+import { resolveKinds } from './kinds.ts';
+
+/** Options for {@link createVitestConfig}: the kinds, then any Vitest config, merged over the preset. */
+export type VitestOptions = ViteUserConfig & {
+  /** The package's kinds; `app` runs in jsdom and covers `.tsx`. Detected from the package at `root` (the current directory by default) when absent. */
+  kinds?: Kind[];
+};
+
+/**
+ * Build a package's Vitest config.
+ *
+ * @param options - `kinds`, and Vitest config merged over the preset with
+ * Vitest's `mergeConfig` (objects merge, arrays concatenate).
+ * @returns The Vitest config.
+ * @throws Error on an unknown kind, or no `package.json` to detect kinds from.
+ *
+ * @example
+ * ```ts
+ * export default createVitestConfig({ test: { testTimeout: 10_000 } });
+ * ```
+ */
+export const createVitestConfig = async (
+  options: VitestOptions = {},
+): Promise<ViteUserConfig> => {
+  const { kinds: given, ...rest } = options;
+  const kinds = await resolveKinds(
+    given,
+    'createVitestConfig',
+    rest.root ?? process.cwd(),
+  );
+  const app = kinds.includes('app');
+  const sources = app ? 'src/**/*.{ts,tsx}' : 'src/**/*.ts';
+  const preset = defineConfig({
+    test: {
+      environment: app ? 'jsdom' : 'node',
+      coverage: {
+        enabled: true,
+        provider: 'v8',
+        reporter: ['text', 'lcov'],
+        include: [sources],
+        exclude: [sources.replace('*.', '*.test.')],
+      },
+    },
+  });
+  return mergeConfig(preset, rest);
+};

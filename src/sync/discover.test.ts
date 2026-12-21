@@ -2,9 +2,9 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { testLayer } from '../testing/layer';
-import { useTempRepos } from '../testing/tempRepo';
-import { discoverTemplates, toLf } from './discover';
+import { testLayer } from '../testing/layer.ts';
+import { useTempRepos } from '../testing/tempRepo.ts';
+import { discoverTemplates, toLf } from './discover.ts';
 
 const repo = useTempRepos();
 

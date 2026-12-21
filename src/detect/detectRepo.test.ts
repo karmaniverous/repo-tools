@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { useTempRepos } from '../testing/tempRepo';
-import { detectRepo } from './detectRepo';
-import { detectionSchema } from './schema';
+import { useTempRepos } from '../testing/tempRepo.ts';
+import { detectRepo } from './detectRepo.ts';
+import { detectionSchema } from './schema.ts';
 
 const repo = useTempRepos();
 

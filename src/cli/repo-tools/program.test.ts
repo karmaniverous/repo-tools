@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { version } from '../../../package.json';
-import { useTempRepos } from '../../testing/tempRepo';
-import { createProgram } from './program';
+import { useTempRepos } from '../../testing/tempRepo.ts';
+import { createProgram } from './program.ts';
 
 const repo = useTempRepos();
 

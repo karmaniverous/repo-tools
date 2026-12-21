@@ -3,14 +3,14 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { useTempRepos } from '../testing/tempRepo';
-import { defineExtension } from './extension';
-import { checkExtensions } from './loadCatalog';
-import { syncRepo } from './syncRepo';
+import { useTempRepos } from '../testing/tempRepo.ts';
+import { defineExtension } from './extension.ts';
+import { checkExtensions } from './loadCatalog.ts';
+import { syncRepo } from './syncRepo.ts';
 
 const repo = useTempRepos();
 
-/** A fixture extender, as service-tools would declare itself. */
+/** A fixture extender, declared as a real extender would declare itself. */
 const extender = defineExtension({
   name: 'fixture-extender',
   templates: join(import.meta.dirname, '__fixtures__', 'extender', 'templates'),

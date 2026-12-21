@@ -1,0 +1,120 @@
+/**
+ * `createKnipConfig`: a knip config for every package Detection finds, so a
+ * workspaces repo needs no entry per package. Each workspace's entry and
+ * project globs are kept only when they match a file (knip hints at any
+ * that don't); the repo's overrides then merge in, workspace by workspace.
+ * Reads the file system.
+ *
+ * @module
+ */
+import { glob } from 'glob';
+import type { KnipConfig } from 'knip';
+import { z } from 'zod';
+
+import { detectRepo } from '../detect/detectRepo.ts';
+import type { DetectedPackage } from '../detect/schema.ts';
+import { parseOrThrow } from '../util/parseOrThrow.ts';
+
+/** One knip workspace's settings: knip's own shape, left loose. */
+const workspaceSchema = z.record(z.string(), z.unknown());
+
+/** Options for {@link createKnipConfig}. */
+export const knipOptionsSchema = z.strictObject({
+  /** The repo root; the current directory by default. */
+  root: z.string().default('.'),
+  /** Settings per workspace directory (`.` for the root), merged over the generated ones: arrays join, other values replace. */
+  overrides: z.record(z.string(), workspaceSchema).default({}),
+});
+
+/** Options for {@link createKnipConfig}, as written. */
+export type KnipOptions = z.input<typeof knipOptionsSchema>;
+
+type Workspace = z.infer<typeof workspaceSchema>;
+
+/** Entry candidates: the package entry, each CLI, and an app's `main`. */
+const entryGlobs = ['src/index.{ts,tsx}', 'src/cli/*/index.ts', 'src/main.tsx'];
+
+/** Project candidates: every source file, and root config files. */
+const projectGlobs = ['src/**/*.{ts,tsx}', '*.{ts,mts,cts}'];
+
+/** The globs that match at least one file under `cwd`. */
+const matching = async (globs: string[], cwd: string): Promise<string[]> => {
+  const found = await Promise.all(
+    globs.map(async (pattern) => {
+      const files = await glob(pattern, { cwd, ignore: 'node_modules/**' });
+      return files.length > 0 ? pattern : undefined;
+    }),
+  );
+  return found.filter((pattern) => pattern !== undefined);
+};
+
+const generated = async (root: string, pkg: DetectedPackage) => {
+  const cwd = `${root}/${pkg.dir}`;
+  const workspace: Workspace = {};
+  const entry = await matching(entryGlobs, cwd);
+  const project = await matching(projectGlobs, cwd);
+  if (entry.length > 0) workspace.entry = entry;
+  if (project.length > 0) workspace.project = project;
+  return workspace;
+};
+
+const isList = (value: unknown): value is unknown[] => Array.isArray(value);
+
+/** `override` over `base`: arrays join without repeats, other values replace. */
+const merge = (base: Workspace, override: Workspace = {}): Workspace => {
+  const merged = { ...base };
+  for (const [key, value] of Object.entries(override)) {
+    const current = merged[key];
+    if (isList(current) && isList(value)) {
+      const joined: unknown[] = [...current, ...value];
+      merged[key] = [...new Set(joined)];
+    } else merged[key] = value;
+  }
+  return merged;
+};
+
+/**
+ * Build a repo's knip config from what Detection finds.
+ *
+ * @param options - The repo root and per-workspace overrides.
+ * @returns The knip config: one workspace in the `root` shape, the root and every package in the `workspaces` shape.
+ * @throws Error on an unknown option, or an override for a workspace that doesn't exist.
+ *
+ * @example
+ * ```ts
+ * export default () => createKnipConfig({ overrides: { '.': { entry: ['scripts/*.ts'] } } });
+ * ```
+ */
+export const createKnipConfig = async (
+  options: KnipOptions = {},
+): Promise<KnipConfig> => {
+  const { root, overrides } = parseOrThrow(
+    knipOptionsSchema,
+    options,
+    'createKnipConfig',
+  );
+  const detection = await detectRepo(root);
+  const packages = detection.packages.filter((pkg) => !pkg.template);
+  const dirs = new Set(['.', ...packages.map((pkg) => pkg.dir)]);
+  const unknown = Object.keys(overrides).filter((dir) => !dirs.has(dir));
+  if (unknown.length > 0)
+    throw new Error(`createKnipConfig: no workspace at ${unknown.join(', ')}`);
+
+  const workspaces: Record<string, Workspace> = {};
+  if (detection.shape === 'workspaces')
+    workspaces['.'] = merge(
+      await generated(detection.root, {
+        dir: '.',
+        kinds: [],
+        bin: false,
+        template: false,
+      }),
+      overrides['.'],
+    );
+  for (const pkg of packages)
+    workspaces[pkg.dir] = merge(
+      await generated(detection.root, pkg),
+      overrides[pkg.dir],
+    );
+  return detection.shape === 'root' ? workspaces['.'] : { workspaces };
+};

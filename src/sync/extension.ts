@@ -1,5 +1,5 @@
 /**
- * The extension API: an extender (such as `service-tools`) adds a
+ * The extension API: an extender (a package that builds on repo-tools) adds a
  * templates folder layered after `repo-tools`' own, may replace named whole
  * files at the same path, and supplies its own tokens.
  *
@@ -9,8 +9,8 @@ import { isAbsolute, join } from 'node:path';
 
 import { z } from 'zod';
 
-import { findPackageRoot } from './packageRoot';
-import { builtInTokens, tokenNamePattern } from './tokens';
+import { findPackageRoot } from './packageRoot.ts';
+import { builtInTokens, tokenNamePattern } from './tokens.ts';
 
 /** An extension, as an extender declares it. */
 export const extensionSchema = z.object({

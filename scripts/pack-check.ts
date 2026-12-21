@@ -2,12 +2,12 @@
  * Pack check: packs this package, installs the tarball into a scratch
  * consumer, and proves its contents (every template included), its
  * `repo-tools` bin (`sync` then a clean `sync --check` in a fresh repo), its
- * runtime entry and its types under a strict consumer `tsc`. Needs `npm run build` first;
- * writes only to a temp directory, which it removes.
+ * runtime entry, its types under a strict consumer `tsc`, and its presets in
+ * a synced repo. Needs `npm run build` first; writes only to a temp
+ * directory, which it removes.
  *
  * @module
  */
-import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import {
   mkdir,
@@ -18,40 +18,14 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join, relative, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
 import { z } from 'zod';
 
+import { exec, fail, indent, node, npm, step } from './pack/exec.ts';
+import { provePresets } from './pack/presets.ts';
+
 const repoRoot = resolve(import.meta.dirname, '..');
-
-const fail = (message: string): never => {
-  throw new Error(`pack check: ${message}`);
-};
-
-const step = (message: string) => {
-  console.log(`pack check: ${message}`);
-};
-
-/** Run a program with no shell, returning its stdout. */
-const run = (file: string, args: string[], cwd: string): string =>
-  execFileSync(file, args, {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-
-/** npm's own CLI, so npm runs without a shell on every OS; `npm run` sets it. */
-const npmCli = process.env.npm_execpath ?? '';
-if (basename(npmCli) !== 'npm-cli.js')
-  fail('run this script through npm run pack:check');
-
-/** Run npm with `args`, returning its stdout. */
-const npm = (args: string[], cwd: string): string =>
-  run(process.execPath, [npmCli, ...args], cwd);
-
-/** Run Node with `args`, returning its stdout. */
-const node = (args: string[], cwd: string): string =>
-  run(process.execPath, args, cwd);
 
 const packOutputSchema = z.tuple([
   z.object({
@@ -168,13 +142,10 @@ const main = async () => {
     );
     step('installed the tarball');
 
-    const reported = npm(
-      ['exec', '--no', '--', 'repo-tools', '--version'],
-      consumer,
-    ).trim();
+    const reported = exec('repo-tools', ['--version'], consumer).trim();
     if (reported !== version)
       fail(`bin reports ${reported}, package is ${version}`);
-    npm(['exec', '--no', '--', 'repo-tools', '--help'], consumer);
+    exec('repo-tools', ['--help'], consumer);
     step(`bin runs (version ${reported})`);
 
     const fresh = join(scratch, 'fresh');
@@ -194,15 +165,11 @@ const main = async () => {
       'index.js',
     );
     node([bin, 'sync'], fresh);
-    console.log(
-      node([bin, 'sync', '--check'], fresh).trimEnd().replace(/^/gm, '  '),
-    );
+    console.log(indent(node([bin, 'sync', '--check'], fresh)));
     step('installed bin syncs a fresh repo and its --check is clean');
 
     await writeFile(join(consumer, 'check.mjs'), consumerScript);
-    console.log(
-      node(['check.mjs', repoRoot], consumer).trimEnd().replace(/^/gm, '  '),
-    );
+    console.log(indent(node(['check.mjs', repoRoot], consumer)));
     step('runtime entry imports and detects');
 
     await writeFile(join(consumer, 'index.ts'), consumerTypes);
@@ -215,6 +182,11 @@ const main = async () => {
       consumer,
     );
     step('strict consumer typecheck passes');
+
+    await provePresets(join(scratch, 'presets'), {
+      repoRoot,
+      tarball: join(scratch, packed.filename),
+    });
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

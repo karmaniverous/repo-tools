@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCatalog, selectFor } from './catalog';
-import type { Template } from './discover';
-import type { Extension } from './extension';
-import type { Folder } from './folders';
+import { buildCatalog, selectFor } from './catalog.ts';
+import type { Template } from './discover.ts';
+import type { Extension } from './extension.ts';
+import type { Folder } from './folders.ts';
 
 const layer = (name: string, replaces: string[] = []): Extension => ({
   name,

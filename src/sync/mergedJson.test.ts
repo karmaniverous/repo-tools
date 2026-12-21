@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mergeJson } from './mergedJson';
+import { mergeJson } from './mergedJson.ts';
 
 describe('mergeJson', () => {
   it.each([

@@ -3,8 +3,8 @@ import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { useTempRepos } from '../testing/tempRepo';
-import { findPackageRoot } from './packageRoot';
+import { useTempRepos } from '../testing/tempRepo.ts';
+import { findPackageRoot } from './packageRoot.ts';
 
 const repo = useTempRepos();
 

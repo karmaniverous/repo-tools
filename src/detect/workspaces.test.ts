@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { useTempRepos } from '../testing/tempRepo';
-import { resolveWorkspaceDirs } from './workspaces';
+import { useTempRepos } from '../testing/tempRepo.ts';
+import { resolveWorkspaceDirs } from './workspaces.ts';
 
 const repo = useTempRepos();
 

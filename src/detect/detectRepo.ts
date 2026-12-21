@@ -8,10 +8,10 @@
 import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { detectKinds, hasBin, isTemplatePackage } from './kinds';
-import { readManifest, workspacePatterns } from './manifest';
-import type { DetectedPackage, Detection } from './schema';
-import { resolveWorkspaceDirs } from './workspaces';
+import { detectKinds, hasBin, isTemplatePackage } from './kinds.ts';
+import { readManifest, workspacePatterns } from './manifest.ts';
+import type { DetectedPackage, Detection } from './schema.ts';
+import { resolveWorkspaceDirs } from './workspaces.ts';
 
 const viteConfigPattern = /^vite\.config\.[cm]?[jt]s$/;
 

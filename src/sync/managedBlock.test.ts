@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { composeBlock, readBlock, writeBlock } from './managedBlock';
+import { composeBlock, readBlock, writeBlock } from './managedBlock.ts';
 
 const start = '# --- repo-tools: managed block start (do not edit) ---';
 const end = '# --- repo-tools: managed block end ---';

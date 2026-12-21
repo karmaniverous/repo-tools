@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDetection } from './format';
+import { formatDetection } from './format.ts';
 
 describe('formatDetection', () => {
   it('prints the shape, then each package with its kinds and bin', () => {

@@ -9,12 +9,12 @@
  *
  * @module
  */
-import type { Template } from './discover';
-import type { Extension } from './extension';
-import { type Folder, folderOrder } from './folders';
-import { parseJson } from './json';
-import { composePackageTemplate } from './managedKeys';
-import { type Ownership, ownershipOf } from './ownership';
+import type { Template } from './discover.ts';
+import type { Extension } from './extension.ts';
+import { type Folder, folderOrder } from './folders.ts';
+import { parseJson } from './json.ts';
+import { composePackageTemplate } from './managedKeys.ts';
+import { type Ownership, ownershipOf } from './ownership.ts';
 
 /** One destination and the templates that write it, in composition order. */
 export interface Destination {
@@ -59,12 +59,7 @@ const checkReplaces = (
       const found = catalog.find((d) => d.dest === dest);
       const own = found?.templates.some((t) => t.layer === index) ?? false;
       const earlier = found?.templates.some((t) => t.layer < index) ?? false;
-      if (
-        found === undefined ||
-        found.ownership !== 'whole' ||
-        !own ||
-        !earlier
-      )
+      if (found?.ownership !== 'whole' || !own || !earlier)
         throw new Error(
           `${layer.name} replaces ${dest}, but it must ship ${dest} itself and replace a whole file an earlier layer ships`,
         );

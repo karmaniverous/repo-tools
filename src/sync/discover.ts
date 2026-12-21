@@ -9,10 +9,10 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
-import type { Extension } from './extension';
-import { type Folder, folderSchema } from './folders';
-import { destinationOf } from './names';
-import { renderTokens } from './tokens';
+import type { Extension } from './extension.ts';
+import { type Folder, folderSchema } from './folders.ts';
+import { destinationOf } from './names.ts';
+import { renderTokens } from './tokens.ts';
 
 /** One template file, read and rendered. */
 export interface Template {

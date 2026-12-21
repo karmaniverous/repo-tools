@@ -8,7 +8,7 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 
-import { isObject } from './json';
+import { isObject } from './json.ts';
 
 /**
  * Merge a template value over a repo value.

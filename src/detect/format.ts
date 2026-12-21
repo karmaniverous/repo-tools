@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { DetectedPackage, Detection } from './schema';
+import type { DetectedPackage, Detection } from './schema.ts';
 
 const formatPackage = ({
   dir,

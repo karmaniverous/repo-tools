@@ -1,26 +1,17 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": ["./src/index.ts"],
+  "extends": ["./typedoc/base.json"],
+  "entryPoints": [
+    "./src/index.ts",
+    "./src/presets/eslint.ts",
+    "./src/presets/knip.ts",
+    "./src/presets/releaseIt.ts",
+    "./src/presets/rollup.ts",
+    "./src/presets/vitest.ts"
+  ],
   "hostedBaseUrl": "https://docs.karmanivero.us/repo-tools",
   "navigationLinks": {
     "GitHub": "https://github.com/karmaniverous/repo-tools"
   },
-  "out": "./docs/",
-  "plugin": ["typedoc-plugin-mdn-links"],
-  "searchInComments": true,
-  "treatWarningsAsErrors": true,
-  "validation": {
-    "notDocumented": true
-  },
-  "requiredToBeDocumented": [
-    "Accessor",
-    "Class",
-    "Enum",
-    "EnumMember",
-    "Function",
-    "Interface",
-    "Method",
-    "TypeAlias",
-    "Variable"
-  ]
+  "out": "./docs/"
 }
