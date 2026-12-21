@@ -34,7 +34,8 @@ const declaresWorkspaces = async (dir: string): Promise<boolean> =>
  * The nearest ancestor of `dir` whose `package.json` declares `workspaces`,
  * looking no higher than the repo: the walk stops at the first directory
  * holding `.git`, so a file outside the repo is never read. A folder with no
- * `.git` above it (not yet a repo) is walked to the filesystem root.
+ * `.git` above it (not yet a repo) is walked to the filesystem root. The
+ * boundary is the first `.git` on disk, not git's own view (`GIT_DIR`).
  */
 const workspacesRootAbove = async (
   dir: string,
@@ -52,7 +53,8 @@ const workspacesRootAbove = async (
  *
  * @param dir - The package directory; the current directory by default.
  * @returns Its kinds: at a workspaces root, every non-template package's.
- * @throws Error when `dir` has no valid `package.json`.
+ * @throws Error when `dir`, or a directory above it within the repo, has an
+ * invalid `package.json`.
  */
 export const detectKindsAt = async (dir = '.'): Promise<Kind[]> => {
   const here = resolve(dir);
