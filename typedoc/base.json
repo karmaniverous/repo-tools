@@ -1,0 +1,21 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "plugin": ["typedoc-plugin-mdn-links"],
+  "requiredToBeDocumented": [
+    "Accessor",
+    "Class",
+    "Enum",
+    "EnumMember",
+    "Function",
+    "Interface",
+    "Method",
+    "TypeAlias",
+    "Variable"
+  ],
+  "searchInComments": true,
+  "searchInDocuments": true,
+  "treatWarningsAsErrors": true,
+  "validation": {
+    "notDocumented": true
+  }
+}

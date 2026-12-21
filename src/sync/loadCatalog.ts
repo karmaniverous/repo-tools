@@ -5,9 +5,9 @@
  *
  * @module
  */
-import { buildCatalog, type Destination } from './catalog';
-import { discoverTemplates } from './discover';
-import { type Extension, type ExtensionInput, layersOf } from './extension';
+import { buildCatalog, type Destination } from './catalog.ts';
+import { discoverTemplates } from './discover.ts';
+import { type Extension, type ExtensionInput, layersOf } from './extension.ts';
 
 /**
  * Read every layer's templates and check the layering rules.

@@ -4,8 +4,8 @@
  *
  * @module
  */
-import type { PackageManifest } from './manifest';
-import type { Kind } from './schema';
+import type { PackageManifest } from './manifest.ts';
+import type { Kind } from './schema.ts';
 
 /** The facts kind detection reads about one package. */
 export interface PackageFacts {

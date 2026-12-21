@@ -4,6 +4,6 @@
  *
  * @module
  */
-import { createProgram } from './program';
+import { createProgram } from './program.ts';
 
 await createProgram().parseAsync();

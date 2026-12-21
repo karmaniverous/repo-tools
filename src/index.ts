@@ -6,9 +6,12 @@
  *
  * @packageDocumentation
  */
-export { createProgram, type ProgramOptions } from './cli/repo-tools/program';
-export { detectRepo } from './detect/detectRepo';
-export { formatDetection } from './detect/format';
+export {
+  createProgram,
+  type ProgramOptions,
+} from './cli/repo-tools/program.ts';
+export { detectRepo } from './detect/detectRepo.ts';
+export { formatDetection } from './detect/format.ts';
 export {
   type DetectedPackage,
   detectedPackageSchema,
@@ -18,22 +21,26 @@ export {
   kindSchema,
   type Shape,
   shapeSchema,
-} from './detect/schema';
+} from './detect/schema.ts';
 export {
   defineExtension,
   type Extension,
   type ExtensionInput,
   extensionSchema,
-} from './sync/extension';
-export { type Folder, folderSchema } from './sync/folders';
-export { formatSync } from './sync/formatSync';
-export { checkExtensions } from './sync/loadCatalog';
-export { type Ownership, ownershipOf, ownershipSchema } from './sync/ownership';
+} from './sync/extension.ts';
+export { type Folder, folderSchema } from './sync/folders.ts';
+export { formatSync } from './sync/formatSync.ts';
+export { checkExtensions } from './sync/loadCatalog.ts';
+export {
+  type Ownership,
+  ownershipOf,
+  ownershipSchema,
+} from './sync/ownership.ts';
 export {
   type SyncOptions,
   syncRepo,
   type SyncReport,
   type SyncResult,
   type SyncStatus,
-} from './sync/syncRepo';
-export { builtInTokens } from './sync/tokens';
+} from './sync/syncRepo.ts';
+export { builtInTokens } from './sync/tokens.ts';

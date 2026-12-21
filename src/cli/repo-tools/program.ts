@@ -7,9 +7,9 @@
 import { Command } from '@commander-js/extra-typings';
 
 import { version } from '../../../package.json';
-import type { ExtensionInput } from '../../sync/extension';
-import { formatSync } from '../../sync/formatSync';
-import { syncRepo } from '../../sync/syncRepo';
+import type { ExtensionInput } from '../../sync/extension.ts';
+import { formatSync } from '../../sync/formatSync.ts';
+import { syncRepo } from '../../sync/syncRepo.ts';
 
 /** Options for {@link createProgram}. */
 export interface ProgramOptions {

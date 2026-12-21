@@ -3,10 +3,10 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { useTempRepos } from '../testing/tempRepo';
-import { defineExtension } from './extension';
-import { checkExtensions } from './loadCatalog';
-import { syncRepo } from './syncRepo';
+import { useTempRepos } from '../testing/tempRepo.ts';
+import { defineExtension } from './extension.ts';
+import { checkExtensions } from './loadCatalog.ts';
+import { syncRepo } from './syncRepo.ts';
 
 const repo = useTempRepos();
 

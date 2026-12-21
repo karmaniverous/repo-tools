@@ -6,7 +6,7 @@
  */
 import { join } from 'node:path';
 
-import type { Extension } from '../sync/extension';
+import type { Extension } from '../sync/extension.ts';
 
 /**
  * A layer whose templates are `templates/` under `root`.

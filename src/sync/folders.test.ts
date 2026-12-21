@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DetectedPackage, Detection } from '../detect/schema';
-import { foldersFor } from './folders';
+import type { DetectedPackage, Detection } from '../detect/schema.ts';
+import { foldersFor } from './folders.ts';
 
 const pkg = (
   kinds: DetectedPackage['kinds'],

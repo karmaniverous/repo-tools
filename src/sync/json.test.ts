@@ -2,8 +2,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { useTempRepos } from '../testing/tempRepo';
-import { jsonView, parseJson, printJson } from './json';
+import { useTempRepos } from '../testing/tempRepo.ts';
+import { jsonView, parseJson, printJson } from './json.ts';
 
 const repo = useTempRepos();
 

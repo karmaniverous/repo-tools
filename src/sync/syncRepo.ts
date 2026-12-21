@@ -11,15 +11,15 @@ import { dirname, join } from 'node:path';
 
 import { createTwoFilesPatch } from 'diff';
 
-import { detectRepo } from '../detect/detectRepo';
-import type { DetectedPackage, Detection } from '../detect/schema';
-import { type Destination, selectFor } from './catalog';
-import { toLf } from './discover';
-import { type Extension, type ExtensionInput, layersOf } from './extension';
-import { foldersFor } from './folders';
-import { loadCatalog } from './loadCatalog';
-import type { Ownership } from './ownership';
-import { planDestination } from './plan';
+import { detectRepo } from '../detect/detectRepo.ts';
+import type { DetectedPackage, Detection } from '../detect/schema.ts';
+import { type Destination, selectFor } from './catalog.ts';
+import { toLf } from './discover.ts';
+import { type Extension, type ExtensionInput, layersOf } from './extension.ts';
+import { foldersFor } from './folders.ts';
+import { loadCatalog } from './loadCatalog.ts';
+import type { Ownership } from './ownership.ts';
+import { planDestination } from './plan.ts';
 
 /**
  * What happened to one destination. `created` and `updated` are written;

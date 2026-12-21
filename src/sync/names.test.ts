@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { destinationOf } from './names';
+import { destinationOf } from './names.ts';
 
 describe('destinationOf', () => {
   it.each([

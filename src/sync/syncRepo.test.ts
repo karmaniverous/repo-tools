@@ -3,9 +3,9 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { testLayer } from '../testing/layer';
-import { type RepoFiles, useTempRepos } from '../testing/tempRepo';
-import { syncWithLayers } from './syncRepo';
+import { testLayer } from '../testing/layer.ts';
+import { type RepoFiles, useTempRepos } from '../testing/tempRepo.ts';
+import { syncWithLayers } from './syncRepo.ts';
 
 const repo = useTempRepos();
 

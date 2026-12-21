@@ -1,0 +1,6 @@
+# Lefthook: the shared hooks, from this repo's own lefthook/ folder. A
+# consumer points source_dir and extends at
+# node_modules/@karmaniverous/repo-tools/lefthook instead.
+source_dir: lefthook
+extends:
+  - lefthook/base.yml

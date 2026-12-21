@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Prefixes the commit message with the issue the branch names
+# (feature/123-x gives [123], bugfix/ABC-12-x gives [ABC-12]), once.
+set -euo pipefail
+
+FILE=$1
+MESSAGE=$(cat "$FILE")
+ISSUE=$(git rev-parse --abbrev-ref HEAD | grep -Eo '^(\w+/)?(\w+[-_]|#)?[0-9]+' | grep -Eo '(\w+[-_]|#)?[0-9]+' | tr '[:lower:]' '[:upper:]' || true)
+TICKET="[$ISSUE]"
+if [[ $TICKET == "[]" || "$MESSAGE" == "$TICKET"* ]]; then
+  exit 0
+fi
+
+echo "$TICKET $MESSAGE" > "$FILE"

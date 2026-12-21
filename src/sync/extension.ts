@@ -9,8 +9,8 @@ import { isAbsolute, join } from 'node:path';
 
 import { z } from 'zod';
 
-import { findPackageRoot } from './packageRoot';
-import { builtInTokens, tokenNamePattern } from './tokens';
+import { findPackageRoot } from './packageRoot.ts';
+import { builtInTokens, tokenNamePattern } from './tokens.ts';
 
 /** An extension, as an extender declares it. */
 export const extensionSchema = z.object({

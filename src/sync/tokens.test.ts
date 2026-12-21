@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { builtInTokens, renderTokens } from './tokens';
+import { builtInTokens, renderTokens } from './tokens.ts';
 
 const tokens = { ciMajor: '1', vcMajor: '7' };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { composePackageTemplate, planManagedKeys } from './managedKeys';
+import { composePackageTemplate, planManagedKeys } from './managedKeys.ts';
 
 const part = (source: string, value: unknown) => ({
   source,

@@ -2,10 +2,10 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { useTempRepos } from '../testing/tempRepo';
-import type { Destination } from './catalog';
-import type { Ownership } from './ownership';
-import { planDestination } from './plan';
+import { useTempRepos } from '../testing/tempRepo.ts';
+import type { Destination } from './catalog.ts';
+import type { Ownership } from './ownership.ts';
+import { planDestination } from './plan.ts';
 
 const repo = useTempRepos();
 

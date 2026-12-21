@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 
-import type { Detection } from '../detect/schema';
+import type { Detection } from '../detect/schema.ts';
 
 /** The template folders under `templates/`, in composition order: every repo, then its shape, then each kind. */
 export const folderSchema = z.enum([

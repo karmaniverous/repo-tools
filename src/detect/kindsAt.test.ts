@@ -1,0 +1,63 @@
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { useTempRepos } from '../testing/tempRepo.ts';
+import { detectKindsAt } from './kindsAt.ts';
+
+const tempRepo = useTempRepos();
+
+const workspaces = {
+  'package.json': { private: true, workspaces: ['packages/*'] },
+  'packages/lib/package.json': { name: 'lib' },
+  'packages/service/package.json': { name: 'service', private: true },
+  'packages/web/package.json': {
+    name: 'web',
+    private: true,
+    devDependencies: { vite: '*' },
+  },
+  'packages/template/package.json': { name: 'template' },
+  'packages/template/gitignore': '',
+};
+
+describe('detectKindsAt', () => {
+  it('gives a single-package repo its own kinds', async () => {
+    const root = await tempRepo({ 'package.json': { name: 'one' } });
+    expect(await detectKindsAt(root)).toEqual(['library']);
+  });
+
+  it('gives a workspaces root every non-template package’s kinds, once each', async () => {
+    const root = await tempRepo(workspaces);
+    expect(await detectKindsAt(root)).toEqual(['library', 'service', 'app']);
+  });
+
+  it.each([
+    ['packages/lib', ['library']],
+    ['packages/service', ['service']],
+    ['packages/web', ['app']],
+    ['packages/template', []],
+  ])('gives the workspace package at %s its own kinds', async (dir, kinds) => {
+    const root = await tempRepo(workspaces);
+    expect(await detectKindsAt(join(root, dir))).toEqual(kinds);
+  });
+
+  it('treats a package under a workspaces root but outside its patterns as its own repo', async () => {
+    const root = await tempRepo({
+      ...workspaces,
+      'tools/x/package.json': { name: 'x' },
+    });
+    expect(await detectKindsAt(join(root, 'tools/x'))).toEqual(['library']);
+  });
+
+  it('skips folders with no package.json on the way up', async () => {
+    const root = await tempRepo({
+      ...workspaces,
+      'packages/deep/a/package.json': { name: 'a', private: true },
+    });
+    expect(await detectKindsAt(join(root, 'packages/deep/a'))).toEqual([]);
+  });
+
+  it('defaults to the current directory', async () => {
+    expect(await detectKindsAt()).toEqual(['library']);
+  });
+});

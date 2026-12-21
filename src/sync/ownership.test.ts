@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Ownership, ownershipOf } from './ownership';
+import { type Ownership, ownershipOf } from './ownership.ts';
 
 describe('ownershipOf', () => {
   it.each<[string, Ownership]>([

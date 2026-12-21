@@ -7,20 +7,10 @@
  */
 import { z } from 'zod';
 
-import { parseJson } from './json';
+import { parseOrThrow } from '../util/parseOrThrow.ts';
+import { parseJson } from './json.ts';
 
 const scriptMapSchema = z.record(z.string(), z.string());
-
-const parseOrThrow = <T>(
-  schema: z.ZodType<T>,
-  value: unknown,
-  where: string,
-): T => {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success)
-    throw new Error(`${where}: ${z.prettifyError(parsed.error)}`);
-  return parsed.data;
-};
 
 /** A `package.json` template: only `scripts` and `scriptDefaults`. */
 const packageTemplateSchema = z.strictObject({

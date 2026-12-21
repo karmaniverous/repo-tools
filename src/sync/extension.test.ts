@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { defineExtension, layersOf, repoToolsLayer } from './extension';
+import { defineExtension, layersOf, repoToolsLayer } from './extension.ts';
 
 const templates = join(process.cwd(), 'fixtures');
 

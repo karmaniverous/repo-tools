@@ -5,11 +5,11 @@
  *
  * @module
  */
-import type { Destination } from './catalog';
-import { jsonView, parseJson, printJson, rewriteJson } from './json';
-import { composeBlock, readBlock, writeBlock } from './managedBlock';
-import { composePackageTemplate, planManagedKeys } from './managedKeys';
-import { mergeJson } from './mergedJson';
+import type { Destination } from './catalog.ts';
+import { jsonView, parseJson, printJson, rewriteJson } from './json.ts';
+import { composeBlock, readBlock, writeBlock } from './managedBlock.ts';
+import { composePackageTemplate, planManagedKeys } from './managedKeys.ts';
+import { mergeJson } from './mergedJson.ts';
 
 /** What one destination compares and, when they differ, writes. */
 export interface Plan {

@@ -5,7 +5,7 @@ import {
   hasBin,
   isTemplatePackage,
   type PackageFacts,
-} from './kinds';
+} from './kinds.ts';
 
 const facts = (overrides: Partial<PackageFacts>): PackageFacts => ({
   dir: '.',

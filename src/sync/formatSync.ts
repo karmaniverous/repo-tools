@@ -4,8 +4,8 @@
  *
  * @module
  */
-import { formatDetection } from '../detect/format';
-import type { SyncReport } from './syncRepo';
+import { formatDetection } from '../detect/format.ts';
+import type { SyncReport } from './syncRepo.ts';
 
 /**
  * Format a sync report.

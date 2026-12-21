@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { useTempRepos } from '../testing/tempRepo';
-import { readManifest, workspacePatterns } from './manifest';
+import { useTempRepos } from '../testing/tempRepo.ts';
+import { readManifest, workspacePatterns } from './manifest.ts';
 
 const repo = useTempRepos();
 

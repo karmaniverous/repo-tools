@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatSync } from './formatSync';
-import type { SyncReport } from './syncRepo';
+import { formatSync } from './formatSync.ts';
+import type { SyncReport } from './syncRepo.ts';
 
 const detection: SyncReport['detection'] = {
   root: '/r',
