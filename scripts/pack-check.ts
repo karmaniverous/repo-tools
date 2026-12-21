@@ -12,21 +12,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const repoRoot = resolve(import.meta.dirname, '..');
-const isWindows = process.platform === 'win32';
+import { z } from 'zod';
 
-/** Run a command, returning its stdout; npm and npx need a shell on Windows. */
-const run = (command: string, args: string[], cwd: string): string => {
-  const quoted = isWindows
-    ? args.map((a) => (/\s/.test(a) ? `"${a}"` : a))
-    : args;
-  return execFileSync(command, quoted, {
-    cwd,
-    encoding: 'utf8',
-    shell: isWindows,
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-};
+const repoRoot = resolve(import.meta.dirname, '..');
 
 const fail = (message: string): never => {
   throw new Error(`pack check: ${message}`);
@@ -35,6 +23,36 @@ const fail = (message: string): never => {
 const step = (message: string) => {
   console.log(`pack check: ${message}`);
 };
+
+/** Run a program with no shell, returning its stdout. */
+const run = (file: string, args: string[], cwd: string): string =>
+  execFileSync(file, args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+
+/** npm's own CLI, so npm runs without a shell on every OS; `npm run` sets it. */
+const npmCli =
+  process.env.npm_execpath ??
+  fail('run this script through npm run pack:check');
+
+/** Run npm with `args`, returning its stdout. */
+const npm = (args: string[], cwd: string): string =>
+  run(process.execPath, [npmCli, ...args], cwd);
+
+/** Run Node with `args`, returning its stdout. */
+const node = (args: string[], cwd: string): string =>
+  run(process.execPath, args, cwd);
+
+const packOutputSchema = z.tuple([
+  z.object({
+    filename: z.string(),
+    files: z.array(z.object({ path: z.string() })),
+  }),
+]);
+
+const versionSchema = z.object({ version: z.string() });
 
 const requiredFiles = [
   'package.json',
@@ -84,14 +102,16 @@ const consumerTsconfig = {
 const main = async () => {
   if (!existsSync(join(repoRoot, 'dist')))
     fail('no dist; run npm run build first');
-  const { version } = JSON.parse(
-    await readFile(join(repoRoot, 'package.json'), 'utf8'),
-  ) as { version: string };
+  const { version } = versionSchema.parse(
+    JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8')),
+  );
   const scratch = await mkdtemp(join(tmpdir(), 'repo-tools-pack-'));
   try {
-    const [packed] = JSON.parse(
-      run('npm', ['pack', '--json', '--pack-destination', scratch], repoRoot),
-    ) as [{ filename: string; files: { path: string }[] }];
+    const [packed] = packOutputSchema.parse(
+      JSON.parse(
+        npm(['pack', '--json', '--pack-destination', scratch], repoRoot),
+      ),
+    );
     const files = packed.files.map((f) => f.path);
     step(`packed ${String(files.length)} files`);
     for (const required of requiredFiles)
@@ -107,8 +127,7 @@ const main = async () => {
       join(consumer, 'package.json'),
       JSON.stringify({ name: 'consumer', private: true, type: 'module' }),
     );
-    run(
-      'npm',
+    npm(
       [
         'install',
         join(scratch, packed.filename),
@@ -120,21 +139,18 @@ const main = async () => {
     );
     step('installed the tarball');
 
-    const reported = run(
-      'npx',
-      ['--no-install', 'repo-tools', '--version'],
+    const reported = npm(
+      ['exec', '--no', '--', 'repo-tools', '--version'],
       consumer,
     ).trim();
     if (reported !== version)
       fail(`bin reports ${reported}, package is ${version}`);
-    run('npx', ['--no-install', 'repo-tools', '--help'], consumer);
+    npm(['exec', '--no', '--', 'repo-tools', '--help'], consumer);
     step(`bin runs (version ${reported})`);
 
     await writeFile(join(consumer, 'check.mjs'), consumerScript);
     console.log(
-      run('node', ['check.mjs', repoRoot], consumer)
-        .trimEnd()
-        .replace(/^/gm, '  '),
+      node(['check.mjs', repoRoot], consumer).trimEnd().replace(/^/gm, '  '),
     );
     step('runtime entry imports and detects');
 
@@ -143,8 +159,7 @@ const main = async () => {
       join(consumer, 'tsconfig.json'),
       JSON.stringify(consumerTsconfig),
     );
-    run(
-      'node',
+    node(
       [join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', '.'],
       consumer,
     );
