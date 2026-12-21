@@ -1,8 +1,10 @@
 /**
  * Proves a packed tarball from a scratch consumer: installs it (with its
- * workspace siblings' tarballs, its installed peers and Node's types), then
- * imports each entry point, runs each command's `--help`, and typechecks
- * each typed entry under a strict `tsc`. Writes to the scratch directory and
+ * workspace siblings' tarballs, its required peers and Node's types at the
+ * versions the repo has installed), loads the main entry and runs each
+ * command's `--help` without its optional peers, then installs those and
+ * loads every other entry point and typechecks each typed entry under a
+ * strict `tsc`. Writes to the scratch directory and
  * spawns npm, Node and `tsc`.
  *
  * @module
@@ -15,7 +17,7 @@ import { join } from 'node:path';
 import { messageOf } from '../util/messageOf.ts';
 import { npmOutput } from '../util/npm.ts';
 import { installedCompanions, installedDir } from './installed.ts';
-import type { PackManifest, PackTargets } from './targets.ts';
+import type { PackEntry, PackManifest, PackTargets } from './targets.ts';
 
 /** What proving a tarball needs. */
 export interface ConsumerInput {
@@ -31,11 +33,16 @@ export interface ConsumerInput {
   packageDir: string;
 }
 
-const importScript = `
+/** Loads each entry as a consumer would, `import()` or `require()`, and lists the ones that fail. */
+const loadScript = `
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
 const failures = [];
-for (const specifier of JSON.parse(process.argv[2])) {
+for (const { specifier, loader } of JSON.parse(process.argv[2])) {
   try {
-    await import(specifier);
+    if (loader === 'require') require(specifier);
+    else await import(specifier);
   } catch (error) {
     failures.push(specifier + ': ' + (error instanceof Error ? error.message : String(error)));
   }
@@ -114,34 +121,48 @@ export const proveConsumer = async (
       type: 'module',
     }),
   );
-  try {
+  const { required, optional } = await installedCompanions(
+    manifest,
+    packageDir,
+  );
+  const install = (specs: readonly string[]) =>
     npmOutput(
       [
         'install',
-        ...tarballs,
-        ...(await installedCompanions(manifest, packageDir)),
+        ...specs,
         '--no-audit',
         '--no-fund',
         '--ignore-scripts',
         '--no-package-lock',
+        '--prefer-offline',
       ],
       dir,
     );
+  try {
+    install([...tarballs, ...required]);
   } catch (error) {
     return [`the tarball does not install: ${messageOf(error)}`];
   }
-  const problems: string[] = [];
-  const runtime = targets.entries
-    .filter((e) => e.runtime !== undefined)
-    .map((e) => e.specifier);
-  if (runtime.length > 0) {
-    await writeFile(join(dir, 'imports.mjs'), importScript);
+  await writeFile(join(dir, 'load.mjs'), loadScript);
+  const load = (entries: readonly PackEntry[], when: string): string[] => {
+    if (entries.length === 0) return [];
     const { ok, output } = runNode(
-      ['imports.mjs', JSON.stringify(runtime)],
+      [
+        'load.mjs',
+        JSON.stringify(
+          entries.map(({ specifier, loader }) => ({ specifier, loader })),
+        ),
+      ],
       dir,
     );
-    if (!ok) problems.push(`an entry point won't import:\n${output}`);
-  }
+    return ok ? [] : [`an entry point won't load${when}:\n${output}`];
+  };
+  const runtime = targets.entries.filter((e) => e.runtime !== undefined);
+  const main = runtime.filter((e) => e.specifier === manifest.name);
+  const problems = load(
+    main,
+    optional.length > 0 ? ' without its optional peers' : '',
+  );
   for (const [command, file] of Object.entries(targets.bins)) {
     const { ok, output } = runNode(
       [join(dir, 'node_modules', manifest.name, file), '--help'],
@@ -149,6 +170,13 @@ export const proveConsumer = async (
     );
     if (!ok) problems.push(`${command} --help fails:\n${output}`);
   }
+  if (optional.length > 0) install(optional);
+  problems.push(
+    ...load(
+      runtime.filter((e) => e.specifier !== manifest.name),
+      '',
+    ),
+  );
   const typed = targets.entries.filter((e) => e.types).map((e) => e.specifier);
   if (typed.length > 0) problems.push(...(await checkTypes(input, typed)));
   return problems;

@@ -22,17 +22,23 @@ export const packManifestSchema = z.looseObject({
   dependencies: dependencyMapSchema.optional(),
   optionalDependencies: dependencyMapSchema.optional(),
   peerDependencies: dependencyMapSchema.optional(),
+  peerDependenciesMeta: z
+    .record(z.string(), z.looseObject({ optional: z.boolean().optional() }))
+    .optional(),
+  files: z.array(z.string()).optional(),
 });
 
 /** The `package.json` fields the pack check reads. */
 export type PackManifest = z.infer<typeof packManifestSchema>;
 
 /** An entry point a consumer can import. */
-interface PackEntry {
+export interface PackEntry {
   /** The specifier a consumer imports: the package name, or name plus subpath. */
   specifier: string;
   /** The JavaScript file it loads at runtime, when it has one. */
   runtime?: string;
+  /** How a consumer loads it: `import()`, or `require()` for an entry only `require` reaches. */
+  loader?: 'import' | 'require';
   /** Whether it declares types. */
   types: boolean;
 }
@@ -52,13 +58,27 @@ interface Leaf {
   target: string;
 }
 
-const runtimeConditions: ReadonlySet<string> = new Set([
+/** The conditions Node's `import()` matches. */
+const importConditions: ReadonlySet<string> = new Set([
   'import',
   'module-sync',
   'node',
   'default',
-  'require',
 ]);
+
+/** The conditions Node's `require()` matches. */
+const requireConditions: ReadonlySet<string> = new Set([
+  'require',
+  'node',
+  'default',
+]);
+
+/** The file a loader reaches through these leaves, when one is JavaScript. */
+const reachedBy = (found: readonly Leaf[], conditions: ReadonlySet<string>) =>
+  found.find(
+    (l) =>
+      jsFile.test(l.target) && l.conditions.every((c) => conditions.has(c)),
+  )?.target;
 
 const jsFile = /\.[cm]?js$/;
 
@@ -100,18 +120,21 @@ const exportEntries = (
     const found = leaves(value);
     files.push(...found.map((l) => l.target));
     if (subpath.includes('*')) continue;
-    const runtime = found.find(
-      (l) =>
-        jsFile.test(l.target) &&
-        l.conditions.every((c) => runtimeConditions.has(c)),
-    )?.target;
+    const imported = reachedBy(found, importConditions);
+    const required = reachedBy(found, requireConditions);
+    const runtime = imported ?? required;
     const types =
       found.some((l) => l.conditions.includes('types')) ||
       (subpath === '.' && topTypes !== undefined);
     if (runtime === undefined && !types) continue;
     entries.push({
       specifier: subpath === '.' ? name : `${name}${subpath.slice(1)}`,
-      ...(runtime === undefined ? {} : { runtime: normalize(runtime) }),
+      ...(runtime === undefined
+        ? {}
+        : {
+            runtime: normalize(runtime),
+            loader: imported === undefined ? 'require' : 'import',
+          }),
       types,
     });
   }
@@ -137,7 +160,9 @@ export const packTargets = (manifest: PackManifest): PackTargets => {
         ? [
             {
               specifier: name,
-              ...(main === undefined ? {} : { runtime: normalize(main) }),
+              ...(main === undefined
+                ? {}
+                : { runtime: normalize(main), loader: 'import' as const }),
               types: types !== undefined,
             },
           ]

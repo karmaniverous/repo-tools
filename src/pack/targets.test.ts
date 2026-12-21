@@ -38,8 +38,18 @@ describe('packTargets', () => {
         'package.json',
       ],
       entries: [
-        { specifier: '@scope/pkg', runtime: 'dist/index.js', types: true },
-        { specifier: '@scope/pkg/cli', runtime: 'dist/cli.cjs', types: true },
+        {
+          specifier: '@scope/pkg',
+          runtime: 'dist/index.js',
+          loader: 'import',
+          types: true,
+        },
+        {
+          specifier: '@scope/pkg/cli',
+          runtime: 'dist/cli.mjs',
+          loader: 'import',
+          types: true,
+        },
         { specifier: '@scope/pkg/types-only', types: true },
       ],
       bins: {},
@@ -51,14 +61,57 @@ describe('packTargets', () => {
       targets({
         exports: { browser: './b.js', node: { import: './a.mjs' } },
       }).entries,
-    ).toEqual([{ specifier: '@scope/pkg', runtime: 'a.mjs', types: false }]);
+    ).toEqual([
+      {
+        specifier: '@scope/pkg',
+        runtime: 'a.mjs',
+        loader: 'import',
+        types: false,
+      },
+    ]);
     expect(targets({ exports: './index.js', types: './index.d.ts' })).toEqual({
       files: ['index.d.ts', 'index.js'],
-      entries: [{ specifier: '@scope/pkg', runtime: 'index.js', types: true }],
+      entries: [
+        {
+          specifier: '@scope/pkg',
+          runtime: 'index.js',
+          loader: 'import',
+          types: true,
+        },
+      ],
       bins: {},
     });
     expect(targets({ exports: ['./x.js'] }).entries).toEqual([
-      { specifier: '@scope/pkg', runtime: 'x.js', types: false },
+      {
+        specifier: '@scope/pkg',
+        runtime: 'x.js',
+        loader: 'import',
+        types: false,
+      },
+    ]);
+  });
+
+  it('loads an entry only require reaches with require, and prefers what import reaches', () => {
+    expect(
+      targets({
+        exports: {
+          '.': { require: './dist/index.cjs' },
+          './both': { require: './b.cjs', default: './b.mjs' },
+        },
+      }).entries,
+    ).toEqual([
+      {
+        specifier: '@scope/pkg',
+        runtime: 'dist/index.cjs',
+        loader: 'require',
+        types: false,
+      },
+      {
+        specifier: '@scope/pkg/both',
+        runtime: 'b.mjs',
+        loader: 'import',
+        types: false,
+      },
     ]);
   });
 
@@ -68,7 +121,12 @@ describe('packTargets', () => {
     ).toEqual({
       files: ['lib/index.js', 'lib/index.d.ts'],
       entries: [
-        { specifier: '@scope/pkg', runtime: 'lib/index.js', types: true },
+        {
+          specifier: '@scope/pkg',
+          runtime: 'lib/index.js',
+          loader: 'import',
+          types: true,
+        },
       ],
       bins: {},
     });
@@ -76,7 +134,12 @@ describe('packTargets', () => {
       { specifier: '@scope/pkg', types: true },
     ]);
     expect(targets({ main: 'index.js' }).entries).toEqual([
-      { specifier: '@scope/pkg', runtime: 'index.js', types: false },
+      {
+        specifier: '@scope/pkg',
+        runtime: 'index.js',
+        loader: 'import',
+        types: false,
+      },
     ]);
     expect(targets({})).toEqual({ files: [], entries: [], bins: {} });
   });

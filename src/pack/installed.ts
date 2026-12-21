@@ -48,33 +48,48 @@ export const installedVersion = async (
   ).version;
 };
 
+/** What a scratch consumer installs beside a tarball, `name@version` each. */
+export interface Companions {
+  /** Required peers and Node's types: installed with the tarball. */
+  required: string[];
+  /** Optional peers: installed only after the main entry and commands are proved without them. */
+  optional: string[];
+}
+
 /**
  * What a scratch consumer installs beside a package's tarball: each of its
  * peers, and Node's types unless it depends on them, at the version
  * installed for the package; one not installed there is left out.
  *
- * @param manifest - The package's `dependencies` and `peerDependencies`.
+ * @param manifest - The package's `dependencies`, `peerDependencies` and `peerDependenciesMeta`.
  * @param dir - The package's directory.
- * @returns `name@version` for each.
+ * @returns The required and the optional ones.
  */
 export const installedCompanions = async (
   {
     dependencies = {},
     peerDependencies = {},
+    peerDependenciesMeta = {},
   }: {
     dependencies?: Record<string, string>;
     peerDependencies?: Record<string, string>;
+    peerDependenciesMeta?: Record<
+      string,
+      { optional?: boolean | undefined } | undefined
+    >;
   },
   dir: string,
-): Promise<string[]> => {
+): Promise<Companions> => {
   const names = Object.keys(peerDependencies);
   if (!('@types/node' in peerDependencies) && !('@types/node' in dependencies))
     names.push('@types/node');
-  const found = await Promise.all(
-    names.map(async (n) => {
-      const version = await installedVersion(n, dir);
-      return version === undefined ? [] : [`${n}@${version}`];
-    }),
-  );
-  return found.flat();
+  const companions: Companions = { required: [], optional: [] };
+  for (const name of names) {
+    const version = await installedVersion(name, dir);
+    if (version !== undefined)
+      companions[
+        peerDependenciesMeta[name]?.optional === true ? 'optional' : 'required'
+      ].push(`${name}@${version}`);
+  }
+  return companions;
 };

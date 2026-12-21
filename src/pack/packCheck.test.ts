@@ -13,6 +13,8 @@ const typescript = resolve(
   '../../node_modules/typescript',
 );
 
+const zod = resolve(import.meta.dirname, '../../node_modules/zod');
+
 const nodeTypes = resolve(
   import.meta.dirname,
   '../../node_modules/@types/node',
@@ -88,6 +90,49 @@ describe('packCheck', { timeout: 120_000 }, () => {
     ]);
   });
 
+  it('loads an entry only require reaches with require', async () => {
+    const root = await fixture({
+      'package.json': {
+        name: 'cjs-lib',
+        version: '1.0.0',
+        exports: { '.': { require: './dist/index.cjs' } },
+        files: ['dist'],
+      },
+      'dist/index.cjs': 'module.exports = { answer: 42 };\n',
+    });
+    expect((await problems(root)).problems).toEqual([]);
+  });
+
+  it('loads the main entry without its optional peers, and the other entries with them', async () => {
+    const optionalPeer = {
+      peerDependencies: { zod: '*' },
+      peerDependenciesMeta: { zod: { optional: true } },
+      bin: undefined,
+    };
+    const withPeer = async (files: RepoFiles) => {
+      const root = await fixture(files);
+      await symlink(zod, join(root, 'node_modules', 'zod'), 'junction');
+      return root;
+    };
+    const sound = await withPeer({
+      ...library({
+        ...optionalPeer,
+        exports: { '.': './dist/index.js', './extra': './dist/extra.js' },
+      }),
+      'dist/extra.js': "export { z } from 'zod';\n",
+    });
+    expect((await problems(sound)).problems).toEqual([]);
+    const needsPeer = await withPeer({
+      ...library({ ...optionalPeer, exports: './dist/index.js' }),
+      'dist/index.js': "export { z } from 'zod';\n",
+    });
+    expect((await problems(needsPeer)).problems).toEqual([
+      expect.stringMatching(
+        /^an entry point won't load without its optional peers:\nfixture-lib: Cannot find package 'zod'/,
+      ),
+    ]);
+  });
+
   it('fails an empty dist and a file the manifest names but does not pack', async () => {
     const empty = await fixture({ 'package.json': library()['package.json'] });
     expect((await problems(empty)).problems).toEqual([
@@ -124,7 +169,7 @@ describe('packCheck', { timeout: 120_000 }, () => {
     });
     const [problem] = (await problems(root)).problems;
     expect(problem).toMatch(
-      /^an entry point won't import:\nfixture-lib: boom at load$/,
+      /^an entry point won't load:\nfixture-lib: boom at load$/,
     );
   });
 

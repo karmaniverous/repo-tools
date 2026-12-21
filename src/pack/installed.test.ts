@@ -48,7 +48,7 @@ describe('installedCompanions', () => {
         { peerDependencies: { a: '^1', 'not-installed-anywhere': '*' } },
         root,
       ),
-    ).toEqual(['a@1.2.0', '@types/node@24.0.0']);
+    ).toEqual({ required: ['a@1.2.0', '@types/node@24.0.0'], optional: [] });
   });
 
   it("adds Node's types only once, and not when the package depends on them", async () => {
@@ -58,9 +58,23 @@ describe('installedCompanions', () => {
         { peerDependencies: { '@types/node': '*' } },
         root,
       ),
-    ).toEqual(['@types/node@24.0.0']);
+    ).toEqual({ required: ['@types/node@24.0.0'], optional: [] });
     expect(
       await installedCompanions({ dependencies: { '@types/node': '*' } }, root),
-    ).toEqual([]);
+    ).toEqual({ required: [], optional: [] });
+  });
+
+  it('sets optional peers apart', async () => {
+    const root = await fixture();
+    expect(
+      await installedCompanions(
+        {
+          dependencies: { '@types/node': '*' },
+          peerDependencies: { a: '^1', '@types/node': '*' },
+          peerDependenciesMeta: { a: { optional: true }, '@types/node': {} },
+        },
+        root,
+      ),
+    ).toEqual({ required: ['@types/node@24.0.0'], optional: ['a@1.2.0'] });
   });
 });
