@@ -35,7 +35,10 @@ const splitPatterns = (
     // npm's loop: a splice skips the element after it, kept for parity.
     for (let i = 0; i < negated.length; ++i)
       if (minimatch(pattern, negated[i])) negated.splice(i, 1);
-    patterns.push(pattern);
+    // Deliberate divergence: npm globs an emptied pattern ('/' or './') as
+    // the file system root, which gives the repo root on Linux and nothing
+    // on Windows. It matches nothing here, on every OS.
+    if (pattern !== '') patterns.push(pattern);
   }
   for (const n of negated)
     for (const p of minimatch.match(patterns, n))

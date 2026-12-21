@@ -39,14 +39,6 @@ describe('resolveWorkspaceDirs', () => {
     [['!', 'packages/a'], ['packages/a']],
     [['!/', 'packages/a'], ['packages/a']],
     [['packages/a//'], ['packages/a']],
-    [
-      ['./', 'packages/*'],
-      ['.', 'packages/a', 'packages/b', 'packages/x'],
-    ],
-    [
-      ['/', 'packages/a'],
-      ['.', 'packages/a'],
-    ],
     [['packages/**', '!packages/**'], []],
     [['packages/**', '!packages/*/**'], []],
     [['.dot/*', '!**'], []],
@@ -138,4 +130,20 @@ describe('resolveWorkspaceDirs', () => {
     const root = await repo(fixture);
     expect(await resolveWorkspaceDirs(root, patterns)).toEqual(expected);
   });
+
+  // Deliberate divergence: npm globs an emptied pattern as the file system
+  // root, giving '.' on Linux and nothing on Windows; here it matches nothing.
+  it.each<[string[], string[]]>([
+    [
+      ['./', 'packages/*'],
+      ['packages/a', 'packages/b', 'packages/x'],
+    ],
+    [['/', 'packages/a'], ['packages/a']],
+  ])(
+    '%j never matches the root through an emptied pattern',
+    async (patterns, expected) => {
+      const root = await repo(fixture);
+      expect(await resolveWorkspaceDirs(root, patterns)).toEqual(expected);
+    },
+  );
 });
