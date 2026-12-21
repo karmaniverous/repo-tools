@@ -25,15 +25,25 @@ const exists = async (path: string): Promise<boolean> =>
     () => false,
   );
 
-/** The nearest ancestor of `dir` whose `package.json` declares `workspaces`. */
+/** Whether a directory's `package.json` exists and declares `workspaces`. */
+const declaresWorkspaces = async (dir: string): Promise<boolean> =>
+  (await exists(join(dir, 'package.json'))) &&
+  workspacePatterns(await readManifest(dir)) !== undefined;
+
+/**
+ * The nearest ancestor of `dir` whose `package.json` declares `workspaces`,
+ * looking no higher than the repo: the walk stops at the first directory
+ * holding `.git`, so a file outside the repo is never read.
+ */
 const workspacesRootAbove = async (
   dir: string,
 ): Promise<string | undefined> => {
-  for (let up = dirname(dir); up !== dirname(up); up = dirname(up)) {
-    if (!(await exists(join(up, 'package.json')))) continue;
-    if (workspacePatterns(await readManifest(up)) !== undefined) return up;
+  if (await exists(join(dir, '.git'))) return undefined;
+  for (let up = dirname(dir); ; up = dirname(up)) {
+    if (await declaresWorkspaces(up)) return up;
+    if (up === dirname(up) || (await exists(join(up, '.git'))))
+      return undefined;
   }
-  return undefined;
 };
 
 /**

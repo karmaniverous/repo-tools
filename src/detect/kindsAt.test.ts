@@ -81,6 +81,19 @@ describe('detectKindsAt', () => {
     expect(await detectKindsAt(join(root, 'packages/deep/a'))).toEqual([]);
   });
 
+  it('never looks above the repo: a manifest outside it is not read', async () => {
+    const outer = await tempRepo({
+      'package.json': { private: 'yes', workspaces: ['repo'] },
+      'repo/.git/HEAD': '',
+      'repo/package.json': { name: 'one' },
+      'repo/packages/service/package.json': { name: 's', private: true },
+    });
+    expect(await detectKindsAt(join(outer, 'repo'))).toEqual(['library']);
+    expect(await detectKindsAt(join(outer, 'repo/packages/service'))).toEqual(
+      [],
+    );
+  });
+
   it('defaults to the current directory', async () => {
     expect(await detectKindsAt()).toEqual(['library']);
   });
