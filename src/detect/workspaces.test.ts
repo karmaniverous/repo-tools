@@ -5,85 +5,108 @@ import { resolveWorkspaceDirs } from './workspaces';
 
 const repo = useTempRepos();
 
+/** Every directory holds a package.json except packages/nopkg. */
+const fixture = {
+  'package.json': {},
+  'apps/one/package.json': {},
+  'packages/a/package.json': {},
+  'packages/b/package.json': {},
+  'packages/b/a/package.json': {},
+  'packages/b/a/c/package.json': {},
+  'packages/x/package.json': {},
+  'packages/x/node_modules/y/package.json': {},
+  'packages/nopkg/readme.md': '',
+};
+
 describe('resolveWorkspaceDirs', () => {
-  it('expands globs to directories holding a package.json, sorted', async () => {
-    const root = await repo({
-      'packages/b/package.json': {},
-      'packages/a/package.json': {},
-      'packages/no-manifest/readme.md': '',
-    });
-    expect(await resolveWorkspaceDirs(root, ['packages/*'])).toEqual([
-      'packages/a',
-      'packages/b',
-    ]);
-  });
-
-  it('accepts exact paths, ./ prefixes and trailing slashes', async () => {
-    const root = await repo({
-      'packages/service/package.json': {},
-      'packages/service/client/package.json': {},
-    });
-    expect(
-      await resolveWorkspaceDirs(root, [
-        './packages/*/',
-        'packages/service/client',
-      ]),
-    ).toEqual(['packages/service', 'packages/service/client']);
-  });
-
-  it('honours ! exclusions', async () => {
-    const root = await repo({
-      'packages/a/package.json': {},
-      'packages/skip/package.json': {},
-    });
-    expect(
-      await resolveWorkspaceDirs(root, ['packages/*', '!packages/skip']),
-    ).toEqual(['packages/a']);
-    expect(
-      await resolveWorkspaceDirs(root, ['packages/*', '!./packages/skip/']),
-    ).toEqual(['packages/a']);
-  });
-
-  it('applies exclusions in order, so a later pattern adds back', async () => {
-    const root = await repo({
-      'packages/a/package.json': {},
-      'packages/b/package.json': {},
-      'packages/b/a/package.json': {},
-    });
-    expect(
-      await resolveWorkspaceDirs(root, [
-        'packages/**',
-        '!packages/b/**',
+  // Expected values are npm's own: @npmcli/map-workspaces (bundled with npm
+  // 11.19.1) run on this fixture with each pattern list.
+  it.each<[string[], string[]]>([
+    [['.'], ['.']],
+    [['./'], []],
+    [['packages/*'], ['packages/a', 'packages/b', 'packages/x']],
+    [
+      ['packages/*', '!packages/x'],
+      ['packages/a', 'packages/b'],
+    ],
+    [
+      ['packages/**', '!packages/b/**', 'packages/b/a'],
+      [
+        'packages/a',
+        'packages/b',
         'packages/b/a',
-      ]),
-    ).toEqual(['packages/a', 'packages/b/a']);
+        'packages/b/a/c',
+        'packages/x',
+      ],
+    ],
+    [
+      ['!packages/b', 'packages/*'],
+      ['packages/a', 'packages/x'],
+    ],
+    [
+      ['packages/*', '!packages/b', 'packages/*'],
+      ['packages/a', 'packages/x'],
+    ],
+    [
+      ['packages/**', '!packages/b/**', 'packages/b/*'],
+      [
+        'packages/a',
+        'packages/b',
+        'packages/b/a',
+        'packages/b/a/c',
+        'packages/x',
+      ],
+    ],
+    [['/packages/*'], ['packages/a', 'packages/b', 'packages/x']],
+    [['./packages/*/'], ['packages/a', 'packages/b', 'packages/x']],
+    [['packages\\*'], ['packages/a', 'packages/b', 'packages/x']],
+    [['!!packages/*'], ['packages/a', 'packages/b', 'packages/x']],
+    [
+      ['packages/**'],
+      [
+        'packages/a',
+        'packages/b',
+        'packages/b/a',
+        'packages/b/a/c',
+        'packages/x',
+      ],
+    ],
+    [
+      ['packages/*', 'apps/*', '!apps/one'],
+      ['packages/a', 'packages/b', 'packages/x'],
+    ],
+    [['packages/b'], ['packages/b']],
+    [['packages/b/'], ['packages/b']],
+    [
+      ['packages/*', '!packages/b/'],
+      ['packages/a', 'packages/x'],
+    ],
+    [['!packages/x'], []],
+    [['packages/*/*'], ['packages/b/a']],
+    [
+      ['packages/**', '!packages/b'],
+      ['packages/a', 'packages/b/a', 'packages/b/a/c', 'packages/x'],
+    ],
+    [
+      ['packages/**', '!packages/b/**'],
+      ['packages/a', 'packages/x'],
+    ],
+    [
+      ['packages/**', '!packages/b/*'],
+      ['packages/a', 'packages/b', 'packages/b/a/c', 'packages/x'],
+    ],
+    [
+      ['packages/**', '!**/a'],
+      ['packages/b', 'packages/b/a/c', 'packages/x'],
+    ],
+    [['packages/*', '!packages/{a,x}'], ['packages/b']],
+  ])('%j resolves as npm resolves it', async (patterns, expected) => {
+    const root = await repo(fixture);
+    expect(await resolveWorkspaceDirs(root, patterns)).toEqual(expected);
   });
 
-  it('reads \\ as a separator', async () => {
-    const root = await repo({ 'packages/a/package.json': {} });
-    expect(await resolveWorkspaceDirs(root, ['packages\\*'])).toEqual([
-      'packages/a',
-    ]);
-  });
-
-  it('reports a root-level match as .', async () => {
-    const root = await repo({ 'package.json': {} });
-    expect(await resolveWorkspaceDirs(root, ['.'])).toEqual(['.']);
-  });
-
-  it('never descends into node_modules', async () => {
-    const root = await repo({
-      'packages/a/package.json': {},
-      'packages/a/node_modules/dep/package.json': {},
-    });
-    expect(await resolveWorkspaceDirs(root, ['packages/**'])).toEqual([
-      'packages/a',
-    ]);
-  });
-
-  it('finds nothing with only exclusions or no patterns', async () => {
-    const root = await repo({ 'packages/a/package.json': {} });
-    expect(await resolveWorkspaceDirs(root, ['!packages/a'])).toEqual([]);
+  it('finds nothing with no patterns', async () => {
+    const root = await repo(fixture);
     expect(await resolveWorkspaceDirs(root, [])).toEqual([]);
   });
 });
