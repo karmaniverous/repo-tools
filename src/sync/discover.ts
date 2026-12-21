@@ -1,0 +1,89 @@
+/**
+ * Reads every template of every layer: walks each layer's `templates/`
+ * folder (the tree is the manifest), maps each file to its folder and
+ * destination, and renders its tokens; reads the file system.
+ *
+ * @module
+ */
+import { existsSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
+
+import type { Extension } from './extension';
+import { type Folder, folderSchema } from './folders';
+import { destinationOf } from './names';
+import { renderTokens } from './tokens';
+
+/** One template file, read and rendered. */
+export interface Template {
+  /** The index of the layer that ships it: 0 is `repo-tools`, then each extension in order. */
+  layer: number;
+  /** The folder it sits in. */
+  folder: Folder;
+  /** Where it comes from, for messages: the layer's name and the file's path under `templates/`. */
+  source: string;
+  /** Where it is written, relative to the repo root, with `/` separators. */
+  dest: string;
+  /** Its text, line endings normalised to LF and tokens replaced. */
+  content: string;
+}
+
+/** Normalise line endings to LF, so a Windows checkout compares equal. */
+export const toLf = (text: string): string => text.replace(/\r\n/g, '\n');
+
+const toPosix = (path: string): string => path.split(sep).join('/');
+
+const readLayer = async (
+  layer: Extension,
+  index: number,
+  tokens: Readonly<Record<string, string>>,
+): Promise<Template[]> => {
+  if (!existsSync(layer.templates)) return [];
+  const entries = await readdir(layer.templates, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  const files = entries
+    .filter((e) => e.isFile())
+    .map((e) => toPosix(relative(layer.templates, join(e.parentPath, e.name))))
+    .sort();
+  return Promise.all(
+    files.map(async (file) => {
+      const source = `${layer.name}: templates/${file}`;
+      const slash = file.indexOf('/');
+      const folder = folderSchema.safeParse(file.slice(0, slash));
+      if (slash === -1 || !folder.success)
+        throw new Error(
+          `${source}: a template must sit in one of the folders ${folderSchema.options.join(', ')}`,
+        );
+      const text = await readFile(join(layer.templates, file), 'utf8');
+      return {
+        layer: index,
+        folder: folder.data,
+        source,
+        dest: destinationOf(file.slice(slash + 1)),
+        content: renderTokens(toLf(text), tokens, source),
+      };
+    }),
+  );
+};
+
+/**
+ * Read every template of every layer. A layer with no `templates/` folder
+ * ships nothing.
+ *
+ * @param layers - The layers, `repo-tools`' own first.
+ * @returns Every template, by layer, then by path.
+ * @throws Error when a template sits outside the known folders or holds an unknown token.
+ */
+export const discoverTemplates = async (
+  layers: readonly Extension[],
+): Promise<Template[]> => {
+  const tokens = Object.assign({}, ...layers.map((l) => l.tokens)) as Record<
+    string,
+    string
+  >;
+  return (
+    await Promise.all(layers.map((layer, i) => readLayer(layer, i, tokens)))
+  ).flat();
+};

@@ -1,0 +1,68 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { useTempRepos } from '../testing/tempRepo';
+import { defineExtension } from './extension';
+import { syncRepo } from './syncRepo';
+
+const repo = useTempRepos();
+
+/** A fixture extender, as service-tools would declare itself. */
+const extender = defineExtension({
+  name: 'fixture-extender',
+  templates: join(import.meta.dirname, '__fixtures__', 'extender', 'templates'),
+  replaces: ['.github/copilot-instructions.md'],
+  tokens: { extenderMajor: '3' },
+});
+
+describe('a fixture extender', () => {
+  it('layers its templates after repo-tools’ own, replacing what it lists', async () => {
+    const root = await repo({ 'package.json': { name: 'lib' } });
+    const read = (path: string) => readFile(join(root, path), 'utf8');
+    const written = await syncRepo({ root, extensions: [extender] });
+    expect(written.ok).toBe(true);
+    expect(await read('.github/copilot-instructions.md')).toContain(
+      'Replaced by the fixture extender.',
+    );
+    expect(await read('EXTENDER.md')).toContain(
+      'extender major 3; GitHub keeps ${{ github.ref }}.',
+    );
+    expect(await read('.gitignore')).toMatch(
+      /context\/\n\.extender\/\n# --- repo-tools: managed block end ---\n$/,
+    );
+    expect(await read('CLAUDE.md')).toContain('AGENTS.md');
+    expect(written.results.map((r) => r.dest)).not.toContain('SERVICE.md');
+
+    const checked = await syncRepo({
+      root,
+      check: true,
+      extensions: [extender],
+    });
+    expect(checked.ok).toBe(true);
+  });
+
+  it('fails --check on repo-tools’ own copy of a file it replaces', async () => {
+    const root = await repo({ 'package.json': { name: 'lib' } });
+    await syncRepo({ root });
+    const checked = await syncRepo({
+      root,
+      check: true,
+      extensions: [extender],
+    });
+    expect(
+      checked.results.find((r) => r.dest === '.github/copilot-instructions.md')
+        ?.status,
+    ).toBe('differs');
+  });
+
+  it('adds its kind folders where the repo has that kind', async () => {
+    const root = await repo({
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/service/package.json': { name: 'svc' },
+    });
+    const report = await syncRepo({ root, extensions: [extender] });
+    expect(report.results.map((r) => r.dest)).toContain('SERVICE.md');
+  });
+});

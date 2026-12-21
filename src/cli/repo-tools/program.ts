@@ -1,19 +1,30 @@
 /**
- * Builds the `repo-tools` command-line program (name, description, version);
- * commands are added as they are built.
+ * Builds the `repo-tools` command-line program: `sync [--check]`, with any
+ * extensions an extender passes layered after `repo-tools`' own templates.
  *
  * @module
  */
 import { Command } from '@commander-js/extra-typings';
 
 import { version } from '../../../package.json';
+import type { ExtensionInput } from '../../sync/extension';
+import { formatSync } from '../../sync/formatSync';
+import { syncRepo } from '../../sync/syncRepo';
+
+/** Options for {@link createProgram}. */
+export interface ProgramOptions {
+  /** Extensions layered after `repo-tools`' own templates, in order. */
+  extensions?: readonly ExtensionInput[];
+}
 
 /**
  * Create the `repo-tools` program. Run with no command, it prints its help.
+ * An extender's CLI is this program created with its extensions.
  *
+ * @param options - The extensions to layer.
  * @returns The program, ready to parse.
  */
-export const createProgram = () => {
+export const createProgram = ({ extensions = [] }: ProgramOptions = {}) => {
   const program = new Command()
     .name('repo-tools')
     .description(
@@ -23,5 +34,20 @@ export const createProgram = () => {
   program.action(() => {
     program.outputHelp();
   });
+  program
+    .command('sync')
+    .description(
+      'Write the synced files into the repo in the current directory; with --check, write nothing and fail when one differs.',
+    )
+    .option('--check', 'report differences instead of writing')
+    .action(async ({ check = false }) => {
+      try {
+        const report = await syncRepo({ check, extensions });
+        process.stdout.write(`${formatSync(report, check)}\n`);
+        if (!report.ok) process.exitCode = 1;
+      } catch (error) {
+        program.error(error instanceof Error ? error.message : String(error));
+      }
+    });
   return program;
 };
