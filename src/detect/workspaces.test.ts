@@ -39,6 +39,9 @@ describe('resolveWorkspaceDirs', () => {
     expect(
       await resolveWorkspaceDirs(root, ['packages/*', '!packages/skip']),
     ).toEqual(['packages/a']);
+    expect(
+      await resolveWorkspaceDirs(root, ['packages/*', '!./packages/skip/']),
+    ).toEqual(['packages/a']);
   });
 
   it('never descends into node_modules', async () => {

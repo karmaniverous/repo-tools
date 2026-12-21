@@ -6,9 +6,6 @@
  */
 import { glob } from 'tinyglobby';
 
-const trimSlashes = (pattern: string): string =>
-  pattern.replace(/^\.\//, '').replace(/\/+$/, '');
-
 /**
  * Resolve workspace patterns to package directories.
  *
@@ -20,20 +17,19 @@ export const resolveWorkspaceDirs = async (
   root: string,
   patterns: string[],
 ): Promise<string[]> => {
-  const include = patterns
-    .filter((p) => !p.startsWith('!'))
-    .map((p) => `${trimSlashes(p)}/package.json`);
-  const exclude = patterns
-    .filter((p) => p.startsWith('!'))
-    .map((p) => trimSlashes(p.slice(1)));
-  if (include.length === 0) return [];
-  const manifests = await glob(include, {
-    cwd: root,
-    ignore: [
-      '**/node_modules/**',
-      ...exclude.flatMap((p) => [p, `${p}/package.json`]),
-    ],
-  });
+  const manifestsOf = (p: string) => `${p}/package.json`;
+  const manifests = await glob(
+    patterns.filter((p) => !p.startsWith('!')).map(manifestsOf),
+    {
+      cwd: root,
+      ignore: [
+        '**/node_modules/**',
+        ...patterns
+          .filter((p) => p.startsWith('!'))
+          .map((p) => manifestsOf(p.slice(1))),
+      ],
+    },
+  );
   return manifests
     .map((path) => path.slice(0, -'/package.json'.length))
     .sort((a, b) => a.localeCompare(b));

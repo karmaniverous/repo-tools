@@ -42,9 +42,7 @@ const detectPackage = async (
  * @returns The repo's shape and its packages.
  * @throws Error when the root or a workspace package has no valid `package.json`.
  */
-export const detectRepo = async (
-  root: string = process.cwd(),
-): Promise<Detection> => {
+export const detectRepo = async (root = '.'): Promise<Detection> => {
   const absRoot = resolve(root);
   const patterns = workspacePatterns(await readManifest(absRoot));
   if (patterns === undefined)
