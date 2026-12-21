@@ -94,14 +94,34 @@ export const printJson = async (
 
 const formattingOptions = { insertSpaces: true, tabSize: 2 };
 
+type JsonPath = (string | number)[];
+
+/** Edit `text` so the value at `at` goes from `current` to `next`, descending into objects so only changed leaves are rewritten. */
+const editValue = (
+  text: string,
+  at: JsonPath,
+  current: unknown,
+  next: unknown,
+): string => {
+  if (isDeepStrictEqual(current, next)) return text;
+  if (!isObject(current) || !isObject(next))
+    return applyEdits(text, modify(text, at, next, { formattingOptions }));
+  return Object.entries(next).reduce(
+    (edited, [key, value]) =>
+      editValue(edited, [...at, key], current[key], value),
+    text,
+  );
+};
+
 /**
  * Rewrite a JSON file so its value becomes `next`, editing in place only
- * the top-level keys whose values change, so the repo's comments
- * elsewhere survive. A file whose value is not an object is printed anew.
+ * the values that change, descending into objects, so the repo's comments
+ * survive everywhere but inside a changed array or a value that changes
+ * type. A file whose value is not an object is printed anew.
  *
  * @param text - The file's text.
  * @param current - Its parsed value.
- * @param next - The value it should have; its keys include every key of `current`.
+ * @param next - The value it should have; its keys include every key of `current`, at every depth.
  * @param path - The file's absolute path, which picks the parser and config.
  * @returns The file's new text.
  */
@@ -112,12 +132,8 @@ export const rewriteJson = async (
   path: string,
 ): Promise<string> => {
   if (!isObject(current) || !isObject(next)) return printJson(next, path);
-  let edited = text;
-  for (const [key, value] of Object.entries(next))
-    if (!isDeepStrictEqual(current[key], value))
-      edited = applyEdits(
-        edited,
-        modify(edited, [key], value, { formattingOptions }),
-      );
-  return format(edited, { ...(await resolveConfig(path)), filepath: path });
+  return format(editValue(text, [], current, next), {
+    ...(await resolveConfig(path)),
+    filepath: path,
+  });
 };

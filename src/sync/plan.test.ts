@@ -141,4 +141,43 @@ describe('planDestination', () => {
       '{\n  "a": 1,\n  "o": {\n    // inner\n    "x": 1\n  }\n}\n',
     );
   });
+
+  it('keeps a comment inside a nested object it adds a key to', async () => {
+    const path = await pathIn('settings.json');
+    const plan = await planDestination(
+      destination(
+        '.vscode/settings.json',
+        'merged-json',
+        '{"[ts]":{"fmt":"p"}}',
+      ),
+      '{\n  "[ts]": {\n    // keep: team choice\n    "tabSize": 4\n  }\n}\n',
+      path,
+    );
+    expect(plan?.next).toBe(
+      '{\n  "[ts]": {\n    // keep: team choice\n    "tabSize": 4,\n    "fmt": "p"\n  }\n}\n',
+    );
+  });
+
+  it.each([
+    [
+      'keeps a comment inside an unchanged array',
+      '{"a":1,"list":["x"]}',
+      '{\n  "a": 0,\n  "list": [\n    // why\n    "x"\n  ]\n}\n',
+      '{\n  "a": 1,\n  "list": [\n    // why\n    "x"\n  ]\n}\n',
+    ],
+    [
+      'replaces a value that becomes an object',
+      '{"o":{"a":1}}',
+      '{ "o": 1 }\n',
+      '{\n  "o": {\n    "a": 1\n  }\n}\n',
+    ],
+  ])('%s', async (_name, template, existing, next) => {
+    const path = await pathIn('settings.json');
+    const plan = await planDestination(
+      destination('.vscode/settings.json', 'merged-json', template),
+      existing,
+      path,
+    );
+    expect(plan?.next).toBe(next);
+  });
 });
