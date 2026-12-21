@@ -6,7 +6,7 @@ const targets = (manifest: Omit<PackManifest, 'name'>) =>
   packTargets({ name: '@scope/pkg', ...manifest });
 
 describe('packTargets', () => {
-  it('reads exports subpaths: runtime file by condition, types, and every target', () => {
+  it('reads exports subpaths: runtime files by condition, types, and every target', () => {
     expect(
       targets({
         exports: {
@@ -40,15 +40,18 @@ describe('packTargets', () => {
       entries: [
         {
           specifier: '@scope/pkg',
-          runtime: { file: 'dist/index.js', loader: 'import' },
+          loads: [{ file: 'dist/index.js', loader: 'import' }],
           types: true,
         },
         {
           specifier: '@scope/pkg/cli',
-          runtime: { file: 'dist/cli.mjs', loader: 'import' },
+          loads: [
+            { file: 'dist/cli.mjs', loader: 'import' },
+            { file: 'dist/cli.cjs', loader: 'require' },
+          ],
           types: true,
         },
-        { specifier: '@scope/pkg/types-only', types: true },
+        { specifier: '@scope/pkg/types-only', loads: [], types: true },
       ],
       bins: {},
     });
@@ -62,7 +65,7 @@ describe('packTargets', () => {
     ).toEqual([
       {
         specifier: '@scope/pkg',
-        runtime: { file: 'a.mjs', loader: 'import' },
+        loads: [{ file: 'a.mjs', loader: 'import' }],
         types: false,
       },
     ]);
@@ -71,7 +74,7 @@ describe('packTargets', () => {
       entries: [
         {
           specifier: '@scope/pkg',
-          runtime: { file: 'index.js', loader: 'import' },
+          loads: [{ file: 'index.js', loader: 'import' }],
           types: true,
         },
       ],
@@ -80,13 +83,13 @@ describe('packTargets', () => {
     expect(targets({ exports: ['./x.js'] }).entries).toEqual([
       {
         specifier: '@scope/pkg',
-        runtime: { file: 'x.js', loader: 'import' },
+        loads: [{ file: 'x.js', loader: 'import' }],
         types: false,
       },
     ]);
   });
 
-  it('loads an entry only require reaches with require, and prefers what import reaches', () => {
+  it('loads an entry only require reaches with require, and both files of a dual entry', () => {
     expect(
       targets({
         exports: {
@@ -97,12 +100,15 @@ describe('packTargets', () => {
     ).toEqual([
       {
         specifier: '@scope/pkg',
-        runtime: { file: 'dist/index.cjs', loader: 'require' },
+        loads: [{ file: 'dist/index.cjs', loader: 'require' }],
         types: false,
       },
       {
         specifier: '@scope/pkg/both',
-        runtime: { file: 'b.mjs', loader: 'import' },
+        loads: [
+          { file: 'b.mjs', loader: 'import' },
+          { file: 'b.cjs', loader: 'require' },
+        ],
         types: false,
       },
     ]);
@@ -116,19 +122,19 @@ describe('packTargets', () => {
       entries: [
         {
           specifier: '@scope/pkg',
-          runtime: { file: 'lib/index.js', loader: 'import' },
+          loads: [{ file: 'lib/index.js', loader: 'import' }],
           types: true,
         },
       ],
       bins: {},
     });
     expect(targets({ types: 'index.d.ts' }).entries).toEqual([
-      { specifier: '@scope/pkg', types: true },
+      { specifier: '@scope/pkg', loads: [], types: true },
     ]);
     expect(targets({ main: 'index.js' }).entries).toEqual([
       {
         specifier: '@scope/pkg',
-        runtime: { file: 'index.js', loader: 'import' },
+        loads: [{ file: 'index.js', loader: 'import' }],
         types: false,
       },
     ]);

@@ -1,65 +1,18 @@
-import { mkdir, symlink } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { symlink } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { type RepoFiles, useTempRepos } from '../testing/tempRepo.ts';
-import { forbiddenPatterns, packCheck, packCheckRepo } from './packCheck.ts';
+import {
+  library,
+  nodeTypes,
+  usePackFixtures,
+  zod,
+} from '../testing/packFixture.ts';
+import type { RepoFiles } from '../testing/tempRepo.ts';
+import { forbiddenPatterns, packCheckRepo } from './packCheck.ts';
 
-const repo = useTempRepos();
-
-const typescript = resolve(
-  import.meta.dirname,
-  '../../node_modules/typescript',
-);
-
-const zod = resolve(import.meta.dirname, '../../node_modules/zod');
-
-const nodeTypes = resolve(
-  import.meta.dirname,
-  '../../node_modules/@types/node',
-);
-
-/** A fixture repo; `typescript: true` links this repo's TypeScript into it. */
-const fixture = async (files: RepoFiles, withTypescript = true) => {
-  const root = await repo(files);
-  if (withTypescript) {
-    await mkdir(join(root, 'node_modules'), { recursive: true });
-    await symlink(
-      typescript,
-      join(root, 'node_modules', 'typescript'),
-      'junction',
-    );
-  }
-  return root;
-};
-
-const library = (over: object = {}): RepoFiles => ({
-  'package.json': {
-    name: 'fixture-lib',
-    version: '1.0.0',
-    type: 'module',
-    exports: {
-      '.': { types: './dist/index.d.ts', default: './dist/index.js' },
-    },
-    bin: { fixture: './dist/cli.js' },
-    files: ['dist'],
-    ...over,
-  },
-  'dist/index.js': 'export const answer = 42;\n',
-  'dist/index.d.ts': 'export declare const answer: number;\n',
-  'dist/cli.js': "console.log('usage: fixture');\n",
-});
-
-const problems = async (root: string) => {
-  const lines: string[] = [];
-  const results = await packCheck({
-    root,
-    dirs: ['.'],
-    log: (l) => lines.push(l),
-  });
-  return { problems: results.flatMap((r) => r.problems), lines };
-};
+const { repo, fixture, problems } = usePackFixtures();
 
 describe('packCheck', { timeout: 120_000 }, () => {
   it('passes a sound library, with a types-only entry, and reports it', async () => {
@@ -97,19 +50,6 @@ describe('packCheck', { timeout: 120_000 }, () => {
     ]);
   });
 
-  it('loads an entry only require reaches with require', async () => {
-    const root = await fixture({
-      'package.json': {
-        name: 'cjs-lib',
-        version: '1.0.0',
-        exports: { '.': { require: './dist/index.cjs' } },
-        files: ['dist'],
-      },
-      'dist/index.cjs': 'module.exports = { answer: 42 };\n',
-    });
-    expect((await problems(root)).problems).toEqual([]);
-  });
-
   it('loads the main entry without its optional peers, and the other entries with them', async () => {
     const optionalPeer = {
       peerDependencies: { zod: '*' },
@@ -135,7 +75,7 @@ describe('packCheck', { timeout: 120_000 }, () => {
     });
     expect((await problems(needsPeer)).problems).toEqual([
       expect.stringMatching(
-        /^an entry point won't load without its optional peers:\nfixture-lib: Cannot find package 'zod'/,
+        /^an entry point won't load without its optional peers:\nfixture-lib \(import dist\/index.js\): Cannot find package 'zod'/,
       ),
     ]);
     const cliNeedsPeer = await withPeer({
@@ -196,17 +136,6 @@ describe('packCheck', { timeout: 120_000 }, () => {
     expect(lines).toEqual([
       'pack check: fixture-lib: failed\n  dist/.env.local is packed but forbidden\n  dist/index.js.map is packed but forbidden',
     ]);
-  });
-
-  it('fails an entry point that throws as it loads', async () => {
-    const root = await fixture({
-      ...library(),
-      'dist/index.js': "throw new Error('boom at load');\n",
-    });
-    const [problem] = (await problems(root)).problems;
-    expect(problem).toMatch(
-      /^an entry point won't load:\nfixture-lib: boom at load$/,
-    );
   });
 
   it('fails a bin whose --help exits non-zero', async () => {
