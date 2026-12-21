@@ -172,6 +172,12 @@ describe('planDestination', () => {
       '{\n  "b": 1,\n  "c": 2,\n  "x": 1 // about x\n}\n',
     ],
     [
+      'moves an opening-brace comment onto the last added key',
+      '{"a":1,"b":2}',
+      '{ // top\n  "x": 1\n}\n',
+      '{\n  "a": 1,\n  "b": 2, // top\n  "x": 1\n}\n',
+    ],
+    [
       'keeps a comment inside an unchanged array',
       '{"a":1,"list":["x"]}',
       '{\n  "a": 0,\n  "list": [\n    // why\n    "x"\n  ]\n}\n',
