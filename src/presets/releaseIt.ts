@@ -9,12 +9,12 @@
  * @module
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 
 import type { Config } from 'release-it';
 import { z } from 'zod';
 
+import { readManifest } from '../detect/manifest.ts';
 import { findPackageRoot } from '../sync/packageRoot.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 import { kindsSchema, resolveKinds } from './kinds.ts';
@@ -95,17 +95,11 @@ export const createReleaseItConfig = async (
   );
   const dir = resolve(cwd ?? process.cwd());
   const kinds = await resolveKinds(given.kinds, 'createReleaseItConfig', dir);
-  const manifestPath = join(dir, 'package.json');
-  const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
   const githubRepo =
     given.githubRepo ??
     githubRepoOf(
-      typeof manifest === 'object' &&
-        manifest !== null &&
-        'repository' in manifest
-        ? manifest.repository
-        : undefined,
-      manifestPath,
+      (await readManifest(dir)).repository,
+      join(dir, 'package.json'),
     );
   const top = execFileSync('git', ['rev-parse', '--show-toplevel'], {
     cwd: dir,

@@ -53,7 +53,7 @@ import { createEslintConfig } from '@karmaniverous/repo-tools/eslint';
 export default createEslintConfig({ maxLines: 300 });
 ```
 
-The factories return promises, which ESLint, Vitest, Rollup, knip and release-it all accept as a config file's default export. `sync` seeds each of these config files once, with no arguments, and after that it is the repo's: every repo gets `eslint.config.ts`, `knip.config.ts`, `lefthook.yml` and `tsconfig.json`; a `root`-shape repo gets `vitest.config.ts`; a repo with a `library` gets `rollup.config.ts`, `.release-it.ts` and `typedoc.json`. `sync` also writes `tsdoc.json`, which takes TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them. The seeded `tsconfig.json` extends `base.json` only: add the kind bases your packages need.
+The ESLint, Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds each of these config files once, with no arguments, and after that it is the repo's: every repo gets `eslint.config.ts`, `knip.config.ts`, `lefthook.yml` and `tsconfig.json`; a `root`-shape repo gets `vitest.config.ts`; a repo with a `library` gets `rollup.config.ts`, `.release-it.ts` and `typedoc.json`. `sync` also writes `tsdoc.json`, which takes TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them. The seeded `tsconfig.json` extends `base.json` only: add the kind bases your packages need.
 
 ## Synced files
 
