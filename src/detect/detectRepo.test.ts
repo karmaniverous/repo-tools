@@ -14,7 +14,15 @@ describe('detectRepo', () => {
     expect(await detectRepo(root)).toEqual({
       root,
       shape: 'root',
-      packages: [{ dir: '.', name: 'lib', kinds: ['library'], bin: true }],
+      packages: [
+        {
+          dir: '.',
+          name: 'lib',
+          kinds: ['library'],
+          bin: true,
+          template: false,
+        },
+      ],
     });
   });
 
@@ -24,7 +32,7 @@ describe('detectRepo', () => {
       'vite.config.ts': '',
     });
     expect((await detectRepo(root)).packages).toEqual([
-      { dir: '.', name: 'app', kinds: ['app'], bin: false },
+      { dir: '.', name: 'app', kinds: ['app'], bin: false, template: false },
     ]);
   });
 
@@ -42,6 +50,7 @@ describe('detectRepo', () => {
       'packages/service/client/package.json': { name: 'client', private: true },
       'packages/service/client/vite.config.mts': '',
       'packages/template/package.json': { name: 'tpl', private: true },
+      'packages/template/npmrc': '',
     });
     const detection = await detectRepo(root);
     expect(detectionSchema.parse(detection)).toEqual(detection);
@@ -49,20 +58,34 @@ describe('detectRepo', () => {
       root,
       shape: 'workspaces',
       packages: [
-        { dir: 'packages/core', name: 'core', kinds: ['library'], bin: false },
+        {
+          dir: 'packages/core',
+          name: 'core',
+          kinds: ['library'],
+          bin: false,
+          template: false,
+        },
         {
           dir: 'packages/service',
           name: 'svc',
           kinds: ['library', 'service'],
           bin: true,
+          template: false,
         },
         {
           dir: 'packages/service/client',
           name: 'client',
           kinds: ['app'],
           bin: false,
+          template: false,
         },
-        { dir: 'packages/template', name: 'tpl', kinds: [], bin: false },
+        {
+          dir: 'packages/template',
+          name: 'tpl',
+          kinds: [],
+          bin: false,
+          template: true,
+        },
       ],
     });
   });

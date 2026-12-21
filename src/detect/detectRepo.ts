@@ -1,13 +1,14 @@
 /**
- * Detects a repo's shape and each package's kinds and `bin` from the
- * `package.json` files and layout it already has; reads the file system.
+ * Detects a repo's shape and each package's kinds, `bin` and template
+ * status from the `package.json` files and layout it already has; reads the
+ * file system.
  *
  * @module
  */
 import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { detectKinds, hasBin } from './kinds';
+import { detectKinds, hasBin, isTemplatePackage } from './kinds';
 import { readManifest, workspacePatterns } from './manifest';
 import type { DetectedPackage, Detection } from './schema';
 import { resolveWorkspaceDirs } from './workspaces';
@@ -30,6 +31,7 @@ const detectPackage = async (
       hasViteConfig: files.some((f) => viteConfigPattern.test(f)),
     }),
     bin: hasBin(manifest),
+    template: isTemplatePackage(files),
   };
 };
 
