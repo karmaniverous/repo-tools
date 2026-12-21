@@ -56,9 +56,10 @@ it('adds', () => {
 
 /** release-it reads `.release-it.ts` through c12: load it the same way. */
 const loadReleaseConfig = `import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.resolve('release-it/package.json'));
-const { loadConfig } = await import(require.resolve('c12'));
+const { loadConfig } = await import(pathToFileURL(require.resolve('c12')).href);
 const { config } = await loadConfig({
   name: 'release-it',
   configFile: '.release-it',
