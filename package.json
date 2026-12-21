@@ -52,8 +52,8 @@
     "docs": "typedoc",
     "format:check": "prettier --check .",
     "knip": "knip",
-    "lint": "eslint .",
-    "lint:fix": "eslint --fix .",
+    "lint": "eslint --max-warnings 0 .",
+    "lint:fix": "eslint --fix --max-warnings 0 .",
     "pack:check": "tsx scripts/pack-check.ts",
     "test": "vitest run",
     "typecheck": "tsc"
