@@ -2,7 +2,7 @@
 
 Shared tooling for karmaniverous repos: one dev dependency that gives a repo its shared configs, the files it must carry, its release config and one `verify`. CI comes from [`karmaniverous/ci`](https://github.com/karmaniverous/ci), whose caller `repo-tools` writes.
 
-> **Status: under construction.** This release detects a repo's shape and its packages' kinds, syncs the shared files and ships the presets. `verify` and the adoption guide follow before 0.1.0.
+> **Status: under construction.** This release detects a repo's shape and its packages' kinds, syncs the shared files, ships the presets and runs `verify`. The adoption guide follows before 0.1.0.
 
 ## Detection
 
@@ -107,18 +107,46 @@ await createProgram({ extensions: [extension] }).parseAsync();
 
 An extension's `templates` folder has the same layout as `repo-tools`' own, and must exist. It may not redefine a token an earlier layer defines. `syncRepo({ root, check, extensions })` does the same from code, and `checkExtensions(extensions)` checks an extension's layering (folders, tokens, duplicates, `replaces`) for its own tests, returning every destination the layers write.
 
+## verify
+
+`repo-tools verify` (`npm run verify`, which `sync` adds as a script default) is the one definition of green: run it before every push; release-it runs it before a release, and CI runs it on Linux and Windows. It runs, in order, stopping at the first gate that fails:
+
+1. `repo-tools sync --check`;
+2. at the root: `format:check`, `lint`, `typecheck`, `knip`, `docs`;
+3. in each package, in workspace build order (each package after the workspace packages it depends on): `lint`, `typecheck`, `test`, `build`;
+4. the pack check, for each publishable package;
+5. `verify:repo`, the repo's own extra gates, at the root.
+
+A script a package doesn't have is skipped, and every run lists what it skipped; a repo with no gate script at all fails, so green always means something was checked. In the `root` shape the root is the one package, so each script runs once. Docs are built only at the root: `verify` fails when any other package has a `docs` script. Template packages are left alone. `repo-tools verify --ci` skips the pack check and the root `docs`, which CI runs once in jobs of their own.
+
+### Pack check
+
+`repo-tools pack-check`, run after the build, packs each publishable package (a `library` that is not a template package) with no lifecycle scripts and fails when:
+
+- `dist` is empty, or a file that `main`, `module`, `types`, `bin` or `exports` names is not in the tarball;
+- the tarball holds a forbidden file: any `*.local` file, or one matching a glob in the root `package.json`'s `ci.pack.forbidden`;
+- the tarball won't install in a scratch consumer (with the tarballs of the workspace packages it depends on, and its peers and `@types/node` at the versions the repo has installed);
+- an entry point won't import there, or a `bin` fails `--help`;
+- a strict consumer `tsc` (`nodenext`, `skipLibCheck: false`) rejects the types of any typed entry point.
+
+```json
+"ci": {
+  "pack": { "forbidden": ["**/*.test.*"] }
+}
+```
+
+`verifyRepo({ root, ci, extensions })` and `packCheckRepo(root)` do the same from code.
+
 ## Development
 
 Requires the Node version in `.nvmrc`.
 
 ```bash
 npm ci
-npm run lint && npm run typecheck && npm test && npm run knip
-npm run build && npm run docs && npm run pack:check
-npm run sync:check
+npm run verify
 ```
 
-`pack:check` packs the package, installs the tarball into a scratch consumer, and checks its files (every template included), its `repo-tools` bin (`sync` then a clean `sync --check` in a fresh repo), its runtime entry and a strict consumer typecheck. Then it syncs a small library repo from the tarball, installs the peer tools at the versions this repo uses, and runs `tsc`, ESLint, Prettier, Vitest, TypeDoc, knip, `lefthook validate`, a Rollup build and release-it's config loader on it, through the seeded configs. `sync:check` runs `repo-tools sync --check` from source on this repo. CI runs every gate on Linux and Windows, on the `engines.node` floor and the `.nvmrc` version.
+This repo runs its own `verify` from source. Its `verify:repo` packs the package again and proves what only `repo-tools` promises: every template is in the tarball, the installed bin reports this version and syncs a fresh repo to a clean `sync --check`, and the runtime entry detects a repo. Then it syncs a small library repo from the tarball, installs the peer tools at the versions this repo uses, and runs `tsc`, ESLint, Prettier, Vitest, TypeDoc, knip, `lefthook validate`, a Rollup build and release-it's config loader on it, through the seeded configs. CI runs `npm run verify` on Linux and Windows, on the `engines.node` floor and the `.nvmrc` version.
 
 ## License
 
