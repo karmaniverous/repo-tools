@@ -1,8 +1,8 @@
 name: CI
 
-# repo-tools' own CI, until karmaniverous/ci exists to run it: every gate on
-# Linux and Windows, on the engines.node floor and the .nvmrc version, then
-# the pack check of the built tarball on each leg.
+# repo-tools' own CI, until karmaniverous/ci exists to run it: npm run verify
+# (every gate, the pack check and verify:repo) on Linux and Windows, on the
+# engines.node floor and the .nvmrc version.
 
 on:
   pull_request:
@@ -38,12 +38,4 @@ jobs:
           node-version-file: ${{ matrix.node == '.nvmrc' && '.nvmrc' || '' }}
           cache: npm
       - run: npm ci
-      - run: npm run format:check
-      - run: npm run sync:check
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run knip
-      - run: npm test
-      - run: npm run build
-      - run: npm run docs
-      - run: npm run pack:check
+      - run: npm run verify

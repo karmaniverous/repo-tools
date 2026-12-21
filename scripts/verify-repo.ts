@@ -1,10 +1,10 @@
 /**
- * Pack check: packs this package, installs the tarball into a scratch
- * consumer, and proves its contents (every template included), its
- * `repo-tools` bin (`sync` then a clean `sync --check` in a fresh repo), its
- * runtime entry, its types under a strict consumer `tsc`, and its presets in
- * a synced repo. Needs `npm run build` first; writes only to a temp
- * directory, which it removes.
+ * `verify:repo`, repo-tools' own extra gates after the shared pack check:
+ * packs this package and proves what only repo-tools promises: every
+ * template is in the tarball, the installed bin reports this version and
+ * syncs a fresh repo to a clean `sync --check`, the runtime entry detects a
+ * repo, and the presets run in a synced repo. Needs `npm run build` first;
+ * writes only to a temp directory, which it removes.
  *
  * @module
  */
@@ -22,30 +22,15 @@ import { join, relative, resolve, sep } from 'node:path';
 
 import { z } from 'zod';
 
-import { exec, fail, indent, node, npm, step } from './pack/exec.ts';
-import { provePresets } from './pack/presets.ts';
+import { packPackage } from '../src/pack/tarball.ts';
+import { exec, fail, indent, node, npm, step } from './repo/exec.ts';
+import { provePresets } from './repo/presets.ts';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 
-const packOutputSchema = z.tuple([
-  z.object({
-    filename: z.string(),
-    files: z.array(z.object({ path: z.string() })),
-  }),
-]);
-
 const versionSchema = z.object({ version: z.string() });
 
-const requiredFiles = [
-  'package.json',
-  'LICENSE',
-  'README.md',
-  'dist/index.js',
-  'dist/index.d.ts',
-  'dist/cli/repo-tools/index.js',
-];
-
-const consumerScript = `
+const detectionScript = `
 import { detectRepo, detectionSchema, formatDetection } from '@karmaniverous/repo-tools';
 
 const detection = detectionSchema.parse(await detectRepo(process.argv[2]));
@@ -53,25 +38,6 @@ console.log(formatDetection(detection));
 const [pkg] = detection.packages;
 if (detection.shape !== 'root' || !pkg?.kinds.includes('library') || !pkg.bin)
   throw new Error('unexpected detection of repo-tools itself');
-`;
-
-const consumerTypes = `
-import {
-  defineExtension,
-  type Detection,
-  detectRepo,
-  formatDetection,
-  type Kind,
-  type SyncReport,
-  syncRepo,
-} from '@karmaniverous/repo-tools';
-
-const detection: Detection = await detectRepo('.');
-const kinds: Kind[] = detection.packages.flatMap((p) => p.kinds);
-export const text: string = formatDetection(detection) + kinds.join();
-const extension = defineExtension({ name: 'x', templates: '/x' });
-const report: SyncReport = await syncRepo({ check: true, extensions: [extension] });
-export const ok: boolean = report.ok;
 `;
 
 /** Every file under \`templates/\`, as the tarball names it. */
@@ -85,42 +51,17 @@ const templateFiles = async (): Promise<string[]> => {
     );
 };
 
-const consumerTsconfig = {
-  compilerOptions: {
-    module: 'nodenext',
-    moduleResolution: 'nodenext',
-    target: 'es2023',
-    strict: true,
-    noEmit: true,
-    skipLibCheck: false,
-    types: [],
-  },
-  files: ['index.ts'],
-};
-
 const main = async () => {
   if (!existsSync(join(repoRoot, 'dist')))
     fail('no dist; run npm run build first');
   const { version } = versionSchema.parse(
     JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8')),
   );
-  const scratch = await mkdtemp(join(tmpdir(), 'repo-tools-pack-'));
+  const scratch = await mkdtemp(join(tmpdir(), 'repo-tools-verify-repo-'));
   try {
-    const [packed] = packOutputSchema.parse(
-      JSON.parse(
-        npm(['pack', '--json', '--pack-destination', scratch], repoRoot),
-      ),
-    );
-    const files = packed.files.map((f) => f.path);
-    step(`packed ${String(files.length)} files`);
-    for (const required of requiredFiles)
-      if (!files.includes(required)) fail(`tarball lacks ${required}`);
-    const forbidden = files.filter(
-      (f) => f.endsWith('.local') || f.includes('.test.'),
-    );
-    if (forbidden.length > 0) fail(`tarball holds ${forbidden.join(', ')}`);
+    const tarball = packPackage(repoRoot, scratch);
     const templates = await templateFiles();
-    const unpacked = templates.filter((f) => !files.includes(f));
+    const unpacked = templates.filter((f) => !tarball.files.includes(f));
     if (unpacked.length > 0) fail(`tarball lacks ${unpacked.join(', ')}`);
     step(`tarball holds all ${String(templates.length)} templates`);
 
@@ -131,13 +72,7 @@ const main = async () => {
       JSON.stringify({ name: 'consumer', private: true, type: 'module' }),
     );
     npm(
-      [
-        'install',
-        join(scratch, packed.filename),
-        '--no-audit',
-        '--no-fund',
-        '--ignore-scripts',
-      ],
+      ['install', tarball.path, '--no-audit', '--no-fund', '--ignore-scripts'],
       consumer,
     );
     step('installed the tarball');
@@ -145,8 +80,7 @@ const main = async () => {
     const reported = exec('repo-tools', ['--version'], consumer).trim();
     if (reported !== version)
       fail(`bin reports ${reported}, package is ${version}`);
-    exec('repo-tools', ['--help'], consumer);
-    step(`bin runs (version ${reported})`);
+    step(`bin reports version ${reported}`);
 
     const fresh = join(scratch, 'fresh');
     await mkdir(fresh);
@@ -168,24 +102,13 @@ const main = async () => {
     console.log(indent(node([bin, 'sync', '--check'], fresh)));
     step('installed bin syncs a fresh repo and its --check is clean');
 
-    await writeFile(join(consumer, 'check.mjs'), consumerScript);
-    console.log(indent(node(['check.mjs', repoRoot], consumer)));
-    step('runtime entry imports and detects');
-
-    await writeFile(join(consumer, 'index.ts'), consumerTypes);
-    await writeFile(
-      join(consumer, 'tsconfig.json'),
-      JSON.stringify(consumerTsconfig),
-    );
-    node(
-      [join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', '.'],
-      consumer,
-    );
-    step('strict consumer typecheck passes');
+    await writeFile(join(consumer, 'detect.mjs'), detectionScript);
+    console.log(indent(node(['detect.mjs', repoRoot], consumer)));
+    step('runtime entry detects this repo');
 
     await provePresets(join(scratch, 'presets'), {
       repoRoot,
-      tarball: join(scratch, packed.filename),
+      tarball: tarball.path,
     });
   } finally {
     await rm(scratch, { recursive: true, force: true });

@@ -74,6 +74,13 @@
     "access": "public"
   },
   "prettier": "@karmaniverous/repo-tools/prettier",
+  "ci": {
+    "pack": {
+      "forbidden": [
+        "**/*.test.*"
+      ]
+    }
+  },
   "scripts": {
     "build": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\"",
     "docs": "typedoc",
@@ -81,10 +88,10 @@
     "knip": "knip",
     "lint": "eslint --max-warnings 0 .",
     "lint:fix": "eslint --fix --max-warnings 0 .",
-    "pack:check": "tsx scripts/pack-check.ts",
-    "sync:check": "tsx src/cli/repo-tools/index.ts sync --check",
     "test": "vitest run",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "verify": "tsx src/cli/repo-tools/index.ts verify",
+    "verify:repo": "tsx scripts/verify-repo.ts"
   },
   "dependencies": {
     "@commander-js/extra-typings": "^15.1.0",
