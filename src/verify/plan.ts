@@ -87,7 +87,7 @@ export const planVerify = ({
   ci,
 }: PlanInput): VerifyPlan => {
   const withDocs = packages.filter(
-    (p) => p.dir !== '.' && has(p.scripts, 'docs'),
+    (p) => p.dir !== '.' && !p.template && has(p.scripts, 'docs'),
   );
   if (withDocs.length > 0)
     throw new Error(

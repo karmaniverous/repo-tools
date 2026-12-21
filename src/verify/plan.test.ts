@@ -121,7 +121,12 @@ describe('planVerify', () => {
     const input: PlanInput = {
       shape: 'workspaces',
       rootScripts: scripts('lint'),
-      packages: [pkg('packages/template', { template: true })],
+      packages: [
+        pkg('packages/template', {
+          template: true,
+          scripts: scripts('docs', 'lint'),
+        }),
+      ],
       ci: false,
     };
     expect(names(input)).toEqual(['sync', '. lint']);
