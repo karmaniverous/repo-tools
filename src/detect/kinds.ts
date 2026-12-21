@@ -1,0 +1,58 @@
+/**
+ * Works out a package's kinds and `bin` from facts it already states; pure,
+ * no file system access.
+ *
+ * @module
+ */
+import type { PackageManifest } from './manifest';
+import type { Kind } from './schema';
+
+/** The facts kind detection reads about one package. */
+export interface PackageFacts {
+  /** Directory relative to the repo root, with `/` separators; `.` for the root. */
+  dir: string;
+  /** The package's manifest. */
+  manifest: PackageManifest;
+  /** Whether a `vite.config.*` file sits beside the package's `package.json`. */
+  hasViteConfig: boolean;
+}
+
+/** The directory, relative to the repo root, that holds a `service` package. */
+const serviceDir = 'packages/service';
+
+const dependsOn = (manifest: PackageManifest, dep: string): boolean =>
+  dep in (manifest.dependencies ?? {}) ||
+  dep in (manifest.devDependencies ?? {});
+
+/**
+ * The kinds a package has; they add up.
+ *
+ * - `library`: publishable (not `private`).
+ * - `service`: the package at `packages/service`.
+ * - `app`: private and built with Vite (a `vite.config.*` file or a `vite` dependency).
+ *
+ * @param facts - What the package states about itself.
+ * @returns Its kinds, in the order `library`, `service`, `app`.
+ */
+export const detectKinds = ({
+  dir,
+  manifest,
+  hasViteConfig,
+}: PackageFacts): Kind[] => {
+  const isPrivate = manifest.private === true;
+  const kinds: Kind[] = [];
+  if (!isPrivate) kinds.push('library');
+  if (dir === serviceDir) kinds.push('service');
+  if (isPrivate && (hasViteConfig || dependsOn(manifest, 'vite')))
+    kinds.push('app');
+  return kinds;
+};
+
+/**
+ * Whether a package declares a `bin` (a non-empty string or map).
+ *
+ * @param manifest - The package's manifest.
+ * @returns `true` when it ships at least one command.
+ */
+export const hasBin = ({ bin }: PackageManifest): boolean =>
+  typeof bin === 'string' ? bin.length > 0 : Object.keys(bin ?? {}).length > 0;
