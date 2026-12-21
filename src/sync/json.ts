@@ -95,6 +95,7 @@ export const printJson = async (
 const modificationOptions = {
   formattingOptions: { insertSpaces: true, tabSize: 2 },
   // A new key goes first, so an end-of-line comment on the last key stays with it.
+  // editValue visits keys last to first, so new keys keep their order.
   getInsertionIndex: () => 0,
 };
 
@@ -108,7 +109,7 @@ const editValue = (
   if (isDeepStrictEqual(current, next)) return text;
   if (!isObject(current) || !isObject(next))
     return applyEdits(text, modify(text, at, next, modificationOptions));
-  return Object.entries(next).reduce(
+  return Object.entries(next).reduceRight(
     (edited, [key, value]) =>
       editValue(edited, [...at, key], current[key], value),
     text,

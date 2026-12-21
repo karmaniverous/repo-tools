@@ -166,6 +166,12 @@ describe('planDestination', () => {
       '{\n  "[ts]": {\n    "fmt": "p",\n    "tabSize": 4 // team choice\n  }\n}\n',
     ],
     [
+      'adds several keys in the template order',
+      '{"b":1,"c":2}',
+      '{\n  "x": 1 // about x\n}\n',
+      '{\n  "b": 1,\n  "c": 2,\n  "x": 1 // about x\n}\n',
+    ],
+    [
       'keeps a comment inside an unchanged array',
       '{"a":1,"list":["x"]}',
       '{\n  "a": 0,\n  "list": [\n    // why\n    "x"\n  ]\n}\n',
