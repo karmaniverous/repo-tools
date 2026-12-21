@@ -15,7 +15,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { messageOf } from '../util/messageOf.ts';
-import { npmOutput } from '../util/npm.ts';
+import { npmOutput, scratchInstallFlags } from '../util/npm.ts';
 import { installedCompanions, installedDir } from './installed.ts';
 import type { PackEntry, PackManifest, PackTargets } from './targets.ts';
 
@@ -129,18 +129,7 @@ export const proveConsumer = async (
     packageDir,
   );
   const install = (specs: readonly string[]) =>
-    npmOutput(
-      [
-        'install',
-        ...specs,
-        '--no-audit',
-        '--no-fund',
-        '--ignore-scripts',
-        '--no-package-lock',
-        '--prefer-offline',
-      ],
-      dir,
-    );
+    npmOutput(['install', ...specs, ...scratchInstallFlags], dir);
   try {
     install([...tarballs, ...required]);
   } catch (error) {

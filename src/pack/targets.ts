@@ -67,6 +67,7 @@ const importConditions: ReadonlySet<string> = new Set([
 /** The conditions Node's `require()` matches. */
 const requireConditions: ReadonlySet<string> = new Set([
   'require',
+  'module-sync',
   'node',
   'default',
 ]);

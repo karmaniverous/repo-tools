@@ -23,6 +23,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 
 import { packPackage } from '../src/pack/tarball.ts';
+import { scratchInstallFlags } from '../src/util/npm.ts';
 import { exec, fail, indent, node, npm, step } from './repo/exec.ts';
 import { provePresets } from './repo/presets.ts';
 
@@ -71,10 +72,7 @@ const main = async () => {
       join(consumer, 'package.json'),
       JSON.stringify({ name: 'consumer', private: true, type: 'module' }),
     );
-    npm(
-      ['install', tarball.path, '--no-audit', '--no-fund', '--ignore-scripts'],
-      consumer,
-    );
+    npm(['install', tarball.path, ...scratchInstallFlags], consumer);
     step('installed the tarball');
 
     const reported = exec('repo-tools', ['--version'], consumer).trim();

@@ -114,6 +114,26 @@ describe('packTargets', () => {
     ]);
   });
 
+  it("treats module-sync as a require condition, as Node's require(esm) does", () => {
+    expect(
+      targets({
+        exports: {
+          '.': {
+            'module-sync': './x.mjs',
+            require: './x.cjs',
+            import: './x.mjs',
+          },
+        },
+      }).entries,
+    ).toEqual([
+      {
+        specifier: '@scope/pkg',
+        loads: [{ file: 'x.mjs', loader: 'import' }],
+        types: false,
+      },
+    ]);
+  });
+
   it('falls back to main and types when there are no exports', () => {
     expect(
       targets({ main: './lib/index.js', typings: 'lib/index.d.ts' }),
