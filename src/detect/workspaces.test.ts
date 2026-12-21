@@ -44,6 +44,33 @@ describe('resolveWorkspaceDirs', () => {
     ).toEqual(['packages/a']);
   });
 
+  it('applies exclusions in order, so a later pattern adds back', async () => {
+    const root = await repo({
+      'packages/a/package.json': {},
+      'packages/b/package.json': {},
+      'packages/b/a/package.json': {},
+    });
+    expect(
+      await resolveWorkspaceDirs(root, [
+        'packages/**',
+        '!packages/b/**',
+        'packages/b/a',
+      ]),
+    ).toEqual(['packages/a', 'packages/b/a']);
+  });
+
+  it('reads \\ as a separator', async () => {
+    const root = await repo({ 'packages/a/package.json': {} });
+    expect(await resolveWorkspaceDirs(root, ['packages\\*'])).toEqual([
+      'packages/a',
+    ]);
+  });
+
+  it('reports a root-level match as .', async () => {
+    const root = await repo({ 'package.json': {} });
+    expect(await resolveWorkspaceDirs(root, ['.'])).toEqual(['.']);
+  });
+
   it('never descends into node_modules', async () => {
     const root = await repo({
       'packages/a/package.json': {},
