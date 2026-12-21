@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   detectKinds,
   hasBin,
+  isPublished,
   isTemplatePackage,
   type PackageFacts,
 } from './kinds.ts';
@@ -92,5 +93,17 @@ describe('isTemplatePackage', () => {
     ['a name that merely contains a marker', ['gitignore.md'], false],
   ])('%s', (_name, files, expected) => {
     expect(isTemplatePackage(files)).toBe(expected);
+  });
+});
+
+describe('isPublished', () => {
+  it.each([
+    [['library'], false, true],
+    [['library', 'service'], false, true],
+    [['library'], true, false],
+    [['service'], false, false],
+    [[], false, false],
+  ] as const)('kinds %j, template %s: %s', (kinds, template, expected) => {
+    expect(isPublished({ kinds, template })).toBe(expected);
   });
 });

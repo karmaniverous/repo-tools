@@ -8,6 +8,7 @@
 import { join } from 'node:path';
 
 import { detectRepo } from '../detect/detectRepo.ts';
+import { isPublished } from '../detect/kinds.ts';
 import { readManifest } from '../detect/manifest.ts';
 import { packCheck } from '../pack/packCheck.ts';
 import type { ExtensionInput } from '../sync/extension.ts';
@@ -64,7 +65,7 @@ const orderedPackages = async (root: string) => {
         name: p.name,
         dependsOn: dependsOn(manifest),
         scripts: manifest.scripts ?? {},
-        publishable: p.kinds.includes('library'),
+        publishable: isPublished(p),
         template: p.template,
       };
     }),

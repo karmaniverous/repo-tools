@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 
 import { detectRepo } from '../detect/detectRepo.ts';
+import { isPublished } from '../detect/kinds.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 import { proveConsumer } from './consumer.ts';
 import {
@@ -189,9 +190,7 @@ export const packCheckRepo = async (
   const detection = await detectRepo(root);
   return packCheck({
     root: detection.root,
-    dirs: detection.packages
-      .filter((p) => p.kinds.includes('library') && !p.template)
-      .map((p) => p.dir),
+    dirs: detection.packages.filter(isPublished).map((p) => p.dir),
     log,
   });
 };

@@ -73,3 +73,18 @@ const templateMarkers: ReadonlySet<string> = new Set([
  */
 export const isTemplatePackage = (files: readonly string[]): boolean =>
   files.some((f) => templateMarkers.has(f));
+
+/**
+ * Whether a package is published: it has the `library` kind and is not a
+ * template package. These get the pack check.
+ *
+ * @param pkg - The detected package: its kinds and template status.
+ * @returns `true` when it is published.
+ */
+export const isPublished = ({
+  kinds,
+  template,
+}: {
+  kinds: readonly Kind[];
+  template: boolean;
+}): boolean => kinds.includes('library') && !template;

@@ -18,6 +18,7 @@ describe('packTargets', () => {
           },
           './data.json': './data.json',
           './presets/*.json': './presets/*.json',
+          './features/*': './dist/features/*.js',
           './types-only': { types: './dist/t.d.ts' },
           './package.json': './package.json',
           './gone': null,
@@ -32,6 +33,7 @@ describe('packTargets', () => {
         'dist/cli.mjs',
         'data.json',
         'presets/*.json',
+        'dist/features/*.js',
         'dist/t.d.ts',
         'package.json',
       ],
@@ -47,7 +49,7 @@ describe('packTargets', () => {
   it('reads nested conditions, and a string or condition-only export as the root subpath', () => {
     expect(
       targets({
-        exports: { node: { import: './a.mjs' }, browser: './b.js' },
+        exports: { browser: './b.js', node: { import: './a.mjs' } },
       }).entries,
     ).toEqual([{ specifier: '@scope/pkg', runtime: 'a.mjs', types: false }]);
     expect(targets({ exports: './index.js', types: './index.d.ts' })).toEqual({
