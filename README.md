@@ -123,10 +123,11 @@ A script a package doesn't have is skipped, and every run lists what it skipped;
 
 `repo-tools pack-check`, run after the build, packs each publishable package (a `library` that is not a template package) with no lifecycle scripts and fails when:
 
-- `dist` is empty, or a file that `main`, `module`, `types`, `bin` or `exports` names is not in the tarball;
+- `dist` is empty while `files` ships it or an entry names a file in it, or a file that `main`, `module`, `types`, `bin` or `exports` names is not in the tarball;
 - the tarball holds a forbidden file: any `*.local` file, or one matching a glob in the root `package.json`'s `ci.pack.forbidden`;
-- the tarball won't install in a scratch consumer (with the tarballs of the workspace packages it depends on, and its peers and `@types/node` at the versions the repo has installed);
-- an entry point won't import there, or a `bin` fails `--help`;
+- the tarball won't install in a scratch consumer (with the tarballs of the workspace packages it depends on, and its required peers and `@types/node` at the versions the repo has installed);
+- the main entry won't load, or a `bin` fails `--help`, without the package's optional peers (`peerDependenciesMeta`);
+- with the optional peers installed too, any other entry point won't load (through `import()`, or `require()` for an entry only the `require` condition reaches);
 - a strict consumer `tsc` (`nodenext`, `skipLibCheck: false`) rejects the types of any typed entry point.
 
 ```json
