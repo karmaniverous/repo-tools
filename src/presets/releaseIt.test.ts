@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -52,6 +53,17 @@ describe('createReleaseItConfig', () => {
     } finally {
       vi.restoreAllMocks();
     }
+  });
+
+  it('sees a repo root reached through another spelling of its path as the root', async () => {
+    const real = await gitRepo({ 'package.json': { name: 'w', repository } });
+    const linked = await tempRepo({});
+    const cwd = join(linked, 'repo');
+    // A junction on Windows, which needs no privileges; a symlink elsewhere.
+    await symlink(real, cwd, 'junction');
+    expect((await createReleaseItConfig({ cwd })).git).toMatchObject({
+      tagName: '${version}',
+    });
   });
 
   it('does not publish a private package', async () => {

@@ -9,7 +9,7 @@
  * @module
  */
 import { execFileSync } from 'node:child_process';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 import type { Config } from 'release-it';
 import { z } from 'zod';
@@ -101,13 +101,17 @@ export const createReleaseItConfig = async (
       (await readManifest(dir)).repository,
       join(dir, 'package.json'),
     );
-  const top = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-    cwd: dir,
-    encoding: 'utf8',
-  }).trim();
-  const root = posix(relative(dir, top)) || '.';
+  // Ask git for the way up and the way down, rather than comparing paths
+  // that can differ in spelling (Windows short names, symlinked temp dirs).
+  const [cdup = '', below = ''] = execFileSync(
+    'git',
+    ['rev-parse', '--show-cdup', '--show-prefix'],
+    { cwd: dir, encoding: 'utf8' },
+  ).split(/\r?\n/);
+  const root = cdup.replace(/\/$/, '') || '.';
   const workspace = root !== '.';
-  const folder = basename(dir);
+  const packagePath = below.replace(/\/$/, '');
+  const folder = basename(packagePath);
   const prefix = workspace ? `${folder}/` : '';
   const tag = `${prefix}\${version}`;
   const cliffConfig = posix(
@@ -119,10 +123,7 @@ export const createReleaseItConfig = async (
     `--github-repo ${githubRepo}`,
     `--tag-pattern "^${prefix}[0-9]"`,
     ...(workspace
-      ? [
-          `--repository "${root}"`,
-          `--include-path "${posix(relative(top, dir))}/**"`,
-        ]
+      ? [`--repository "${root}"`, `--include-path "${packagePath}/**"`]
       : []),
   ].join(' ');
 
