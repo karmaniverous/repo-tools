@@ -79,12 +79,13 @@ describe('cliff.toml', () => {
   });
 });
 
-/** A temp git repo with one commit, on `branch`. */
-const repoOn = async (branch: string): Promise<string> => {
+/** A temp git repo on `branch`: with one commit, or none yet when `unborn`. */
+const repoOn = async (branch: string, unborn = false): Promise<string> => {
   const dir = await tempRepo({});
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
-  git('init', '--quiet');
+  git('init', '--quiet', '--initial-branch', branch);
+  if (unborn) return dir;
   git(
     '-c',
     'user.name=t',
@@ -120,6 +121,13 @@ describe('branch-naming-policy', () => {
     ).toBe(0);
   });
 
+  it('allows the first commit of a new repo, and refuses it on a bad name', async () => {
+    const policy = 'pre-commit/branch-naming-policy';
+    const good = bash(policy, await repoOn('main', true));
+    expect([good.status, good.stderr]).toEqual([0, '']);
+    expect(bash(policy, await repoOn('dev', true)).status).toBe(1);
+  });
+
   it.each(['dev', 'feat/x', 'release/1.2', 'claude/x'])(
     'refuses %s, listing the patterns',
     async (branch) => {
@@ -146,5 +154,14 @@ describe('add-issue', () => {
     await writeFile(file, message);
     expect(bash('prepare-commit-msg/add-issue', dir, file).status).toBe(0);
     expect((await readFile(file, 'utf8')).trim()).toBe(expected);
+  });
+
+  it('prefixes the first commit of a new repo, quietly', async () => {
+    const dir = await repoOn('feature/7-x', true);
+    const file = join(dir, 'MSG');
+    await writeFile(file, 'start');
+    const result = bash('prepare-commit-msg/add-issue', dir, file);
+    expect([result.status, result.stderr]).toEqual([0, '']);
+    expect((await readFile(file, 'utf8')).trim()).toBe('[7] start');
   });
 });
