@@ -53,8 +53,9 @@ const workspacesRootAbove = async (
  *
  * @param dir - The package directory; the current directory by default.
  * @returns Its kinds: at a workspaces root, every non-template package's.
- * @throws Error when `dir`, or a directory above it within the repo, has an
- * invalid `package.json`.
+ * @throws Error when `dir` has no valid `package.json`, or when a
+ * `package.json` that detection reads is invalid: one above `dir` (up to the
+ * first `.git`, or the filesystem root without one) or a workspace package's.
  */
 export const detectKindsAt = async (dir = '.'): Promise<Kind[]> => {
   const here = resolve(dir);
