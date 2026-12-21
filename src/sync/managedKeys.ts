@@ -1,6 +1,8 @@
 /**
  * Managed keys in `package.json`: a template names canonical `scripts`,
  * replaced when they differ, and `scriptDefaults`, added only when missing.
+ * A canonical script that runs one of the package's own commands is kept
+ * as the repo has it, since npm can't run a package's own `bin` by name.
  * Every other key and script is the repo's. Pure.
  *
  * @module
@@ -67,6 +69,15 @@ export interface KeysPlan {
   next: Record<string, unknown>;
 }
 
+/** The commands a manifest's `bin` declares. */
+const ownCommands = (manifest: Record<string, unknown>): Set<string> => {
+  const { bin, name } = manifest;
+  if (typeof bin === 'string' && typeof name === 'string')
+    return new Set([name.replace(/^@[^/]+\//, '')]);
+  if (typeof bin === 'object' && bin !== null) return new Set(Object.keys(bin));
+  return new Set();
+};
+
 const view = (entries: readonly [string, string | undefined][]): string =>
   entries
     .map(
@@ -77,7 +88,8 @@ const view = (entries: readonly [string, string | undefined][]): string =>
 
 /**
  * Plan one `package.json`. A changed script keeps its place; a missing one
- * is added after the repo's own.
+ * is added after the repo's own. A canonical script that runs one of the
+ * package's own commands is compared only for presence.
  *
  * @param dest - The file's destination, for messages.
  * @param existing - The file's text.
@@ -102,14 +114,18 @@ export const planManagedKeys = (
       `${dest} scripts`,
     ) ?? {};
   const has = (name: string) => Object.hasOwn(scripts, name);
+  const commands = ownCommands(manifest);
+  const runsOwnCommand = (value: string) =>
+    commands.has(value.split(' ', 1)[0]);
+  const keepIfPresent = ([name, value]: [string, string]): [string, string] => [
+    name,
+    has(name) ? scripts[name] : value,
+  ];
   const expected: [string, string][] = [
-    ...Object.entries(template.scripts),
-    ...Object.entries(template.scriptDefaults).map(
-      ([name, value]): [string, string] => [
-        name,
-        has(name) ? scripts[name] : value,
-      ],
+    ...Object.entries(template.scripts).map((entry) =>
+      runsOwnCommand(entry[1]) ? keepIfPresent(entry) : entry,
     ),
+    ...Object.entries(template.scriptDefaults).map(keepIfPresent),
   ];
   return {
     current: view(

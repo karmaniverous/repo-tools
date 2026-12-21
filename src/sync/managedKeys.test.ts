@@ -99,6 +99,40 @@ describe('planManagedKeys', () => {
   });
 
   it.each([
+    ['a bin map', { bin: { tool: 'cli.js' } }],
+    ['a bin string', { name: '@scope/tool', bin: 'cli.js' }],
+  ])(
+    'keeps a canonical script that runs the package’s own command, with %s',
+    (_name, fields) => {
+      const own = { scripts: { verify: 'tool verify', lint: 'eslint .' } };
+      const plan = planManagedKeys(
+        'package.json',
+        JSON.stringify({
+          ...fields,
+          scripts: { verify: 'tsx src/cli.ts', lint: 'old' },
+        }),
+        { ...own, scriptDefaults: {} },
+      );
+      expect(plan.expected).toBe(
+        '"verify": "tsx src/cli.ts"\n"lint": "eslint ."',
+      );
+      expect(
+        planManagedKeys('package.json', JSON.stringify(fields), {
+          ...own,
+          scriptDefaults: {},
+        }).expected,
+      ).toBe('"verify": "tool verify"\n"lint": "eslint ."');
+      expect(
+        planManagedKeys(
+          'package.json',
+          JSON.stringify({ scripts: { verify: 'tsx src/cli.ts' } }),
+          { ...own, scriptDefaults: {} },
+        ).expected,
+      ).toBe('"verify": "tool verify"\n"lint": "eslint ."');
+    },
+  );
+
+  it.each([
     ['not an object', '[]'],
     ['non-string scripts', '{"scripts":{"a":1}}'],
   ])('fails on a manifest that is %s, naming it', (_name, text) => {
