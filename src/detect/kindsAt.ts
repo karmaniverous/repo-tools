@@ -33,7 +33,8 @@ const declaresWorkspaces = async (dir: string): Promise<boolean> =>
 /**
  * The nearest ancestor of `dir` whose `package.json` declares `workspaces`,
  * looking no higher than the repo: the walk stops at the first directory
- * holding `.git`, so a file outside the repo is never read.
+ * holding `.git`, so a file outside the repo is never read. A folder with no
+ * `.git` above it (not yet a repo) is walked to the filesystem root.
  */
 const workspacesRootAbove = async (
   dir: string,

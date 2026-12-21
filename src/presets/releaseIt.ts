@@ -32,7 +32,7 @@ export const releaseItOptionsSchema = z.strictObject({
     .string()
     .regex(/^[\w.-]+\/[\w.-]+$/, 'owner/repo')
     .optional(),
-  /** The package directory; the current directory by default. */
+  /** The package directory, which must be the one release-it runs in: the hooks and git-cliff paths are relative to it. The current directory by default. */
   cwd: z.string().optional(),
   /** Merged over the generated config, section by section (`git`, `github`, `npm`, `hooks`); a hook given here replaces the generated one. */
   overrides: z
