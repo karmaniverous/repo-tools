@@ -10,7 +10,7 @@ import { syncRepo } from './syncRepo';
 
 const repo = useTempRepos();
 
-/** A fixture extender, as service-tools would declare itself. */
+/** A fixture extender, declared as a real extender would declare itself. */
 const extender = defineExtension({
   name: 'fixture-extender',
   templates: join(import.meta.dirname, '__fixtures__', 'extender', 'templates'),

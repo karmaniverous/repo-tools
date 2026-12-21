@@ -58,7 +58,7 @@ A file with no managed block gets one at the top, or at the end in Markdown, bel
 
 ### Extensions
 
-A package that builds on `repo-tools`, such as `service-tools`, layers its own templates after `repo-tools`' and runs the same command:
+A package that builds on `repo-tools` layers its own templates after `repo-tools`' and runs the same command:
 
 ```ts
 #!/usr/bin/env node

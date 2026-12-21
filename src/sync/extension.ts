@@ -1,5 +1,5 @@
 /**
- * The extension API: an extender (such as `service-tools`) adds a
+ * The extension API: an extender (a package that builds on repo-tools) adds a
  * templates folder layered after `repo-tools`' own, may replace named whole
  * files at the same path, and supplies its own tokens.
  *
