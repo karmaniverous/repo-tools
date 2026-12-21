@@ -1,14 +1,16 @@
 /**
  * Managed keys in `package.json`: a template names canonical `scripts`,
  * replaced when they differ, and `scriptDefaults`, added only when missing.
- * A canonical script that runs one of the package's own commands is kept
- * as the repo has it, since npm can't run a package's own `bin` by name.
+ * A canonical script that runs one of the package's own commands keeps the
+ * repo's value when it ends with the same arguments, since npm can't run a
+ * package's own `bin` by name.
  * Every other key and script is the repo's. Pure.
  *
  * @module
  */
 import { z } from 'zod';
 
+import { binCommands } from '../util/binCommands.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 import { parseJson } from './json.ts';
 
@@ -69,15 +71,6 @@ export interface KeysPlan {
   next: Record<string, unknown>;
 }
 
-/** The commands a manifest's `bin` declares. */
-const ownCommands = (manifest: Record<string, unknown>): Set<string> => {
-  const { bin, name } = manifest;
-  if (typeof bin === 'string' && typeof name === 'string')
-    return new Set([name.replace(/^@[^/]+\//, '')]);
-  if (typeof bin === 'object' && bin !== null) return new Set(Object.keys(bin));
-  return new Set();
-};
-
 const view = (entries: readonly [string, string | undefined][]): string =>
   entries
     .map(
@@ -89,7 +82,8 @@ const view = (entries: readonly [string, string | undefined][]): string =>
 /**
  * Plan one `package.json`. A changed script keeps its place; a missing one
  * is added after the repo's own. A canonical script that runs one of the
- * package's own commands is compared only for presence.
+ * package's own commands keeps the repo's value when that ends with the
+ * same arguments.
  *
  * @param dest - The file's destination, for messages.
  * @param existing - The file's text.
@@ -114,18 +108,34 @@ export const planManagedKeys = (
       `${dest} scripts`,
     ) ?? {};
   const has = (name: string) => Object.hasOwn(scripts, name);
-  const commands = ownCommands(manifest);
-  const runsOwnCommand = (value: string) =>
-    commands.has(value.split(' ', 1)[0]);
-  const keepIfPresent = ([name, value]: [string, string]): [string, string] => [
-    name,
-    has(name) ? scripts[name] : value,
-  ];
+  const commands = binCommands(manifest.name, manifest.bin);
+  /**
+   * The repo's own value stands for a canonical script that runs one of the
+   * package's own commands, as long as it ends with the same arguments. Only
+   * a command that is the value's first word counts: template authors write
+   * these values.
+   */
+  const ownCommandValue = (name: string, value: string): string | undefined => {
+    const [command, ...args] = value.split(' ');
+    const suffix = args.map((a) => ` ${a}`).join('');
+    const current = has(name) ? scripts[name] : undefined;
+    return Object.hasOwn(commands, command) && current?.endsWith(suffix)
+      ? current
+      : undefined;
+  };
   const expected: [string, string][] = [
-    ...Object.entries(template.scripts).map((entry) =>
-      runsOwnCommand(entry[1]) ? keepIfPresent(entry) : entry,
+    ...Object.entries(template.scripts).map(
+      ([name, value]): [string, string] => [
+        name,
+        ownCommandValue(name, value) ?? value,
+      ],
     ),
-    ...Object.entries(template.scriptDefaults).map(keepIfPresent),
+    ...Object.entries(template.scriptDefaults).map(
+      ([name, value]): [string, string] => [
+        name,
+        has(name) ? scripts[name] : value,
+      ],
+    ),
   ];
   return {
     current: view(

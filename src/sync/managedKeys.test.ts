@@ -98,37 +98,53 @@ describe('planManagedKeys', () => {
     expect(plan.current).toBe(plan.expected);
   });
 
+  const ownTemplate = {
+    scripts: { verify: 'tool verify', lint: 'eslint .' },
+    scriptDefaults: { test: 'vitest run' },
+  };
+  const map = { bin: { tool: 'cli.js' } };
+  const scoped = { name: '@scope/tool', bin: 'cli.js' };
+
   it.each([
-    ['a bin map', { bin: { tool: 'cli.js' } }],
-    ['a bin string', { name: '@scope/tool', bin: 'cli.js' }],
+    [
+      'a bin map, run from source',
+      map,
+      'tsx src/cli.ts verify',
+      'tsx src/cli.ts verify',
+    ],
+    [
+      'a scoped bin string, run from source',
+      scoped,
+      'tsx src/cli.ts verify',
+      'tsx src/cli.ts verify',
+    ],
+    ['its own command, other arguments', map, 'echo ok', 'tool verify'],
+    ['its own command, missing', map, undefined, 'tool verify'],
+    ['no bin', {}, 'tsx src/cli.ts verify', 'tool verify'],
+    [
+      'a bin string with no name',
+      { bin: 'cli.js' },
+      'tsx src/cli.ts verify',
+      'tool verify',
+    ],
   ])(
-    'keeps a canonical script that runs the package’s own command, with %s',
-    (_name, fields) => {
-      const own = { scripts: { verify: 'tool verify', lint: 'eslint .' } };
+    'keeps a canonical script run through the package’s own command only with the same arguments: %s',
+    (_case, fields, verify, expected) => {
       const plan = planManagedKeys(
         'package.json',
         JSON.stringify({
           ...fields,
-          scripts: { verify: 'tsx src/cli.ts', lint: 'old' },
+          scripts: {
+            ...(verify === undefined ? {} : { verify }),
+            lint: 'old',
+            test: 'jest',
+          },
         }),
-        { ...own, scriptDefaults: {} },
+        ownTemplate,
       );
       expect(plan.expected).toBe(
-        '"verify": "tsx src/cli.ts"\n"lint": "eslint ."',
+        `"verify": ${JSON.stringify(expected)}\n"lint": "eslint ."\n"test": "jest"`,
       );
-      expect(
-        planManagedKeys('package.json', JSON.stringify(fields), {
-          ...own,
-          scriptDefaults: {},
-        }).expected,
-      ).toBe('"verify": "tool verify"\n"lint": "eslint ."');
-      expect(
-        planManagedKeys(
-          'package.json',
-          JSON.stringify({ scripts: { verify: 'tsx src/cli.ts' } }),
-          { ...own, scriptDefaults: {} },
-        ).expected,
-      ).toBe('"verify": "tool verify"\n"lint": "eslint ."');
     },
   );
 

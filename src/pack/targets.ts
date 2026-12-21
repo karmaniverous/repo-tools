@@ -7,6 +7,8 @@
  */
 import { z } from 'zod';
 
+import { binCommands } from '../util/binCommands.ts';
+
 const dependencyMapSchema = z.record(z.string(), z.string());
 
 /** The `package.json` fields the pack check reads. */
@@ -64,7 +66,11 @@ const importConditions: ReadonlySet<string> = new Set([
   'default',
 ]);
 
-/** The conditions Node's `require()` matches. */
+/**
+ * The conditions Node's `require()` matches. `module-sync` is among them from
+ * Node 22.12, so the pack check loads, through `require()`, what such a
+ * Node would load; a CJS build that only an older Node reaches is not loaded.
+ */
 const requireConditions: ReadonlySet<string> = new Set([
   'require',
   'module-sync',
@@ -105,8 +111,6 @@ const subpaths = (exportsField: unknown): [string, unknown][] => {
     return Object.entries(exportsField);
   return [['.', exportsField]];
 };
-
-const commandName = (name: string) => name.replace(/^@[^/]+\//, '');
 
 const exportEntries = (
   name: string,
@@ -151,8 +155,7 @@ const exportEntries = (
 export const packTargets = (manifest: PackManifest): PackTargets => {
   const { name, main, module, bin } = manifest;
   const types = manifest.types ?? manifest.typings;
-  const bins: Record<string, string> =
-    typeof bin === 'string' ? { [commandName(name)]: bin } : { ...bin };
+  const bins = binCommands(name, bin);
   const fromExports = exportEntries(name, manifest.exports, types);
   const entries: PackEntry[] =
     manifest.exports !== undefined
