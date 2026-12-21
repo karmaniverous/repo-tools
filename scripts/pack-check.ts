@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 import { z } from 'zod';
 
@@ -33,8 +33,8 @@ const run = (file: string, args: string[], cwd: string): string =>
   });
 
 /** npm's own CLI, so npm runs without a shell on every OS; `npm run` sets it. */
-const npmCli =
-  process.env.npm_execpath ??
+const npmCli = process.env.npm_execpath ?? '';
+if (basename(npmCli) !== 'npm-cli.js')
   fail('run this script through npm run pack:check');
 
 /** Run npm with `args`, returning its stdout. */
