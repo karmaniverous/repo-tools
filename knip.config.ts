@@ -11,8 +11,6 @@ export default createKnipConfig({
     '.': {
       entry: ['src/presets/!(*.test).ts', 'scripts/*.ts'],
       project: ['scripts/**/*.ts'],
-      // Installed so the lefthook preset's tests can validate it.
-      ignoreDependencies: ['lefthook'],
     },
   },
 });
