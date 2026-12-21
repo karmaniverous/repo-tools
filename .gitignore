@@ -1,0 +1,7 @@
+.rollup.cache/
+.tsbuildinfo
+*.local
+coverage/
+dist/
+docs/
+node_modules/

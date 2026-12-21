@@ -1,0 +1,98 @@
+{
+  "name": "@karmaniverous/repo-tools",
+  "version": "0.0.0",
+  "description": "Shared tooling for karmaniverous repos: presets, synced files, sync --check and one verify.",
+  "author": "Jason Williscroft",
+  "license": "BSD-3-Clause",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/karmaniverous/repo-tools.git"
+  },
+  "bugs": {
+    "url": "https://github.com/karmaniverous/repo-tools/issues"
+  },
+  "homepage": "https://github.com/karmaniverous/repo-tools#readme",
+  "keywords": [
+    "ci",
+    "eslint",
+    "prettier",
+    "sync",
+    "tooling",
+    "typescript"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "repo-tools": "./dist/cli/repo-tools/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "prettier": {
+    "endOfLine": "lf",
+    "proseWrap": "preserve",
+    "singleQuote": true
+  },
+  "scripts": {
+    "build": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\"",
+    "docs": "typedoc",
+    "format:check": "prettier --check .",
+    "knip": "knip",
+    "lint": "eslint --max-warnings 0 .",
+    "lint:fix": "eslint --fix --max-warnings 0 .",
+    "pack:check": "tsx scripts/pack-check.ts",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "commander": "^15.1.0",
+    "glob": "^15.0.9",
+    "minimatch": "^11.0.20",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@commander-js/extra-typings": "^15.1.0",
+    "@eslint/js": "^10.0.1",
+    "@rollup/plugin-commonjs": "^29.1.2",
+    "@rollup/plugin-json": "^6.2.0",
+    "@rollup/plugin-node-resolve": "^16.1.0",
+    "@rollup/plugin-typescript": "^12.4.0",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/eslint-plugin": "^1.6.28",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
+    "eslint-plugin-tsdoc": "^0.5.4",
+    "knip": "^6.57.0",
+    "prettier": "^3.10.3",
+    "rimraf": "^6.1.6",
+    "rollup": "^4.71.1",
+    "rollup-plugin-dts": "^6.5.1",
+    "tslib": "^2.9.1",
+    "tsx": "^4.23.16",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-mdn-links": "^5.1.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

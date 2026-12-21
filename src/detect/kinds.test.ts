@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+
+import { detectKinds, hasBin, type PackageFacts } from './kinds';
+
+const facts = (overrides: Partial<PackageFacts>): PackageFacts => ({
+  dir: '.',
+  manifest: {},
+  hasViteConfig: false,
+  ...overrides,
+});
+
+describe('detectKinds', () => {
+  it.each<[string, Partial<PackageFacts>, string[]]>([
+    ['a publishable root is a library', {}, ['library']],
+    [
+      'a private root with no Vite has no kinds',
+      { manifest: { private: true } },
+      [],
+    ],
+    [
+      'private: false is still publishable',
+      { manifest: { private: false } },
+      ['library'],
+    ],
+    [
+      'a published package at packages/service is library and service',
+      { dir: 'packages/service' },
+      ['library', 'service'],
+    ],
+    [
+      'a private package at packages/service is a service only',
+      { dir: 'packages/service', manifest: { private: true } },
+      ['service'],
+    ],
+    [
+      'packages/service nested deeper is not a service',
+      { dir: 'packages/service/client' },
+      ['library'],
+    ],
+    [
+      'a private package with a vite.config file is an app',
+      { manifest: { private: true }, hasViteConfig: true },
+      ['app'],
+    ],
+    [
+      'a private package depending on vite is an app',
+      { manifest: { private: true, devDependencies: { vite: '^8.0.0' } } },
+      ['app'],
+    ],
+    [
+      'a runtime vite dependency also makes an app',
+      { manifest: { private: true, dependencies: { vite: '^8.0.0' } } },
+      ['app'],
+    ],
+    [
+      'a publishable package built with Vite is a library, not an app',
+      { hasViteConfig: true },
+      ['library'],
+    ],
+  ])('%s', (_name, overrides, expected) => {
+    expect(detectKinds(facts(overrides))).toEqual(expected);
+  });
+});
+
+describe('hasBin', () => {
+  it.each<[string, PackageFacts['manifest'], boolean]>([
+    ['no bin', {}, false],
+    ['a string bin', { bin: './dist/cli.js' }, true],
+    ['an empty string bin', { bin: '' }, false],
+    ['a bin map', { bin: { mycli: './dist/cli.js' } }, true],
+    ['an empty bin map', { bin: {} }, false],
+  ])('%s', (_name, manifest, expected) => {
+    expect(hasBin(manifest)).toBe(expected);
+  });
+});
