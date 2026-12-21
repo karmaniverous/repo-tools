@@ -24,7 +24,7 @@ const nodeTypes = resolve(
 const fixture = async (files: RepoFiles, withTypescript = true) => {
   const root = await repo(files);
   if (withTypescript) {
-    await mkdir(join(root, 'node_modules'));
+    await mkdir(join(root, 'node_modules'), { recursive: true });
     await symlink(
       typescript,
       join(root, 'node_modules', 'typescript'),
@@ -62,8 +62,15 @@ const problems = async (root: string) => {
 };
 
 describe('packCheck', { timeout: 120_000 }, () => {
-  it('passes a sound library and reports it', async () => {
-    const root = await fixture(library());
+  it('passes a sound library, with a types-only entry, and reports it', async () => {
+    const root = await fixture(
+      library({
+        exports: {
+          '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+          './types': { types: './dist/index.d.ts' },
+        },
+      }),
+    );
     expect(await problems(root)).toEqual({
       problems: [],
       lines: ['pack check: fixture-lib: ok'],
@@ -131,6 +138,35 @@ describe('packCheck', { timeout: 120_000 }, () => {
         /^an entry point won't load without its optional peers:\nfixture-lib: Cannot find package 'zod'/,
       ),
     ]);
+    const cliNeedsPeer = await withPeer({
+      ...library({
+        ...optionalPeer,
+        exports: './dist/index.js',
+        bin: { fixture: './dist/cli.js' },
+      }),
+      'dist/cli.js': "import 'zod';\nconsole.log('usage');\n",
+    });
+    expect((await problems(cliNeedsPeer)).problems).toEqual([
+      expect.stringMatching(
+        /^fixture --help fails:\n.*Cannot find package 'zod'/s,
+      ),
+    ]);
+  });
+
+  it('reports optional peers that will not install, keeping what it found before', async () => {
+    const root = await fixture({
+      ...library({
+        peerDependencies: { zod: '*' },
+        peerDependenciesMeta: { zod: { optional: true } },
+      }),
+      'dist/cli.js': 'process.exit(1);\n',
+      // no such zod version exists, offline or online, so npm can't install it
+      'node_modules/zod/package.json': { version: '0.0.0-no-such-version' },
+    });
+    const found = (await problems(root)).problems;
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatch(/^fixture --help fails:/);
+    expect(found[1]).toMatch(/^the optional peers do not install: /);
   });
 
   it('fails an empty dist and a file the manifest names but does not pack', async () => {

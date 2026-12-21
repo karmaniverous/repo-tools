@@ -40,14 +40,12 @@ describe('packTargets', () => {
       entries: [
         {
           specifier: '@scope/pkg',
-          runtime: 'dist/index.js',
-          loader: 'import',
+          runtime: { file: 'dist/index.js', loader: 'import' },
           types: true,
         },
         {
           specifier: '@scope/pkg/cli',
-          runtime: 'dist/cli.mjs',
-          loader: 'import',
+          runtime: { file: 'dist/cli.mjs', loader: 'import' },
           types: true,
         },
         { specifier: '@scope/pkg/types-only', types: true },
@@ -64,8 +62,7 @@ describe('packTargets', () => {
     ).toEqual([
       {
         specifier: '@scope/pkg',
-        runtime: 'a.mjs',
-        loader: 'import',
+        runtime: { file: 'a.mjs', loader: 'import' },
         types: false,
       },
     ]);
@@ -74,8 +71,7 @@ describe('packTargets', () => {
       entries: [
         {
           specifier: '@scope/pkg',
-          runtime: 'index.js',
-          loader: 'import',
+          runtime: { file: 'index.js', loader: 'import' },
           types: true,
         },
       ],
@@ -84,8 +80,7 @@ describe('packTargets', () => {
     expect(targets({ exports: ['./x.js'] }).entries).toEqual([
       {
         specifier: '@scope/pkg',
-        runtime: 'x.js',
-        loader: 'import',
+        runtime: { file: 'x.js', loader: 'import' },
         types: false,
       },
     ]);
@@ -102,14 +97,12 @@ describe('packTargets', () => {
     ).toEqual([
       {
         specifier: '@scope/pkg',
-        runtime: 'dist/index.cjs',
-        loader: 'require',
+        runtime: { file: 'dist/index.cjs', loader: 'require' },
         types: false,
       },
       {
         specifier: '@scope/pkg/both',
-        runtime: 'b.mjs',
-        loader: 'import',
+        runtime: { file: 'b.mjs', loader: 'import' },
         types: false,
       },
     ]);
@@ -123,8 +116,7 @@ describe('packTargets', () => {
       entries: [
         {
           specifier: '@scope/pkg',
-          runtime: 'lib/index.js',
-          loader: 'import',
+          runtime: { file: 'lib/index.js', loader: 'import' },
           types: true,
         },
       ],
@@ -136,8 +128,7 @@ describe('packTargets', () => {
     expect(targets({ main: 'index.js' }).entries).toEqual([
       {
         specifier: '@scope/pkg',
-        runtime: 'index.js',
-        loader: 'import',
+        runtime: { file: 'index.js', loader: 'import' },
         types: false,
       },
     ]);

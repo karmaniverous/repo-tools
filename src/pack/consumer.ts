@@ -19,6 +19,11 @@ import { npmOutput } from '../util/npm.ts';
 import { installedCompanions, installedDir } from './installed.ts';
 import type { PackEntry, PackManifest, PackTargets } from './targets.ts';
 
+/** An entry to load, and how. */
+type Loadable = Pick<PackEntry, 'specifier'> & {
+  loader: NonNullable<PackEntry['runtime']>['loader'];
+};
+
 /** What proving a tarball needs. */
 export interface ConsumerInput {
   /** An empty directory to build the consumer in. */
@@ -144,20 +149,15 @@ export const proveConsumer = async (
     return [`the tarball does not install: ${messageOf(error)}`];
   }
   await writeFile(join(dir, 'load.mjs'), loadScript);
-  const load = (entries: readonly PackEntry[], when: string): string[] => {
+  const load = (entries: readonly Loadable[], when: string): string[] => {
     if (entries.length === 0) return [];
-    const { ok, output } = runNode(
-      [
-        'load.mjs',
-        JSON.stringify(
-          entries.map(({ specifier, loader }) => ({ specifier, loader })),
-        ),
-      ],
-      dir,
-    );
+    const { ok, output } = runNode(['load.mjs', JSON.stringify(entries)], dir);
     return ok ? [] : [`an entry point won't load${when}:\n${output}`];
   };
-  const runtime = targets.entries.filter((e) => e.runtime !== undefined);
+  const runtime: Loadable[] = targets.entries.flatMap(
+    ({ specifier, runtime: r }) =>
+      r === undefined ? [] : [{ specifier, loader: r.loader }],
+  );
   const main = runtime.filter((e) => e.specifier === manifest.name);
   const problems = load(
     main,
@@ -170,7 +170,15 @@ export const proveConsumer = async (
     );
     if (!ok) problems.push(`${command} --help fails:\n${output}`);
   }
-  if (optional.length > 0) install(optional);
+  if (optional.length > 0)
+    try {
+      install(optional);
+    } catch (error) {
+      return [
+        ...problems,
+        `the optional peers do not install: ${messageOf(error)}`,
+      ];
+    }
   problems.push(
     ...load(
       runtime.filter((e) => e.specifier !== manifest.name),

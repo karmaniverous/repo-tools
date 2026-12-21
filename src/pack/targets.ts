@@ -35,10 +35,8 @@ export type PackManifest = z.infer<typeof packManifestSchema>;
 export interface PackEntry {
   /** The specifier a consumer imports: the package name, or name plus subpath. */
   specifier: string;
-  /** The JavaScript file it loads at runtime, when it has one. */
-  runtime?: string;
-  /** How a consumer loads it: `import()`, or `require()` for an entry only `require` reaches. */
-  loader?: 'import' | 'require';
+  /** What it loads at runtime, when it has JavaScript: the file, and how a consumer loads it (`import()`, or `require()` for an entry only `require` reaches). */
+  runtime?: { file: string; loader: 'import' | 'require' };
   /** Whether it declares types. */
   types: boolean;
 }
@@ -132,8 +130,10 @@ const exportEntries = (
       ...(runtime === undefined
         ? {}
         : {
-            runtime: normalize(runtime),
-            loader: imported === undefined ? 'require' : 'import',
+            runtime: {
+              file: normalize(runtime),
+              loader: imported === undefined ? 'require' : 'import',
+            },
           }),
       types,
     });
@@ -153,7 +153,7 @@ export const packTargets = (manifest: PackManifest): PackTargets => {
   const bins: Record<string, string> =
     typeof bin === 'string' ? { [commandName(name)]: bin } : { ...bin };
   const fromExports = exportEntries(name, manifest.exports, types);
-  const entries =
+  const entries: PackEntry[] =
     manifest.exports !== undefined
       ? fromExports.entries
       : main !== undefined || types !== undefined
@@ -162,7 +162,7 @@ export const packTargets = (manifest: PackManifest): PackTargets => {
               specifier: name,
               ...(main === undefined
                 ? {}
-                : { runtime: normalize(main), loader: 'import' as const }),
+                : { runtime: { file: normalize(main), loader: 'import' } }),
               types: types !== undefined,
             },
           ]
