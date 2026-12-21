@@ -52,7 +52,9 @@ How a file is owned depends on its path:
 | seeded        | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …)                                  | everything, once written                                                                           |
 | whole file    | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, copilot instructions, …) | nothing                                                                                            |
 
-A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. Two folders shipping the same whole or seeded file is an error. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them.
+A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. Two folders shipping the same whole or seeded file is an error. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them; merged JSON is edited in place, key by key, so the repo's comments survive.
+
+A file with no managed block gets one at the top, or at the end in Markdown, below the repo's own title. Broken markers (one without the other, two blocks, the end before the start) stop `sync` with an error naming the file, rather than leave stale lines behind. A `scriptDefaults` script or a seeded file that is missing is written again: to opt out, give it a value of your own rather than deleting it.
 
 ### Extensions
 
@@ -66,7 +68,8 @@ import { createProgram, defineExtension } from '@karmaniverous/repo-tools';
 
 const extension = defineExtension({
   name: '@scope/my-tools',
-  templates: fileURLToPath(new URL('../templates', import.meta.url)),
+  // this bin is bundled at dist/cli/my-tools/index.js; templates/ sits at the package root
+  templates: fileURLToPath(new URL('../../../templates', import.meta.url)),
   // whole files of repo-tools this layer replaces; any other duplicate fails
   replaces: ['.github/copilot-instructions.md'],
   tokens: { myMajor: '2' },
@@ -75,7 +78,7 @@ const extension = defineExtension({
 await createProgram({ extensions: [extension] }).parseAsync();
 ```
 
-An extension's `templates` folder has the same layout as `repo-tools`' own. It may not redefine a token an earlier layer defines. `syncRepo({ root, check, extensions })` does the same from code.
+An extension's `templates` folder has the same layout as `repo-tools`' own, and must exist. It may not redefine a token an earlier layer defines. `syncRepo({ root, check, extensions })` does the same from code, and `checkExtensions(extensions)` checks an extension's layering (folders, tokens, duplicates, `replaces`) for its own tests, returning every destination the layers write.
 
 ## Development
 

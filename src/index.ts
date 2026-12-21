@@ -27,6 +27,7 @@ export {
 } from './sync/extension';
 export { type Folder, folderSchema } from './sync/folders';
 export { formatSync } from './sync/formatSync';
+export { checkExtensions } from './sync/loadCatalog';
 export { type Ownership, ownershipOf, ownershipSchema } from './sync/ownership';
 export {
   type SyncOptions,

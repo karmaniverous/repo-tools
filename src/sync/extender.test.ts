@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { useTempRepos } from '../testing/tempRepo';
 import { defineExtension } from './extension';
+import { checkExtensions } from './loadCatalog';
 import { syncRepo } from './syncRepo';
 
 const repo = useTempRepos();
@@ -18,6 +19,20 @@ const extender = defineExtension({
 });
 
 describe('a fixture extender', () => {
+  it('passes checkExtensions, which lists what the layers write', async () => {
+    const dests = await checkExtensions([extender]);
+    expect(dests).toContain('EXTENDER.md');
+    expect(dests).toContain('.github/copilot-instructions.md');
+  });
+
+  it('fails checkExtensions when it ships a whole file it does not list in replaces', async () => {
+    await expect(
+      checkExtensions([{ ...extender, replaces: [] }]),
+    ).rejects.toThrow(
+      'fixture-extender: templates/base/.github/copilot-instructions.md ships .github/copilot-instructions.md',
+    );
+  });
+
   it('layers its templates after repo-tools’ own, replacing what it lists', async () => {
     const root = await repo({ 'package.json': { name: 'lib' } });
     const read = (path: string) => readFile(join(root, path), 'utf8');

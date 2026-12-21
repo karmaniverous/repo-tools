@@ -71,7 +71,7 @@ describe('syncWithLayers', () => {
   });
 
   it('reports what --check would write, with a diff, and writes nothing', async () => {
-    const { root, read, sync } = await setup({
+    const { read, sync } = await setup({
       'CLAUDE.md': 'Mine.\n',
       '.gitignore': `${start}\nold/\n${end}\n`,
     });
@@ -86,7 +86,6 @@ describe('syncWithLayers', () => {
     const claude = report.results.find((r) => r.dest === 'CLAUDE.md');
     expect(claude?.diff).toContain('-Mine.\n+See AGENTS.md.');
     expect(await read('CLAUDE.md')).toBe('Mine.\n');
-    expect(root).toBeTruthy();
   });
 
   it('ignores the repo’s own lines, keys, scripts and seeded edits', async () => {
@@ -114,7 +113,7 @@ describe('syncWithLayers', () => {
     expect(checked.ok).toBe(true);
   });
 
-  it('puts the repo’s extra JSON keys and array items after the template’s', async () => {
+  it('edits merged JSON in place: the repo’s keys stay, its array items follow the template’s', async () => {
     const { read, sync } = await setup({
       '.vscode/settings.json': '{ "mine": 1, "list": ["mine"], "a": false }',
     });
@@ -122,8 +121,29 @@ describe('syncWithLayers', () => {
       'updated',
     );
     expect(await read('.vscode/settings.json')).toBe(
-      '{\n  "a": true,\n  "list": ["x", "mine"],\n  "mine": 1\n}\n',
+      '{ "mine": 1, "list": ["x", "mine"], "a": true }\n',
     );
+  });
+
+  it('keeps the repo’s comments in merged JSON and its package.json key order', async () => {
+    const { read, sync } = await setup({
+      '.vscode/settings.json':
+        '{\n  // why we keep this: see issue 12\n  "mine": 1,\n  "a": false\n}\n',
+      'package.json': JSON.stringify({
+        name: 'lib',
+        version: '1.0.0',
+        scripts: { build: 'x' },
+        exports: './dist/index.js',
+      }),
+    });
+    await sync(false);
+    expect(await read('.vscode/settings.json')).toBe(
+      '{\n  // why we keep this: see issue 12\n  "mine": 1,\n  "a": true,\n  "list": ["x"]\n}\n',
+    );
+    expect(
+      Object.keys(JSON.parse(await read('package.json')) as object),
+    ).toEqual(['name', 'version', 'scripts', 'exports']);
+    expect((await sync(true)).ok).toBe(true);
   });
 
   it('skips a package.json the repo does not have', async () => {

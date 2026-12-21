@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCatalog } from './catalog';
 import { discoverTemplates } from './discover';
 import { repoToolsLayer } from './extension';
+import { loadCatalog } from './loadCatalog';
 
 describe('the shipped templates', () => {
   it('break no layering rule and hold only documented tokens', async () => {
-    const layers = [repoToolsLayer()];
-    const catalog = buildCatalog(await discoverTemplates(layers), layers);
+    const catalog = await loadCatalog([repoToolsLayer()]);
     expect(catalog.map((d) => [d.dest, d.ownership])).toEqual([
       ['.editorconfig', 'whole'],
       ['.gitattributes', 'whole'],

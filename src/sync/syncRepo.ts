@@ -13,10 +13,11 @@ import { createTwoFilesPatch } from 'diff';
 
 import { detectRepo } from '../detect/detectRepo';
 import type { DetectedPackage, Detection } from '../detect/schema';
-import { buildCatalog, type Destination, selectFor } from './catalog';
-import { discoverTemplates, toLf } from './discover';
+import { type Destination, selectFor } from './catalog';
+import { toLf } from './discover';
 import { type Extension, type ExtensionInput, layersOf } from './extension';
 import { foldersFor } from './folders';
+import { loadCatalog } from './loadCatalog';
 import type { Ownership } from './ownership';
 import { planDestination } from './plan';
 
@@ -113,7 +114,7 @@ export const syncWithLayers = async (
   layers: readonly Extension[],
 ): Promise<SyncReport> => {
   const detection = await detectRepo(root);
-  const catalog = buildCatalog(await discoverTemplates(layers), layers);
+  const catalog = await loadCatalog(layers);
   const results: SyncResult[] = [];
   for (const destination of selectFor(catalog, foldersFor(detection))) {
     const owner = templatePackageOf(detection.packages, destination.dest);
