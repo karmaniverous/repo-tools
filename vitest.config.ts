@@ -7,4 +7,4 @@
  */
 import { createVitestConfig } from './src/presets/vitest.ts';
 
-export default createVitestConfig();
+export default createVitestConfig({ root: import.meta.dirname });

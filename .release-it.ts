@@ -6,4 +6,4 @@
  */
 import { createReleaseItConfig } from './src/presets/releaseIt.ts';
 
-export default createReleaseItConfig();
+export default createReleaseItConfig({ cwd: import.meta.dirname });

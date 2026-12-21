@@ -7,6 +7,7 @@
 import { createKnipConfig } from './src/presets/knip.ts';
 
 export default createKnipConfig({
+  root: import.meta.dirname,
   overrides: {
     '.': {
       entry: ['src/presets/!(*.test).ts', 'scripts/*.ts'],

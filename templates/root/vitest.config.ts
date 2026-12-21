@@ -6,4 +6,4 @@
  */
 import { createVitestConfig } from '@karmaniverous/repo-tools/vitest';
 
-export default createVitestConfig();
+export default createVitestConfig({ root: import.meta.dirname });

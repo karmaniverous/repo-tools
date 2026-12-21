@@ -6,4 +6,4 @@
  */
 import { createReleaseItConfig } from '@karmaniverous/repo-tools/release-it';
 
-export default createReleaseItConfig();
+export default createReleaseItConfig({ cwd: import.meta.dirname });

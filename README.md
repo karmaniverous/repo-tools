@@ -30,7 +30,7 @@ console.log(formatDetection(await detectRepo()));
 
 ## Presets
 
-The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/coverage-v8`, `prettier`, `knip`, `rollup`, `typedoc`, `typedoc-plugin-mdn-links`, `release-it`, `git-cliff` and `lefthook` itself, as devDependencies, at versions inside `repo-tools`' peer ranges (only `prettier` is required). The plugins those tools load are `repo-tools`' own dependencies, and a test keeps every peer range inside what each plugin accepts. `@vitest/coverage-v8` and `typedoc-plugin-mdn-links` are peers rather than dependencies: each must match its tool's version.
+The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/coverage-v8`, `prettier`, `knip`, `rollup`, `typedoc`, `typedoc-plugin-mdn-links`, `release-it`, `git-cliff` and `lefthook` itself, as devDependencies, at versions inside `repo-tools`' peer ranges (only `prettier` is required). `@vitest/coverage-v8` must be the same version as `vitest`. The TypeScript base names Node's types, so a repo also installs `@types/node`; an `app` also needs `vite` and `jsdom`. The plugins those tools load are `repo-tools`' own dependencies, and a test keeps every peer range inside what each plugin accepts. `@vitest/coverage-v8` and `typedoc-plugin-mdn-links` are peers rather than dependencies: each must match its tool's version.
 
 | Tool                   | `repo-tools` ships                                                                                                                                                                                                                        | The repo's file                                                      |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -44,16 +44,16 @@ The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/
 | release-it + git-cliff | `createReleaseItConfig({ branch })`: tag `x.y.z` (or `<folder>/x.y.z` in a workspace package), release only from `branch` (`main` by default), git-cliff changelog and release notes, `npm run verify` first, npm publish for a `library` | `.release-it.ts`                                                     |
 | Lefthook               | `lefthook/base.yml` and its hook scripts: the GitHub-flow branch-name policy and the `[ISSUE]` commit prefix                                                                                                                              | `lefthook.yml`: `source_dir`, `extends`                              |
 
-Every factory that cares about kinds (ESLint, Vitest, release-it) takes an optional `kinds`. Without it, the factory runs Detection as it loads, for the package in its directory: a workspaces root gets every package's kinds. So a config file needs no arguments:
+Every factory that cares about kinds (ESLint, Vitest, release-it) takes an optional `kinds`. Without it, the factory runs Detection as it loads, for the package in the directory it is given (`tsconfigRootDir`, `root` or `cwd`, the current directory by default); a workspaces root gets every package's kinds. Pass the config file's own folder, as the seeded configs do, so detection follows the file wherever the tool runs from:
 
 ```ts
 // eslint.config.ts
 import { createEslintConfig } from '@karmaniverous/repo-tools/eslint';
 
-export default createEslintConfig({ maxLines: 300 });
+export default createEslintConfig({ tsconfigRootDir: import.meta.dirname });
 ```
 
-The ESLint, Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds each of these config files once, with no arguments, and after that it is the repo's: every repo gets `eslint.config.ts`, `knip.config.ts`, `lefthook.yml` and `tsconfig.json`; a `root`-shape repo gets `vitest.config.ts`; a repo with a `library` gets `rollup.config.ts`, `.release-it.ts` and `typedoc.json`. `sync` also writes `tsdoc.json`, which takes TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them. The seeded `tsconfig.json` extends `base.json` only: add the kind bases your packages need.
+The ESLint, Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's: every repo gets `eslint.config.ts`, `knip.config.ts`, `lefthook.yml` and `tsconfig.json`; a `root`-shape repo gets `vitest.config.ts`; a repo with a `library` gets `rollup.config.ts`, `.release-it.ts` and `typedoc.json`. `sync` also writes `tsdoc.json`, which takes TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them. The seeded `tsconfig.json` extends `base.json` only: add the kind bases your packages need.
 
 ## Synced files
 

@@ -1,7 +1,7 @@
 /**
  * The `kinds` option every code factory takes: the package kinds the config
  * serves, which add up. When a factory is given none it detects them as it
- * loads, from the package in its directory (Decision 47).
+ * loads, from the package in the directory it is given (Decision 47).
  *
  * @module
  */

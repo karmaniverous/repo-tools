@@ -6,4 +6,4 @@
  */
 import { createEslintConfig } from '@karmaniverous/repo-tools/eslint';
 
-export default createEslintConfig();
+export default createEslintConfig({ tsconfigRootDir: import.meta.dirname });

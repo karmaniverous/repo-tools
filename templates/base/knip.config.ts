@@ -7,4 +7,4 @@
  */
 import { createKnipConfig } from '@karmaniverous/repo-tools/knip';
 
-export default createKnipConfig();
+export default createKnipConfig({ root: import.meta.dirname });

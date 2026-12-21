@@ -8,4 +8,8 @@
  */
 import { createEslintConfig } from './src/presets/eslint.ts';
 
-export default createEslintConfig({ ignores: ['templates/**'] });
+export default createEslintConfig({
+  ignores: ['templates/**'],
+  maxLines: 300,
+  tsconfigRootDir: import.meta.dirname,
+});
