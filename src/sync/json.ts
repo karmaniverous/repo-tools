@@ -1,11 +1,20 @@
 /**
  * JSON helpers for synced files: parsing with errors that name the file,
- * a key-order-blind view for comparison, and printing through the repo's
- * own Prettier config so a written file passes `format:check`.
+ * a key-order-blind view for comparison, and printing (or editing in
+ * place, keeping comments) through the repo's own Prettier config so a
+ * written file passes `format:check`.
  *
  * @module
  */
-import { parse, type ParseError, printParseErrorCode } from 'jsonc-parser';
+import { isDeepStrictEqual } from 'node:util';
+
+import {
+  applyEdits,
+  modify,
+  parse,
+  type ParseError,
+  printParseErrorCode,
+} from 'jsonc-parser';
 import { format, resolveConfig } from 'prettier';
 
 /**
@@ -82,3 +91,33 @@ export const printJson = async (
     ...(await resolveConfig(path)),
     filepath: path,
   });
+
+const formattingOptions = { insertSpaces: true, tabSize: 2 };
+
+/**
+ * Rewrite a JSON file so its value becomes `next`, editing in place only
+ * the top-level keys whose values change, so the repo's comments
+ * elsewhere survive. A file whose value is not an object is printed anew.
+ *
+ * @param text - The file's text.
+ * @param current - Its parsed value.
+ * @param next - The value it should have; its keys include every key of `current`.
+ * @param path - The file's absolute path, which picks the parser and config.
+ * @returns The file's new text.
+ */
+export const rewriteJson = async (
+  text: string,
+  current: unknown,
+  next: unknown,
+  path: string,
+): Promise<string> => {
+  if (!isObject(current) || !isObject(next)) return printJson(next, path);
+  let edited = text;
+  for (const [key, value] of Object.entries(next))
+    if (!isDeepStrictEqual(current[key], value))
+      edited = applyEdits(
+        edited,
+        modify(edited, [key], value, { formattingOptions }),
+      );
+  return format(edited, { ...(await resolveConfig(path)), filepath: path });
+};

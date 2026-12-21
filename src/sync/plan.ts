@@ -6,7 +6,7 @@
  * @module
  */
 import type { Destination } from './catalog';
-import { jsonView, parseJson, printJson } from './json';
+import { jsonView, parseJson, printJson, rewriteJson } from './json';
 import { composeBlock, readBlock, writeBlock } from './managedBlock';
 import { composePackageTemplate, planManagedKeys } from './managedKeys';
 import { mergeJson } from './mergedJson';
@@ -36,7 +36,10 @@ const planMergedJson = async (
   return {
     current: repo === undefined ? undefined : jsonView(repo),
     expected: jsonView(merged),
-    next: await printJson(merged, path),
+    next:
+      existing === undefined
+        ? await printJson(merged, path)
+        : await rewriteJson(existing, repo, merged, path),
   };
 };
 
