@@ -127,7 +127,7 @@ A script a package doesn't have is skipped, and every run lists what it skipped;
 - the tarball holds a forbidden file: any `*.local` file, or one matching a glob in the root `package.json`'s `ci.pack.forbidden`;
 - the tarball won't install in a scratch consumer (with the tarballs of the workspace packages it depends on, and its required peers and `@types/node` at the versions the repo has installed);
 - the main entry won't load, or a `bin` fails `--help`, without the package's optional peers (`peerDependenciesMeta`);
-- the optional peers won't install (the entry points and types that need them are then not checked);
+- the optional peers won't install (no other entry point is then loaded and no types are checked);
 - with the optional peers installed too, any other entry point won't load (through `import()`, or `require()` for an entry only the `require` condition reaches; a dual entry loads its `import` file only);
 - a strict consumer `tsc` (`nodenext`, `skipLibCheck: false`) rejects the types of any typed entry point.
 
