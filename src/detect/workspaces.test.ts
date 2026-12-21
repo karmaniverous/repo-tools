@@ -136,8 +136,9 @@ describe('resolveWorkspaceDirs', () => {
     expect(await resolveWorkspaceDirs(root, patterns)).toEqual(expected);
   });
 
-  // Deliberate divergence: npm globs an emptied pattern as the file system
-  // root, giving '.' on Linux and nothing on Windows; here it matches nothing.
+  // Deliberate divergences, as the module doc lists them: an emptied pattern
+  // matches nothing (npm globs it as the file system root), and a surviving
+  // `!.` excludes nothing.
   it.each<[string[], string[]]>([
     [
       ['./', 'packages/*'],

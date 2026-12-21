@@ -2,13 +2,13 @@
 
 Shared tooling for karmaniverous repos: one dev dependency that gives a repo its shared configs, the files it must carry, its release config and one `verify`. CI comes from [`karmaniverous/ci`](https://github.com/karmaniverous/ci), whose caller `repo-tools` writes.
 
-> **Status: under construction.** This release detects a repo's shape and its packages' kinds. Synced files, presets, `verify` and the adoption guide follow before 0.1.0.
+> **Status: under construction.** This release detects a repo's shape and its packages' kinds and syncs the shared files. Presets, `verify` and the adoption guide follow before 0.1.0.
 
 ## Detection
 
 Nothing is declared. `repo-tools` reads the facts a repo already states:
 
-- **Shape.** A root `package.json` with `workspaces` is the `workspaces` shape; otherwise `root`, where the root is the one package. Workspace patterns resolve as npm resolves them, bar a few degenerate patterns the source documents.
+- **Shape.** A root `package.json` with `workspaces` is the `workspaces` shape; otherwise `root`, where the root is the one package. Workspace patterns resolve as npm resolves them, except for a few edge cases the source documents.
 - **Kinds**, which add up:
   - `library`: publishable (not `private`);
   - `service`: the package at `packages/service`;
@@ -16,6 +16,8 @@ Nothing is declared. `repo-tools` reads the facts a repo already states:
 - **`bin`**: a package that declares one gets the CLI checks, without a kind of its own.
 
 A published service is both `library` and `service`; a private package with no Vite has no kinds.
+
+A **template package**, one with an undotted `gitignore`, `npmrc` or `nvmrc` beside its `package.json` (npm won't publish the dotted names), gets no synced files and lends no kinds.
 
 ```ts
 import { detectRepo, formatDetection } from '@karmaniverous/repo-tools';
@@ -26,6 +28,55 @@ console.log(formatDetection(await detectRepo()));
 //   packages/service (@scope/service): library, service, bin
 ```
 
+## Synced files
+
+Some files a tool, git or GitHub reads only from the repo. `repo-tools sync` writes them; `repo-tools sync --check` writes nothing and exits non-zero when one differs from what the installed `repo-tools` would write, printing a diff. Every run prints the detection and a result per file.
+
+The templates are real files under [`templates/`](templates), one folder per audience, each at the path it has in a repo:
+
+| Folder                      | Who gets it                            |
+| --------------------------- | -------------------------------------- |
+| `base`                      | every repo                             |
+| `root`, `workspaces`        | repos of that shape                    |
+| `library`, `service`, `app` | repos where some package has that kind |
+
+The tree is the manifest: a file added there is synced with no code change. Paths are relative to the repo root. npm never packs a file named `.gitignore`, `.npmrc` or `.npmignore`, so those templates are stored undotted (`templates/base/gitignore`) and written dotted.
+
+How a file is owned depends on its path:
+
+| Ownership     | Files                                                                                               | What stays the repo's                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| managed block | `.gitignore`, `.prettierignore`, `AGENTS.md`                                                        | lines outside the `repo-tools: managed block` markers                                              |
+| managed keys  | `package.json`                                                                                      | every key, and scripts the template doesn't name; `scriptDefaults` are only added when missing     |
+| merged JSON   | `.vscode/*.json`                                                                                    | extra keys and array items; the template wins where they meet, and key order is never a difference |
+| seeded        | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …)                                  | everything, once written                                                                           |
+| whole file    | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, copilot instructions, …) | nothing                                                                                            |
+
+A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. Two folders shipping the same whole or seeded file is an error. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them.
+
+### Extensions
+
+A package that builds on `repo-tools`, such as `service-tools`, layers its own templates after `repo-tools`' and runs the same command:
+
+```ts
+#!/usr/bin/env node
+import { fileURLToPath } from 'node:url';
+
+import { createProgram, defineExtension } from '@karmaniverous/repo-tools';
+
+const extension = defineExtension({
+  name: '@scope/my-tools',
+  templates: fileURLToPath(new URL('../templates', import.meta.url)),
+  // whole files of repo-tools this layer replaces; any other duplicate fails
+  replaces: ['.github/copilot-instructions.md'],
+  tokens: { myMajor: '2' },
+});
+
+await createProgram({ extensions: [extension] }).parseAsync();
+```
+
+An extension's `templates` folder has the same layout as `repo-tools`' own. It may not redefine a token an earlier layer defines. `syncRepo({ root, check, extensions })` does the same from code.
+
 ## Development
 
 Requires the Node version in `.nvmrc`.
@@ -34,9 +85,10 @@ Requires the Node version in `.nvmrc`.
 npm ci
 npm run lint && npm run typecheck && npm test && npm run knip
 npm run build && npm run docs && npm run pack:check
+npm run sync:check
 ```
 
-`pack:check` packs the package, installs the tarball into a scratch consumer, and checks its files, its `repo-tools` bin, its runtime entry and a strict consumer typecheck. CI runs every gate on Linux and Windows, on the `engines.node` floor and the `.nvmrc` version.
+`pack:check` packs the package, installs the tarball into a scratch consumer, and checks its files (every template included), its `repo-tools` bin (`sync` then a clean `sync --check` in a fresh repo), its runtime entry and a strict consumer typecheck. `sync:check` runs `repo-tools sync --check` from source on this repo. CI runs every gate on Linux and Windows, on the `engines.node` floor and the `.nvmrc` version.
 
 ## License
 
