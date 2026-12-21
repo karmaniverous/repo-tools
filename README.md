@@ -8,7 +8,7 @@ Shared tooling for karmaniverous repos: one dev dependency that gives a repo its
 
 Nothing is declared. `repo-tools` reads the facts a repo already states:
 
-- **Shape.** A root `package.json` with `workspaces` is the `workspaces` shape; otherwise `root`, where the root is the one package. Workspace patterns resolve exactly as npm resolves them.
+- **Shape.** A root `package.json` with `workspaces` is the `workspaces` shape; otherwise `root`, where the root is the one package. Workspace patterns resolve as npm resolves them, bar a few degenerate patterns the source documents.
 - **Kinds**, which add up:
   - `library`: publishable (not `private`);
   - `service`: the package at `packages/service`;

@@ -126,6 +126,11 @@ describe('resolveWorkspaceDirs', () => {
       ['packages/b', 'packages/b/a/c', 'packages/x'],
     ],
     [['packages/*', '!packages/{a,x}'], ['packages/b']],
+    // These four pin the partial-match filter and the eager negation drop.
+    [['packages/./a'], []],
+    [['**', '!packages/**'], ['apps/one']],
+    [['**', '!**/packages/**'], ['apps/one']],
+    [['packages/*', '!packages/!(a)'], []],
   ])('%j resolves as npm resolves it', async (patterns, expected) => {
     const root = await repo(fixture);
     expect(await resolveWorkspaceDirs(root, patterns)).toEqual(expected);
@@ -139,8 +144,11 @@ describe('resolveWorkspaceDirs', () => {
       ['packages/a', 'packages/b', 'packages/x'],
     ],
     [['/', 'packages/a'], ['packages/a']],
+    // npm's glob 13 throws on a surviving negated '.'; glob 15 ignores it.
+    [['.', '!.'], []],
+    [['!.'], []],
   ])(
-    '%j never matches the root through an emptied pattern',
+    '%j differs from npm as the module doc says',
     async (patterns, expected) => {
       const root = await repo(fixture);
       expect(await resolveWorkspaceDirs(root, patterns)).toEqual(expected);

@@ -1,10 +1,28 @@
 /**
- * Expands npm workspace patterns into package directories exactly as npm
- * does, by porting `@npmcli/map-workspaces` onto the same `glob` and
- * `minimatch`; reads the file system.
+ * Expands npm workspace patterns into package directories as npm 11's
+ * `@npmcli/map-workspaces` does, ported onto `glob` 15 and `minimatch` 11;
+ * reads the file system. Deliberate differences from npm: an emptied pattern
+ * (`/`, `./`) matches nothing, where npm globs the file system root; a
+ * negated `.` that survives excludes nothing, where npm's glob 13 throws;
+ * and two directories with the same package name are not an error here, as
+ * they are in npm.
  *
- * Ported from `@npmcli/map-workspaces` (ISC, npm, Inc.):
- * https://github.com/npm/map-workspaces/blob/main/lib/index.js
+ * Ported from https://github.com/npm/map-workspaces/blob/main/lib/index.js
+ * under its license:
+ *
+ * ISC License. Copyright npm, Inc.
+ *
+ * Permission to use, copy, modify, and/or distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND NPM DISCLAIMS ALL WARRANTIES WITH
+ * REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+ * AND FITNESS. IN NO EVENT SHALL NPM BE LIABLE FOR ANY SPECIAL, DIRECT,
+ * INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+ * LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
+ * OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+ * PERFORMANCE OF THIS SOFTWARE.
  *
  * @module
  */
@@ -35,9 +53,7 @@ const splitPatterns = (
     // npm's loop: a splice skips the element after it, kept for parity.
     for (let i = 0; i < negated.length; ++i)
       if (minimatch(pattern, negated[i])) negated.splice(i, 1);
-    // Deliberate divergence: npm globs an emptied pattern ('/' or './') as
-    // the file system root, which gives the repo root on Linux and nothing
-    // on Windows. It matches nothing here, on every OS.
+    // An emptied pattern matches nothing (see the module doc).
     if (pattern !== '') patterns.push(pattern);
   }
   for (const n of negated)
@@ -53,7 +69,8 @@ const folderPattern = (pattern: string): string => {
 };
 
 /**
- * Resolve workspace patterns to package directories as npm does: patterns
+ * Resolve workspace patterns to package directories as npm does (with the
+ * differences the module doc lists): patterns
  * split as `splitPatterns` says, remaining negations excluding wherever they
  * sit, `node_modules` never searched, and a matched directory with no
  * `package.json` skipped.
