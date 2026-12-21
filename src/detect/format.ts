@@ -1,15 +1,23 @@
 /**
  * Formats a detection as the lines every `sync` and `--check` run prints:
- * the shape, then one line per package with its kinds and `bin`; pure.
+ * the shape, then one line per package with its kinds, `bin` and template
+ * status; pure.
  *
  * @module
  */
 import type { DetectedPackage, Detection } from './schema';
 
-const formatPackage = ({ dir, name, kinds, bin }: DetectedPackage): string => {
+const formatPackage = ({
+  dir,
+  name,
+  kinds,
+  bin,
+  template,
+}: DetectedPackage): string => {
   const label = name === undefined ? dir : `${dir} (${name})`;
   const traits = [...kinds, ...(bin ? ['bin'] : [])];
-  return `  ${label}: ${traits.length > 0 ? traits.join(', ') : 'no kinds'}`;
+  const described = traits.length > 0 ? traits.join(', ') : 'no kinds';
+  return `  ${label}: ${described}${template ? '; template package, no synced files' : ''}`;
 };
 
 /**

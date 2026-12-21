@@ -1,16 +1,24 @@
 /**
  * Pack check: packs this package, installs the tarball into a scratch
- * consumer, and proves its contents, its `repo-tools` bin, its runtime entry
- * and its types under a strict consumer `tsc`. Needs `npm run build` first;
+ * consumer, and proves its contents (every template included), its
+ * `repo-tools` bin (`sync` then a clean `sync --check` in a fresh repo), its
+ * runtime entry and its types under a strict consumer `tsc`. Needs `npm run build` first;
  * writes only to a temp directory, which it removes.
  *
  * @module
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 
 import { z } from 'zod';
 
@@ -75,16 +83,33 @@ if (detection.shape !== 'root' || !pkg?.kinds.includes('library') || !pkg.bin)
 
 const consumerTypes = `
 import {
+  defineExtension,
   type Detection,
   detectRepo,
   formatDetection,
   type Kind,
+  type SyncReport,
+  syncRepo,
 } from '@karmaniverous/repo-tools';
 
 const detection: Detection = await detectRepo('.');
 const kinds: Kind[] = detection.packages.flatMap((p) => p.kinds);
 export const text: string = formatDetection(detection) + kinds.join();
+const extension = defineExtension({ name: 'x', templates: '/x' });
+const report: SyncReport = await syncRepo({ check: true, extensions: [extension] });
+export const ok: boolean = report.ok;
 `;
+
+/** Every file under \`templates/\`, as the tarball names it. */
+const templateFiles = async (): Promise<string[]> => {
+  const dir = join(repoRoot, 'templates');
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((e) => e.isFile())
+    .map((e) =>
+      relative(repoRoot, join(e.parentPath, e.name)).split(sep).join('/'),
+    );
+};
 
 const consumerTsconfig = {
   compilerOptions: {
@@ -120,6 +145,10 @@ const main = async () => {
       (f) => f.endsWith('.local') || f.includes('.test.'),
     );
     if (forbidden.length > 0) fail(`tarball holds ${forbidden.join(', ')}`);
+    const templates = await templateFiles();
+    const unpacked = templates.filter((f) => !files.includes(f));
+    if (unpacked.length > 0) fail(`tarball lacks ${unpacked.join(', ')}`);
+    step(`tarball holds all ${String(templates.length)} templates`);
 
     const consumer = join(scratch, 'consumer');
     await mkdir(consumer);
@@ -147,6 +176,28 @@ const main = async () => {
       fail(`bin reports ${reported}, package is ${version}`);
     npm(['exec', '--no', '--', 'repo-tools', '--help'], consumer);
     step(`bin runs (version ${reported})`);
+
+    const fresh = join(scratch, 'fresh');
+    await mkdir(fresh);
+    await writeFile(
+      join(fresh, 'package.json'),
+      JSON.stringify({ name: 'fresh', version: '0.0.0' }),
+    );
+    const bin = join(
+      consumer,
+      'node_modules',
+      '@karmaniverous',
+      'repo-tools',
+      'dist',
+      'cli',
+      'repo-tools',
+      'index.js',
+    );
+    node([bin, 'sync'], fresh);
+    console.log(
+      node([bin, 'sync', '--check'], fresh).trimEnd().replace(/^/gm, '  '),
+    );
+    step('installed bin syncs a fresh repo and its --check is clean');
 
     await writeFile(join(consumer, 'check.mjs'), consumerScript);
     console.log(

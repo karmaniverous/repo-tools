@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { detectKinds, hasBin, type PackageFacts } from './kinds';
+import {
+  detectKinds,
+  hasBin,
+  isTemplatePackage,
+  type PackageFacts,
+} from './kinds';
 
 const facts = (overrides: Partial<PackageFacts>): PackageFacts => ({
   dir: '.',
@@ -71,5 +76,21 @@ describe('hasBin', () => {
     ['an empty bin map', { bin: {} }, false],
   ])('%s', (_name, manifest, expected) => {
     expect(hasBin(manifest)).toBe(expected);
+  });
+});
+
+describe('isTemplatePackage', () => {
+  it.each<[string, string[], boolean]>([
+    ['undotted gitignore', ['package.json', 'gitignore'], true],
+    ['undotted npmrc', ['package.json', 'npmrc'], true],
+    ['undotted nvmrc', ['package.json', 'nvmrc'], true],
+    [
+      'only dotted files',
+      ['package.json', '.gitignore', '.npmrc', '.nvmrc'],
+      false,
+    ],
+    ['a name that merely contains a marker', ['gitignore.md'], false],
+  ])('%s', (_name, files, expected) => {
+    expect(isTemplatePackage(files)).toBe(expected);
   });
 });

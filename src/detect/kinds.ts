@@ -1,6 +1,6 @@
 /**
- * Works out a package's kinds and `bin` from facts it already states; pure,
- * no file system access.
+ * Works out a package's kinds, `bin` and template status from facts it
+ * already states; pure, no file system access.
  *
  * @module
  */
@@ -56,3 +56,20 @@ export const detectKinds = ({
  */
 export const hasBin = ({ bin }: PackageManifest): boolean =>
   typeof bin === 'string' ? bin.length > 0 : Object.keys(bin ?? {}).length > 0;
+
+/** The undotted files that mark a template package: npm will not publish their dotted names. */
+const templateMarkers: ReadonlySet<string> = new Set([
+  'gitignore',
+  'npmrc',
+  'nvmrc',
+]);
+
+/**
+ * Whether a package is a template package: one that ships undotted
+ * `gitignore`, `npmrc` or `nvmrc` beside its `package.json`.
+ *
+ * @param files - The names of the files beside the package's `package.json`.
+ * @returns `true` when any of them marks a template package.
+ */
+export const isTemplatePackage = (files: readonly string[]): boolean =>
+  files.some((f) => templateMarkers.has(f));

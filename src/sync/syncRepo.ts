@@ -1,0 +1,161 @@
+/**
+ * `repo-tools sync [--check]`: detects the repo, reads every layer's
+ * templates, and for each destination the repo gets either writes it or,
+ * with `check`, reports how it differs; reads and writes the file system.
+ *
+ * @module
+ */
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+
+import { createTwoFilesPatch } from 'diff';
+
+import { detectRepo } from '../detect/detectRepo';
+import type { DetectedPackage, Detection } from '../detect/schema';
+import { type Destination, selectFor } from './catalog';
+import { toLf } from './discover';
+import { type Extension, type ExtensionInput, layersOf } from './extension';
+import { foldersFor } from './folders';
+import { loadCatalog } from './loadCatalog';
+import type { Ownership } from './ownership';
+import { planDestination } from './plan';
+
+/**
+ * What happened to one destination. `created` and `updated` are written;
+ * `missing` and `differs` are `--check` failures; `skipped` is never
+ * written (`note` says why).
+ */
+export type SyncStatus =
+  'unchanged' | 'created' | 'updated' | 'missing' | 'differs' | 'skipped';
+
+/** One destination's result. */
+export interface SyncResult {
+  /** The destination, relative to the repo root. */
+  dest: string;
+  /** How it is owned. */
+  ownership: Ownership;
+  /** What happened. */
+  status: SyncStatus;
+  /** Why it was skipped. */
+  note?: string;
+  /** With `--check`, a unified diff of the owned part, as it is against as it should be. */
+  diff?: string;
+}
+
+/** The outcome of a sync run. */
+export interface SyncReport {
+  /** The repo's detection. */
+  detection: Detection;
+  /** One result per destination the repo gets, sorted by destination. */
+  results: SyncResult[];
+  /** `false` when `--check` found a destination missing or different. */
+  ok: boolean;
+}
+
+const templatePackageOf = (
+  packages: readonly DetectedPackage[],
+  dest: string,
+): DetectedPackage | undefined =>
+  packages.find(
+    (p) => p.template && (p.dir === '.' || dest.startsWith(`${p.dir}/`)),
+  );
+
+const syncOne = async (
+  root: string,
+  destination: Destination,
+  check: boolean,
+): Promise<SyncResult> => {
+  const { dest, ownership } = destination;
+  const path = join(root, dest);
+  const existing = existsSync(path)
+    ? toLf(await readFile(path, 'utf8'))
+    : undefined;
+  const plan = await planDestination(destination, existing, path);
+  if (plan === undefined)
+    return { dest, ownership, status: 'skipped', note: 'no file to manage' };
+  if (plan.current === plan.expected)
+    return { dest, ownership, status: 'unchanged' };
+  if (check)
+    return {
+      dest,
+      ownership,
+      status: existing === undefined ? 'missing' : 'differs',
+      diff: createTwoFilesPatch(
+        dest,
+        dest,
+        plan.current ?? '',
+        plan.expected,
+        'current',
+        'expected',
+      ),
+    };
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, plan.next);
+  return {
+    dest,
+    ownership,
+    status: existing === undefined ? 'created' : 'updated',
+  };
+};
+
+/**
+ * Sync a repo with the given layers.
+ *
+ * @param root - The repo root.
+ * @param check - Write nothing; report each difference instead.
+ * @param layers - The layers, `repo-tools`' own first.
+ * @returns The report.
+ * @throws Error when detection fails or a template breaks a layering rule.
+ */
+export const syncWithLayers = async (
+  root: string,
+  check: boolean,
+  layers: readonly Extension[],
+): Promise<SyncReport> => {
+  const detection = await detectRepo(root);
+  const catalog = await loadCatalog(layers);
+  const results: SyncResult[] = [];
+  for (const destination of selectFor(catalog, foldersFor(detection))) {
+    const owner = templatePackageOf(detection.packages, destination.dest);
+    results.push(
+      owner === undefined
+        ? await syncOne(detection.root, destination, check)
+        : {
+            dest: destination.dest,
+            ownership: destination.ownership,
+            status: 'skipped',
+            note: `inside template package ${owner.dir}`,
+          },
+    );
+  }
+  return {
+    detection,
+    results,
+    ok: results.every((r) => r.status !== 'missing' && r.status !== 'differs'),
+  };
+};
+
+/** Options for {@link syncRepo}. */
+export interface SyncOptions {
+  /** The repo root; defaults to the current directory. */
+  root?: string;
+  /** Write nothing; report each difference instead. */
+  check?: boolean;
+  /** Extensions layered after `repo-tools`' own templates, in order. */
+  extensions?: readonly ExtensionInput[];
+}
+
+/**
+ * Sync a repo: `repo-tools sync`, or `repo-tools sync --check` with `check`.
+ *
+ * @param options - Root, check mode and extensions.
+ * @returns The report.
+ * @throws Error when detection fails or a template breaks a layering rule.
+ */
+export const syncRepo = ({
+  root = '.',
+  check = false,
+  extensions = [],
+}: SyncOptions = {}): Promise<SyncReport> =>
+  syncWithLayers(root, check, layersOf(extensions));

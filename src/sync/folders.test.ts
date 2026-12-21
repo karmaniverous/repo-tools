@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+
+import type { DetectedPackage, Detection } from '../detect/schema';
+import { foldersFor } from './folders';
+
+const pkg = (
+  kinds: DetectedPackage['kinds'],
+  template = false,
+): DetectedPackage => ({ dir: 'p', kinds, bin: false, template });
+
+const detection = (
+  shape: Detection['shape'],
+  packages: DetectedPackage[],
+): Detection => ({ root: '/r', shape, packages });
+
+describe('foldersFor', () => {
+  it('gives a root library base, root and library', () => {
+    expect(foldersFor(detection('root', [pkg(['library'])]))).toEqual([
+      'base',
+      'root',
+      'library',
+    ]);
+  });
+
+  it('gives a workspaces repo every kind its packages have, in fixed order', () => {
+    expect(
+      foldersFor(
+        detection('workspaces', [pkg(['app']), pkg(['library', 'service'])]),
+      ),
+    ).toEqual(['base', 'workspaces', 'library', 'service', 'app']);
+  });
+
+  it('takes no kinds from a template package', () => {
+    expect(
+      foldersFor(detection('workspaces', [pkg(['library'], true), pkg([])])),
+    ).toEqual(['base', 'workspaces']);
+  });
+});

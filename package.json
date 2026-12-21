@@ -37,7 +37,8 @@
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "templates"
   ],
   "publishConfig": {
     "access": "public"
@@ -55,17 +56,20 @@
     "lint": "eslint --max-warnings 0 .",
     "lint:fix": "eslint --fix --max-warnings 0 .",
     "pack:check": "tsx scripts/pack-check.ts",
+    "sync:check": "tsx src/cli/repo-tools/index.ts sync --check",
     "test": "vitest run",
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@commander-js/extra-typings": "^15.1.0",
     "commander": "^15.1.0",
+    "diff": "^9.0.0",
     "glob": "^15.0.9",
+    "jsonc-parser": "^3.3.1",
     "minimatch": "^11.0.20",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@commander-js/extra-typings": "^15.1.0",
     "@eslint/js": "^10.0.1",
     "@rollup/plugin-commonjs": "^29.1.2",
     "@rollup/plugin-json": "^6.2.0",
@@ -94,5 +98,8 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true
+  },
+  "peerDependencies": {
+    "prettier": "^3.10.3"
   }
 }

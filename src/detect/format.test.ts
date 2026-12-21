@@ -14,15 +14,16 @@ describe('formatDetection', () => {
             name: 'svc',
             kinds: ['library', 'service'],
             bin: true,
+            template: false,
           },
-          { dir: 'packages/template', kinds: [], bin: false },
+          { dir: 'packages/template', kinds: [], bin: false, template: true },
         ],
       }),
     ).toBe(
       [
         'shape: workspaces',
         '  packages/service (svc): library, service, bin',
-        '  packages/template: no kinds',
+        '  packages/template: no kinds; template package, no synced files',
       ].join('\n'),
     );
   });
