@@ -3,5 +3,8 @@
     "format:check": "prettier --check .",
     "knip": "knip",
     "lint": "eslint --max-warnings 0 ."
+  },
+  "scriptDefaults": {
+    "verify": "repo-tools verify"
   }
 }

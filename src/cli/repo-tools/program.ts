@@ -1,15 +1,19 @@
 /**
- * Builds the `repo-tools` command-line program: `sync [--check]`, with any
- * extensions an extender passes layered after `repo-tools`' own templates.
+ * Builds the `repo-tools` command-line program: `sync [--check]`,
+ * `verify [--ci]` and `pack-check`, with any extensions an extender passes
+ * layered after `repo-tools`' own templates.
  *
  * @module
  */
 import { Command } from '@commander-js/extra-typings';
 
 import { version } from '../../../package.json';
+import { packCheckRepo } from '../../pack/packCheck.ts';
 import type { ExtensionInput } from '../../sync/extension.ts';
 import { formatSync } from '../../sync/formatSync.ts';
 import { syncRepo } from '../../sync/syncRepo.ts';
+import { messageOf } from '../../util/messageOf.ts';
+import { verifyRepo } from '../../verify/verifyRepo.ts';
 
 /** Options for {@link createProgram}. */
 export interface ProgramOptions {
@@ -31,6 +35,14 @@ export const createProgram = ({ extensions = [] }: ProgramOptions = {}) => {
       'Shared tooling for karmaniverous repos: presets, synced files, sync --check and verify.',
     )
     .version(version);
+  /** Run a command, failing the process when it reports failure and reporting a thrown error as a command error. */
+  const guarded = async (run: () => Promise<boolean>) => {
+    try {
+      if (!(await run())) process.exitCode = 1;
+    } catch (error) {
+      program.error(messageOf(error));
+    }
+  };
   program.action(() => {
     program.outputHelp();
   });
@@ -40,14 +52,36 @@ export const createProgram = ({ extensions = [] }: ProgramOptions = {}) => {
       'Write the synced files into the repo in the current directory; with --check, write nothing and fail when one differs.',
     )
     .option('--check', 'report differences instead of writing')
-    .action(async ({ check = false }) => {
-      try {
+    .action(({ check = false }) =>
+      guarded(async () => {
         const report = await syncRepo({ check, extensions });
         process.stdout.write(`${formatSync(report, check)}\n`);
-        if (!report.ok) process.exitCode = 1;
-      } catch (error) {
-        program.error(error instanceof Error ? error.message : String(error));
-      }
-    });
+        return report.ok;
+      }),
+    );
+  program
+    .command('verify')
+    .description(
+      'Run every gate in order (sync --check, the root gates, each package in build order, the pack check, verify:repo), stopping at the first failure.',
+    )
+    .option(
+      '--ci',
+      'skip the pack check and the root docs, which CI runs in jobs of their own',
+    )
+    .action(({ ci = false }) =>
+      guarded(async () => (await verifyRepo({ ci, extensions })).ok),
+    );
+  program
+    .command('pack-check')
+    .description(
+      'Pack each publishable package and prove the tarball from a scratch consumer; run after the build.',
+    )
+    .action(() =>
+      guarded(async () =>
+        (
+          await packCheckRepo('.', (line) => process.stdout.write(`${line}\n`))
+        ).every((r) => r.problems.length === 0),
+      ),
+    );
   return program;
 };

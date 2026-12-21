@@ -80,4 +80,48 @@ describe('repo-tools program', () => {
     const { err } = await run(['sync'], root);
     expect(err).toMatch(/^Cannot read .*package\.json\n$/);
   });
+
+  it('verify stops at a failing sync --check and fails; --ci names the jobs it leaves out', async () => {
+    const root = await repo({
+      'package.json': { name: 'lib', scripts: { lint: 'eslint .' } },
+    });
+    const { out } = await run(['verify', '--ci'], root);
+    expect(out).toMatch(
+      /^verify: skipped in root \(no script\): format:check, typecheck, knip, test, build, verify:repo\nverify: skipped in root \(CI's Docs job runs it\): docs\n/,
+    );
+    expect(out).toContain(
+      "verify: skipped in root (CI's Pack job runs it): pack check\n",
+    );
+    expect(out).toMatch(
+      /verify: failed at repo-tools sync --check \(0 steps passed before it\)\n$/,
+    );
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('verify reports a planning error as a command error', async () => {
+    const root = await repo({ 'package.json': { name: 'lib' } });
+    const { err } = await run(['verify'], root);
+    expect(err).toMatch(/^No gate scripts to run in this root repo: /);
+  });
+
+  it('pack-check passes with nothing published, and fails a package with an empty dist', async () => {
+    const quiet = await repo({
+      'package.json': { name: 'app', private: true },
+    });
+    expect((await run(['pack-check'], quiet)).out).toBe('');
+    expect(process.exitCode).toBeUndefined();
+    const broken = await repo({
+      'package.json': {
+        name: 'lib',
+        version: '1.0.0',
+        main: 'dist/index.js',
+        files: ['dist'],
+      },
+    });
+    const { out } = await run(['pack-check'], broken);
+    expect(out).toBe(
+      'pack check: lib: failed\n  dist is empty: build before the pack check\n',
+    );
+    expect(process.exitCode).toBe(1);
+  });
 });
