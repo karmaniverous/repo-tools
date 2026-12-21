@@ -47,7 +47,7 @@ interface Located {
 }
 
 const indicesOf = (lines: readonly string[], marker: string): number[] =>
-  lines.flatMap((line, i) => (line.trimEnd() === marker ? [i] : []));
+  lines.flatMap((line, i) => (line.trim() === marker ? [i] : []));
 
 const locate = (
   dest: string,

@@ -51,6 +51,12 @@ describe('writeBlock', () => {
       `# Mine\n\nRules.\n\n${mdStart}\n\n## Gates\n\n${mdEnd}\n`,
     );
   });
+
+  it('leaves a Markdown block where it put it on the next write', () => {
+    const first = writeBlock('AGENTS.md', '# Title', 'x');
+    expect(writeBlock('AGENTS.md', first, 'x')).toBe(first);
+    expect(readBlock('AGENTS.md', first)).toBe('x');
+  });
 });
 
 describe('readBlock', () => {
@@ -59,6 +65,7 @@ describe('readBlock', () => {
     ['an empty block', `${start}\n${end}\n`, ''],
     ['no block', 'a\nb\n', undefined],
     ['markers with trailing whitespace', `${start} \na\n${end}\t\n`, 'a'],
+    ['indented markers', `  ${start}\na\n\t${end}\n`, 'a'],
   ])('reads %s', (_name, content, body) => {
     expect(readBlock('.gitignore', content)).toBe(body);
   });
