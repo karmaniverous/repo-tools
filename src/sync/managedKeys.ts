@@ -1,9 +1,9 @@
 /**
  * Managed keys in `package.json`: a template names canonical `scripts`,
  * replaced when they differ, and `scriptDefaults`, added only when missing.
- * A canonical script that runs one of the package's own commands keeps the
- * repo's value when it ends with the same arguments, since npm can't run a
- * package's own `bin` by name.
+ * A canonical script that runs one of the package's own commands with
+ * arguments keeps the repo's value when it ends with the same arguments,
+ * since npm can't run a package's own `bin` by name.
  * Every other key and script is the repo's. Pure.
  *
  * @module
@@ -111,15 +111,17 @@ export const planManagedKeys = (
   const commands = binCommands(manifest.name, manifest.bin);
   /**
    * The repo's own value stands for a canonical script that runs one of the
-   * package's own commands, as long as it ends with the same arguments. Only
-   * a command that is the value's first word counts: template authors write
-   * these values.
+   * package's own commands with arguments, when it ends with the same
+   * arguments. This checks the ending only: the package that provides a
+   * command is trusted to run it from source. Only a command that is the
+   * value's first word counts, and template authors write these values.
    */
   const ownCommandValue = (name: string, value: string): string | undefined => {
-    const [command, ...args] = value.split(' ');
-    const suffix = args.map((a) => ` ${a}`).join('');
+    const [command, ...args] = value.trim().split(/\s+/);
     const current = has(name) ? scripts[name] : undefined;
-    return Object.hasOwn(commands, command) && current?.endsWith(suffix)
+    return Object.hasOwn(commands, command) &&
+      current?.trim().split(/\s+/).slice(-args.length).join(' ') ===
+        args.join(' ')
       ? current
       : undefined;
   };

@@ -119,6 +119,19 @@ describe('planManagedKeys', () => {
       'tsx src/cli.ts verify',
     ],
     ['its own command, other arguments', map, 'echo ok', 'tool verify'],
+    // an ending check only: the package that provides the command is trusted
+    [
+      'its own command, same arguments, any runner',
+      map,
+      'echo  verify',
+      'echo  verify',
+    ],
+    [
+      'its own command, the arguments only as a word inside',
+      map,
+      'tsx verify.ts',
+      'tool verify',
+    ],
     ['its own command, missing', map, undefined, 'tool verify'],
     ['no bin', {}, 'tsx src/cli.ts verify', 'tool verify'],
     [
@@ -147,6 +160,15 @@ describe('planManagedKeys', () => {
       );
     },
   );
+
+  it('enforces a canonical script that runs the package’s own command with no arguments', () => {
+    const plan = planManagedKeys(
+      'package.json',
+      JSON.stringify({ ...map, scripts: { serve: 'tsx src/cli.ts' } }),
+      { scripts: { serve: 'tool' }, scriptDefaults: {} },
+    );
+    expect(plan.expected).toBe('"serve": "tool"');
+  });
 
   it.each([
     ['not an object', '[]'],
