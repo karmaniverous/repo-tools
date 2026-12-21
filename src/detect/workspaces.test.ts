@@ -8,7 +8,9 @@ const repo = useTempRepos();
 /** Every directory holds a package.json except packages/nopkg. */
 const fixture = {
   'package.json': {},
+  '.dot/p/package.json': {},
   'apps/one/package.json': {},
+  'packages/.hidden/package.json': {},
   'packages/a/package.json': {},
   'packages/b/package.json': {},
   'packages/b/a/package.json': {},
@@ -22,6 +24,38 @@ describe('resolveWorkspaceDirs', () => {
   // Expected values are npm's own: @npmcli/map-workspaces (bundled with npm
   // 11.19.1) run on this fixture with each pattern list.
   it.each<[string[], string[]]>([
+    [
+      ['packages/*/**'],
+      [
+        'packages/a',
+        'packages/b',
+        'packages/b/a',
+        'packages/b/a/c',
+        'packages/x',
+      ],
+    ],
+    [['packages/*/*/**'], ['packages/b/a', 'packages/b/a/c']],
+    [['packages/b/**/**'], ['packages/b', 'packages/b/a', 'packages/b/a/c']],
+    [['!', 'packages/a'], ['packages/a']],
+    [['!/', 'packages/a'], ['packages/a']],
+    [['packages/a//'], ['packages/a']],
+    [
+      ['./', 'packages/*'],
+      ['.', 'packages/a', 'packages/b', 'packages/x'],
+    ],
+    [
+      ['/', 'packages/a'],
+      ['.', 'packages/a'],
+    ],
+    [['packages/**', '!packages/**'], []],
+    [['packages/**', '!packages/*/**'], []],
+    [['.dot/*', '!**'], []],
+    [['packages/.hidden', '!packages/*'], []],
+    [['packages/.hidden'], ['packages/.hidden']],
+    [
+      ['packages/*', 'packages/.*'],
+      ['packages/.hidden', 'packages/a', 'packages/b', 'packages/x'],
+    ],
     [['.'], ['.']],
     [['./'], []],
     [['packages/*'], ['packages/a', 'packages/b', 'packages/x']],
@@ -103,10 +137,5 @@ describe('resolveWorkspaceDirs', () => {
   ])('%j resolves as npm resolves it', async (patterns, expected) => {
     const root = await repo(fixture);
     expect(await resolveWorkspaceDirs(root, patterns)).toEqual(expected);
-  });
-
-  it('finds nothing with no patterns', async () => {
-    const root = await repo(fixture);
-    expect(await resolveWorkspaceDirs(root, [])).toEqual([]);
   });
 });

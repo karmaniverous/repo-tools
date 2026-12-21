@@ -1,18 +1,21 @@
 /**
- * Expands npm workspace patterns into package directories (each holding a
- * `package.json`) the way npm itself does; reads the file system.
+ * Expands npm workspace patterns into package directories exactly as npm
+ * does, by porting `@npmcli/map-workspaces` onto the same `glob` and
+ * `minimatch`; reads the file system.
+ *
+ * Ported from `@npmcli/map-workspaces` (ISC, npm, Inc.):
+ * https://github.com/npm/map-workspaces/blob/main/lib/index.js
  *
  * @module
  */
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
-import picomatch from 'picomatch';
-import { glob } from 'tinyglobby';
+import { glob } from 'glob';
+import { minimatch } from 'minimatch';
 
 /**
- * Split workspace patterns into positive and negated ones, as npm's
- * `@npmcli/map-workspaces` does: an odd run of leading `!` negates; a leading
+ * npm's `appendNegatedPatterns`: an odd run of leading `!` negates; a leading
  * `/` or `./` is dropped; a later positive pattern that a negation matches
  * cancels that negation; positive patterns a remaining negation matches are
  * dropped.
@@ -31,23 +34,26 @@ const splitPatterns = (
     }
     // npm's loop: a splice skips the element after it, kept for parity.
     for (let i = 0; i < negated.length; ++i)
-      if (picomatch(negated[i] ?? '')(pattern)) negated.splice(i, 1);
-    // npm globs an emptied pattern ('./') as '/', which matches no package.
-    if (pattern !== '') patterns.push(pattern);
+      if (minimatch(pattern, negated[i])) negated.splice(i, 1);
+    patterns.push(pattern);
   }
-  for (const n of negated) {
-    const isMatch = picomatch(n);
-    for (const p of patterns.filter((q) => isMatch(q)))
+  for (const n of negated)
+    for (const p of minimatch.match(patterns, n))
       patterns.splice(patterns.indexOf(p), 1);
-  }
   return { patterns, negated };
 };
 
+/** npm's `getGlobPattern`: `\` reads as `/`, and a pattern matches folders only. */
+const folderPattern = (pattern: string): string => {
+  const p = pattern.replace(/\\/g, '/');
+  return p.endsWith('/') ? p : `${p}/`;
+};
+
 /**
- * Resolve workspace patterns to package directories, with npm's semantics
- * (see `splitPatterns`): every remaining negation excludes wherever it sits in
- * the list, `\` reads as `/`, and a matched directory with no `package.json`
- * is skipped.
+ * Resolve workspace patterns to package directories as npm does: patterns
+ * split as `splitPatterns` says, remaining negations excluding wherever they
+ * sit, `node_modules` never searched, and a matched directory with no
+ * `package.json` skipped.
  *
  * @param root - The repo root.
  * @param patterns - The root manifest's workspace patterns.
@@ -59,18 +65,21 @@ export const resolveWorkspaceDirs = async (
   patterns: string[],
 ): Promise<string[]> => {
   const split = splitPatterns(patterns);
-  const dirs = await glob(
-    split.patterns.map((p) => p.replaceAll('\\', '/').replace(/\/?$/, '/')),
-    {
-      cwd: root,
-      onlyDirectories: true,
-      expandDirectories: false,
-      ignore: ['**/node_modules/**'],
-    },
+  const matches = await glob(split.patterns.map(folderPattern), {
+    cwd: root,
+    ignore: ['**/node_modules/**', ...split.negated],
+  });
+  // npm keeps a match only if some positive pattern partially matches it.
+  const kept = matches.filter((m) =>
+    split.patterns.some((p) =>
+      minimatch(m, p, { partial: true, windowsPathsNoEscape: true }),
+    ),
   );
-  const excluded = picomatch(split.negated.map((n) => n.replace(/\/$/, '')));
-  return dirs
-    .map((d) => d.replace(/\/$/, ''))
-    .filter((d) => !excluded(d) && existsSync(join(root, d, 'package.json')))
-    .sort((a, b) => a.localeCompare(b));
+  const dirs = new Set(
+    kept
+      .map((m) => join(root, m))
+      .filter((abs) => existsSync(join(abs, 'package.json')))
+      .map((abs) => relative(root, abs).replaceAll('\\', '/') || '.'),
+  );
+  return [...dirs].sort((a, b) => a.localeCompare(b));
 };
