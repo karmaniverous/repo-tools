@@ -32,7 +32,7 @@ console.log(formatDetection(await detectRepo()));
 
 Some files a tool, git or GitHub reads only from the repo. `repo-tools sync` writes them; `repo-tools sync --check` writes nothing and exits non-zero when one differs from what the installed `repo-tools` would write, printing a diff. Every run prints the detection and a result per file.
 
-The templates are real files under [`templates/`](templates), one folder per audience, each at the path it has in a repo:
+The templates are real files under [`templates/`](https://github.com/karmaniverous/repo-tools/tree/main/templates), one folder per audience, each at the path it has in a repo:
 
 | Folder                      | Who gets it                            |
 | --------------------------- | -------------------------------------- |
