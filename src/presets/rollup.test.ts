@@ -59,12 +59,20 @@ describe('createRollupConfig', () => {
     });
   });
 
-  it('writes to the given directory', async () => {
-    const [lib] = await configsFor(
+  it('writes everything to the given directory', async () => {
+    const configs = await configsFor(
       {},
-      { entries: { index: 'src/index.ts' }, outDir: 'lib' },
+      {
+        entries: { index: 'src/index.ts' },
+        bin: { tool: 'src/cli/tool/index.ts' },
+        outDir: 'lib',
+      },
     );
-    expect(outputOf(lib).dir).toBe('lib');
+    expect(configs.map((c) => outputOf(c).dir)).toEqual([
+      'lib',
+      'lib',
+      'lib/cli/tool',
+    ]);
   });
 
   it('keeps dependencies, peers, optional dependencies and built-ins external', async () => {

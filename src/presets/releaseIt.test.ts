@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { type RepoFiles, useTempRepos } from '../testing/tempRepo.ts';
 import { createReleaseItConfig } from './releaseIt.ts';
@@ -42,6 +42,16 @@ describe('createReleaseItConfig', () => {
       ],
     });
     expect(config.npm).toEqual({ publish: true });
+  });
+
+  it('reads the package in the current directory by default', async () => {
+    const cwd = await gitRepo({ 'package.json': { name: 'w', repository } });
+    vi.spyOn(process, 'cwd').mockReturnValue(cwd);
+    try {
+      expect((await createReleaseItConfig()).npm).toEqual({ publish: true });
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('does not publish a private package', async () => {

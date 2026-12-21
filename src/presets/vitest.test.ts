@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { useTempRepos } from '../testing/tempRepo.ts';
 import { createVitestConfig } from './vitest.ts';
+
+const tempRepo = useTempRepos();
 
 describe('createVitestConfig', () => {
   it('runs in Node and reports V8 coverage over src/, tests left out', async () => {
@@ -23,6 +26,14 @@ describe('createVitestConfig', () => {
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/**/*.test.{ts,tsx}'],
     });
+  });
+
+  it('detects the kinds of the package at root when none are given', async () => {
+    const root = await tempRepo({
+      'package.json': { private: true, devDependencies: { vite: '*' } },
+    });
+    const { test } = await createVitestConfig({ root });
+    expect(test?.environment).toBe('jsdom');
   });
 
   it('merges the repo options over the preset', async () => {

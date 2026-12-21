@@ -44,6 +44,11 @@ describe('createKnipConfig', () => {
     });
   });
 
+  it('gives a package with no TypeScript an empty workspace', async () => {
+    const root = await tempRepo({ 'package.json': { name: 'one' } });
+    expect(await createKnipConfig({ root })).toEqual({});
+  });
+
   it('merges overrides: arrays join without repeats, other values replace', async () => {
     const root = await tempRepo({
       'package.json': { name: 'one' },

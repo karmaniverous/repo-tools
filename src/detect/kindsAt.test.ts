@@ -49,6 +49,30 @@ describe('detectKindsAt', () => {
     expect(await detectKindsAt(join(root, 'tools/x'))).toEqual(['library']);
   });
 
+  it('gives a workspaces root inside another its own packages’ kinds', async () => {
+    const root = await tempRepo({
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/inner/package.json': {
+        private: true,
+        workspaces: ['pkgs/*'],
+      },
+      'packages/inner/pkgs/lib/package.json': { name: 'lib' },
+    });
+    expect(await detectKindsAt(join(root, 'packages/inner'))).toEqual([
+      'library',
+    ]);
+  });
+
+  it('looks past a package above that declares no workspaces', async () => {
+    const root = await tempRepo({
+      ...workspaces,
+      'packages/package.json': { name: 'between' },
+    });
+    expect(await detectKindsAt(join(root, 'packages/service'))).toEqual([
+      'service',
+    ]);
+  });
+
   it('skips folders with no package.json on the way up', async () => {
     const root = await tempRepo({
       ...workspaces,
