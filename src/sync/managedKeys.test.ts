@@ -104,6 +104,6 @@ describe('planManagedKeys', () => {
   ])('fails on a manifest that is %s, naming it', (_name, text) => {
     expect(() =>
       planManagedKeys('packages/a/package.json', text, template),
-    ).toThrow(/^packages\/a\/package\.json: /);
+    ).toThrow(/^packages\/a\/package\.json( scripts)?: /);
   });
 });

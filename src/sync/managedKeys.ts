@@ -11,6 +11,17 @@ import { parseJson } from './json';
 
 const scriptMapSchema = z.record(z.string(), z.string());
 
+const parseOrThrow = <T>(
+  schema: z.ZodType<T>,
+  value: unknown,
+  where: string,
+): T => {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success)
+    throw new Error(`${where}: ${z.prettifyError(parsed.error)}`);
+  return parsed.data;
+};
+
 /** A `package.json` template: only `scripts` and `scriptDefaults`. */
 const packageTemplateSchema = z.strictObject({
   /** Canonical scripts: added when missing, replaced when different. */
@@ -52,9 +63,7 @@ export const composePackageTemplate = (
   return joined;
 };
 
-const manifestSchema = z.looseObject({
-  scripts: scriptMapSchema.optional(),
-});
+const manifestSchema = z.record(z.string(), z.unknown());
 
 /** What one `package.json` compares and, when they differ, writes. */
 export interface KeysPlan {
@@ -89,10 +98,17 @@ export const planManagedKeys = (
   existing: string,
   template: PackageTemplate,
 ): KeysPlan => {
-  const parsed = manifestSchema.safeParse(parseJson(existing, dest));
-  if (!parsed.success)
-    throw new Error(`${dest}: ${z.prettifyError(parsed.error)}`);
-  const scripts = parsed.data.scripts ?? {};
+  const manifest = parseOrThrow(
+    manifestSchema,
+    parseJson(existing, dest),
+    dest,
+  );
+  const scripts =
+    parseOrThrow(
+      scriptMapSchema.optional(),
+      manifest.scripts,
+      `${dest} scripts`,
+    ) ?? {};
   const has = (name: string) => Object.hasOwn(scripts, name);
   const expected: [string, string][] = [
     ...Object.entries(template.scripts),
@@ -109,7 +125,7 @@ export const planManagedKeys = (
     ),
     expected: view(expected),
     next: {
-      ...parsed.data,
+      ...manifest,
       scripts: { ...scripts, ...Object.fromEntries(expected) },
     },
   };
