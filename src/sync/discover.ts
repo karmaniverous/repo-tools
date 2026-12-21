@@ -38,7 +38,10 @@ const readLayer = async (
   index: number,
   tokens: Readonly<Record<string, string>>,
 ): Promise<Template[]> => {
-  if (!existsSync(layer.templates)) return [];
+  if (!existsSync(layer.templates)) {
+    if (index === 0) return [];
+    throw new Error(`${layer.name}: no templates folder at ${layer.templates}`);
+  }
   const entries = await readdir(layer.templates, {
     recursive: true,
     withFileTypes: true,
@@ -69,12 +72,12 @@ const readLayer = async (
 };
 
 /**
- * Read every template of every layer. A layer with no `templates/` folder
- * ships nothing.
+ * Read every template of every layer. `repo-tools` with no `templates/`
+ * folder ships nothing; an extension without one is an error.
  *
  * @param layers - The layers, `repo-tools`' own first.
  * @returns Every template, by layer, then by path.
- * @throws Error when a template sits outside the known folders or holds an unknown token.
+ * @throws Error when an extension's templates folder is missing, or a template sits outside the known folders or holds an unknown token.
  */
 export const discoverTemplates = async (
   layers: readonly Extension[],

@@ -54,9 +54,20 @@ describe('discoverTemplates', () => {
     ]);
   });
 
-  it('ships nothing from a layer with no templates folder', async () => {
+  it('ships nothing when repo-tools has no templates folder', async () => {
     const root = await repo({});
     expect(await discoverTemplates([testLayer(root)])).toEqual([]);
+  });
+
+  it('fails when an extension’s templates folder is missing', async () => {
+    const root = await repo({});
+    const missing = join(root, 'nope');
+    await expect(
+      discoverTemplates([
+        testLayer(root),
+        testLayer(root, { name: 'ext', templates: missing, tokens: {} }),
+      ]),
+    ).rejects.toThrow(`ext: no templates folder at ${missing}`);
   });
 
   it.each([
