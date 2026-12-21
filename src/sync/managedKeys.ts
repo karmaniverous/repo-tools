@@ -71,6 +71,10 @@ export interface KeysPlan {
   next: Record<string, unknown>;
 }
 
+/** A script's words, split on any whitespace. */
+const words = (script: string): string[] =>
+  script.split(/\s+/).filter((w) => w !== '');
+
 const view = (entries: readonly [string, string | undefined][]): string =>
   entries
     .map(
@@ -111,17 +115,18 @@ export const planManagedKeys = (
   const commands = binCommands(manifest.name, manifest.bin);
   /**
    * The repo's own value stands for a canonical script that runs one of the
-   * package's own commands with arguments, when it ends with the same
-   * arguments. This checks the ending only: the package that provides a
+   * package's own commands with arguments, when it runs something and ends
+   * with the same arguments. This checks the ending only: the package that provides a
    * command is trusted to run it from source. Only a command that is the
    * value's first word counts, and template authors write these values.
    */
   const ownCommandValue = (name: string, value: string): string | undefined => {
-    const [command, ...args] = value.trim().split(/\s+/);
+    const [command, ...args] = words(value);
     const current = has(name) ? scripts[name] : undefined;
+    const have = words(current ?? '');
     return Object.hasOwn(commands, command) &&
-      current?.trim().split(/\s+/).slice(-args.length).join(' ') ===
-        args.join(' ')
+      have.length > args.length &&
+      have.slice(-args.length).join(' ') === args.join(' ')
       ? current
       : undefined;
   };

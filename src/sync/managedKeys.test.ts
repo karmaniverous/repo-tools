@@ -133,6 +133,14 @@ describe('planManagedKeys', () => {
       'tool verify',
     ],
     ['its own command, missing', map, undefined, 'tool verify'],
+    [
+      'its own command, a trailing tab',
+      map,
+      'tsx src/cli.ts verify\t',
+      'tsx src/cli.ts verify\t',
+    ],
+    ['its own command, only the arguments', map, 'verify', 'tool verify'],
+    ['its own command, an empty value', map, '', 'tool verify'],
     ['no bin', {}, 'tsx src/cli.ts verify', 'tool verify'],
     [
       'a bin string with no name',
@@ -161,14 +169,27 @@ describe('planManagedKeys', () => {
     },
   );
 
-  it('enforces a canonical script that runs the package’s own command with no arguments', () => {
-    const plan = planManagedKeys(
-      'package.json',
-      JSON.stringify({ ...map, scripts: { serve: 'tsx src/cli.ts' } }),
-      { scripts: { serve: 'tool' }, scriptDefaults: {} },
-    );
-    expect(plan.expected).toBe('"serve": "tool"');
-  });
+  it.each([
+    ['no arguments, run from source', 'tool', 'tsx src/cli.ts', 'tool'],
+    ['no arguments, an empty value', 'tool', '', 'tool'],
+    ['no arguments, a blank value', 'tool', '  ', 'tool'],
+    [
+      'spaced-out template, run from source',
+      '  tool   serve ',
+      'tsx src/cli.ts serve',
+      'tsx src/cli.ts serve',
+    ],
+  ])(
+    'compares an own-command script by its words: %s',
+    (_case, template, serve, expected) => {
+      const plan = planManagedKeys(
+        'package.json',
+        JSON.stringify({ ...map, scripts: { serve } }),
+        { scripts: { serve: template }, scriptDefaults: {} },
+      );
+      expect(plan.expected).toBe(`"serve": ${JSON.stringify(expected)}`);
+    },
+  );
 
   it.each([
     ['not an object', '[]'],
