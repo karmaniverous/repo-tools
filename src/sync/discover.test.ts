@@ -62,6 +62,7 @@ describe('discoverTemplates', () => {
   it.each([
     ['an unknown folder', 'templates/other/x'],
     ['a file directly under templates', 'templates/x'],
+    ['a file under templates named like a folder', 'templates/baseX'],
   ])('fails on %s', async (_name, path) => {
     const root = await repo({ [path]: '' });
     await expect(discoverTemplates([testLayer(root)])).rejects.toThrow(

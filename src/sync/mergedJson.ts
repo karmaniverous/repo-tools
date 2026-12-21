@@ -23,7 +23,7 @@ export const mergeJson = (repo: unknown, template: unknown): unknown => {
     return Object.fromEntries([
       ...Object.entries(template).map(([key, value]) => [
         key,
-        mergeJson(Object.hasOwn(base, key) ? base[key] : undefined, value),
+        mergeJson(base[key], value),
       ]),
       ...Object.entries(base).filter(([key]) => !Object.hasOwn(template, key)),
     ]);

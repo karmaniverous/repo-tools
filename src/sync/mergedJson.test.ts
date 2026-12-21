@@ -31,6 +31,7 @@ describe('mergeJson', () => {
       [{ a: 1 }, { b: 2 }],
     ],
     ['replaces a repo scalar with a template array', 'x', [1], [1]],
+    ['replaces a repo array with a template object', [1], { a: 1 }, { a: 1 }],
     [
       'merges nested objects',
       { o: { mine: 1, t: 0 } },

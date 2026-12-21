@@ -20,6 +20,10 @@ describe('parseJson', () => {
     );
   });
 
+  it('rejects a trailing comma in strict JSON', () => {
+    expect(() => parseJson('{"a":1,}', 'x')).toThrow(/^x: invalid JSON/);
+  });
+
   it('fails on empty content', () => {
     expect(() => parseJson('', 'x', true)).toThrow(/^x: invalid JSON/);
   });
