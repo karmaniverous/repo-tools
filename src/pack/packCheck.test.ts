@@ -160,7 +160,7 @@ describe('packCheck', { timeout: 120_000 }, () => {
         peerDependenciesMeta: { zod: { optional: true } },
       }),
       'dist/cli.js': 'process.exit(1);\n',
-      // no such zod version exists, offline or online, so npm can't install it
+      // no such zod version exists: npm fails with ETARGET (or ENOTCACHED offline)
       'node_modules/zod/package.json': { version: '0.0.0-no-such-version' },
     });
     const found = (await problems(root)).problems;
