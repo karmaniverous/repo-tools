@@ -8,8 +8,15 @@ const mdStart = '<!-- repo-tools: managed block start (do not edit) -->';
 const mdEnd = '<!-- repo-tools: managed block end -->';
 
 describe('composeBlock', () => {
-  it('joins the parts in order, dropping trailing newlines', () => {
-    expect(composeBlock(['a\nb\n\n', 'c\n'])).toBe('a\nb\nc');
+  it('joins the parts in order, dropping leading and trailing newlines', () => {
+    expect(composeBlock(['\na\nb\n\n', '\nc\n'])).toBe('a\nb\nc');
+  });
+
+  it('settles: what it composes reads back unchanged', () => {
+    const body = composeBlock(['\n\nx\n']);
+    expect(readBlock('.gitignore', writeBlock('.gitignore', '', body))).toBe(
+      body,
+    );
   });
 });
 
@@ -39,9 +46,9 @@ describe('writeBlock', () => {
     );
   });
 
-  it('uses HTML comments with blank lines in Markdown, as Prettier formats it', () => {
-    expect(writeBlock('AGENTS.md', '# Mine\n', '## Gates')).toBe(
-      `${mdStart}\n\n## Gates\n\n${mdEnd}\n\n# Mine\n`,
+  it('puts a new Markdown block at the end, with blank lines, as Prettier formats it', () => {
+    expect(writeBlock('AGENTS.md', '# Mine\n\nRules.\n\n', '## Gates')).toBe(
+      `# Mine\n\nRules.\n\n${mdStart}\n\n## Gates\n\n${mdEnd}\n`,
     );
   });
 });
@@ -51,11 +58,25 @@ describe('readBlock', () => {
     ['a block', `x\n${start}\na\nb\n${end}\ny\n`, 'a\nb'],
     ['an empty block', `${start}\n${end}\n`, ''],
     ['no block', 'a\nb\n', undefined],
-    ['a start marker with no end', `${start}\na\n`, undefined],
-    ['an end marker before the start', `${end}\n${start}\na\n`, undefined],
+    ['markers with trailing whitespace', `${start} \na\n${end}\t\n`, 'a'],
   ])('reads %s', (_name, content, body) => {
     expect(readBlock('.gitignore', content)).toBe(body);
   });
+
+  it.each([
+    ['a start marker with no end', `${start}\na\n`],
+    ['an end marker with no start', `a\n${end}\n`],
+    ['an end marker before the start', `${end}\n${start}\na\n`],
+    ['two blocks', `${start}\na\n${end}\n${start}\nb\n${end}\n`],
+  ])(
+    'fails on %s, naming the file, when reading or writing',
+    (_name, content) => {
+      const message =
+        ".gitignore: the managed block's markers are broken (expected one start marker, then one end marker); fix them by hand, then run repo-tools sync";
+      expect(() => readBlock('.gitignore', content)).toThrow(message);
+      expect(() => writeBlock('.gitignore', content, 'x')).toThrow(message);
+    },
+  );
 
   it('reads a Markdown block without its blank lines', () => {
     expect(readBlock('AGENTS.md', `${mdStart}\n\n## Gates\n\n${mdEnd}\n`)).toBe(
