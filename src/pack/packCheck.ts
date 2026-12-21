@@ -20,6 +20,7 @@ import {
   checkTarballFiles,
   defaultForbidden,
   packPackage,
+  shipsDist,
   type Tarball,
 } from './tarball.ts';
 import {
@@ -153,6 +154,7 @@ export const packCheck = async ({
         p.tarball.files,
         targets.files,
         forbidden,
+        shipsDist(p.manifest.files),
       );
       const problems =
         listed.length > 0

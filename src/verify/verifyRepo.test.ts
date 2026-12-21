@@ -57,6 +57,7 @@ describe('verifyRepo', { timeout: 120_000 }, () => {
         type: 'module',
         files: ['dist'],
       },
+      'dist/index.js': 'export {};\n',
     });
     await addScripts(root, scripts('build', 'verify:repo'));
     const { ok, ran, lines } = await run(root);
@@ -139,6 +140,7 @@ describe('verifyRepo', { timeout: 120_000 }, () => {
         files: ['dist'],
         scripts: scripts('lint', 'build'),
       },
+      'packages/core/dist/index.js': 'export {};\n',
     });
     const { ok, ran } = await run(root);
     expect(ok).toBe(true);

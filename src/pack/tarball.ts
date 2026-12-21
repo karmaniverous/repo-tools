@@ -63,6 +63,8 @@ export const packPackage = (dir: string, destination: string): Tarball => {
   };
 };
 
+const inDist = (path: string) => path.startsWith('dist/');
+
 const matches = (file: string, pattern: string) =>
   minimatch(file, pattern, { dot: true });
 
@@ -79,28 +81,38 @@ const wildcard = (pattern: string) =>
  * Check a tarball's file list against what its manifest names.
  *
  * @param files - The files in the tarball.
- * @param named - Every file the manifest names; a `*` matches any path part.
+ * @param named - Every file the manifest names; a `*` matches any string.
  * @param forbidden - Glob patterns no packed file may match.
+ * @param expectsDist - Whether the manifest's `files` lists `dist`, so the tarball must hold a built `dist` even when no entry names it.
  * @returns One message per problem; empty when the list is sound.
  */
 export const checkTarballFiles = (
   files: readonly string[],
   named: readonly string[],
   forbidden: readonly string[],
+  expectsDist: boolean,
 ): string[] => {
-  if (
-    named.some((f) => f.startsWith('dist/')) &&
-    !files.some((f) => f.startsWith('dist/'))
-  )
-    return ['dist is empty: build before the pack check'];
-  const missing = named.filter((n) =>
-    n.includes('*')
-      ? !files.some((f) => wildcard(n).test(f))
-      : !files.includes(n),
+  const emptyDist = (expectsDist || named.some(inDist)) && !files.some(inDist);
+  const missing = named.filter(
+    (n) =>
+      !(emptyDist && inDist(n)) &&
+      (n.includes('*')
+        ? !files.some((f) => wildcard(n).test(f))
+        : !files.includes(n)),
   );
   const banned = files.filter((f) => forbidden.some((p) => matches(f, p)));
   return [
+    ...(emptyDist ? ['dist is empty: build before the pack check'] : []),
     ...missing.map((m) => `the manifest names ${m}, which is not packed`),
     ...banned.map((b) => `${b} is packed but forbidden`),
   ];
 };
+
+/**
+ * Whether a manifest's `files` ships the `dist` folder.
+ *
+ * @param files - The manifest's `files`, if it has them.
+ * @returns `true` when one entry is `dist` or a path inside it.
+ */
+export const shipsDist = (files: readonly string[] | undefined): boolean =>
+  (files ?? []).some((f) => /^(\.\/)?dist(\/|$)/.test(f));
