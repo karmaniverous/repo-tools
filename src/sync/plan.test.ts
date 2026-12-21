@@ -154,11 +154,17 @@ describe('planDestination', () => {
       path,
     );
     expect(plan?.next).toBe(
-      '{\n  "[ts]": {\n    // keep: team choice\n    "tabSize": 4,\n    "fmt": "p"\n  }\n}\n',
+      '{\n  "[ts]": {\n    "fmt": "p",\n    // keep: team choice\n    "tabSize": 4\n  }\n}\n',
     );
   });
 
   it.each([
+    [
+      'keeps an end-of-line comment on the key it annotates',
+      '{"[ts]":{"fmt":"p"}}',
+      '{\n  "[ts]": {\n    "tabSize": 4 // team choice\n  }\n}\n',
+      '{\n  "[ts]": {\n    "fmt": "p",\n    "tabSize": 4 // team choice\n  }\n}\n',
+    ],
     [
       'keeps a comment inside an unchanged array',
       '{"a":1,"list":["x"]}',

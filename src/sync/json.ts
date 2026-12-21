@@ -92,20 +92,22 @@ export const printJson = async (
     filepath: path,
   });
 
-const formattingOptions = { insertSpaces: true, tabSize: 2 };
-
-type JsonPath = (string | number)[];
+const modificationOptions = {
+  formattingOptions: { insertSpaces: true, tabSize: 2 },
+  // A new key goes first, so an end-of-line comment on the last key stays with it.
+  getInsertionIndex: () => 0,
+};
 
 /** Edit `text` so the value at `at` goes from `current` to `next`, descending into objects so only changed leaves are rewritten. */
 const editValue = (
   text: string,
-  at: JsonPath,
+  at: string[],
   current: unknown,
   next: unknown,
 ): string => {
   if (isDeepStrictEqual(current, next)) return text;
   if (!isObject(current) || !isObject(next))
-    return applyEdits(text, modify(text, at, next, { formattingOptions }));
+    return applyEdits(text, modify(text, at, next, modificationOptions));
   return Object.entries(next).reduce(
     (edited, [key, value]) =>
       editValue(edited, [...at, key], current[key], value),

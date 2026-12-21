@@ -138,7 +138,7 @@ describe('syncWithLayers', () => {
     });
     await sync(false);
     expect(await read('.vscode/settings.json')).toBe(
-      '{\n  // why we keep this: see issue 12\n  "mine": 1,\n  "a": true,\n  "list": ["x"]\n}\n',
+      '{\n  "list": ["x"],\n  // why we keep this: see issue 12\n  "mine": 1,\n  "a": true\n}\n',
     );
     expect(
       Object.keys(JSON.parse(await read('package.json')) as object),
