@@ -45,11 +45,13 @@ export const composePackageTemplate = (
 ): PackageTemplate => {
   const joined: PackageTemplate = { scripts: {}, scriptDefaults: {} };
   for (const { source, content } of parts) {
-    const parsed = packageTemplateSchema.safeParse(parseJson(content, source));
-    if (!parsed.success)
-      throw new Error(`${source}: ${z.prettifyError(parsed.error)}`);
+    const parsed = parseOrThrow(
+      packageTemplateSchema,
+      parseJson(content, source),
+      source,
+    );
     for (const key of ['scripts', 'scriptDefaults'] as const)
-      for (const [name, value] of Object.entries(parsed.data[key])) {
+      for (const [name, value] of Object.entries(parsed[key])) {
         if (
           Object.hasOwn(joined.scripts, name) ||
           Object.hasOwn(joined.scriptDefaults, name)
