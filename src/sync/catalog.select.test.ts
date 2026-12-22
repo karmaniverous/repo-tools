@@ -94,6 +94,46 @@ describe('selectFor', () => {
     ]);
   });
 
+  it.each([
+    ['the root folder’s in one layer', 0, 0, true, 'root'],
+    ['a later layer’s root folder’s', 0, 1, true, 'root'],
+    ['a later layer’s package folder’s', 1, 0, true, 'package'],
+    ['a root folder’s whole file', 1, 0, false, 'root'],
+  ])(
+    'takes %s over a seeded file both write',
+    (_n, packageLayer, rootLayer, rootSeeds, winner) => {
+      const spelledOut = 'packages/service/knip.config.ts';
+      const layers = two().map((l, i) =>
+        rootSeeds && i === rootLayer ? { ...l, seeds: [spelledOut] } : l,
+      );
+      expect(
+        picked(
+          [
+            t(packageLayer, 'package', '<package>/knip.config.ts', 'package'),
+            t(rootLayer, 'service', spelledOut, 'root'),
+          ],
+          repoOf('workspaces', pkg('packages/service', ['service'])),
+          layers,
+        ),
+      ).toEqual([[spelledOut, [winner]]]);
+    },
+  );
+
+  it('fails when a root folder and a package folder write one whole file', () => {
+    expect(() =>
+      picked(
+        [
+          t(0, 'package', '<package>/tsdoc.json'),
+          t(1, 'service', 'packages/service/tsdoc.json'),
+        ],
+        repoOf('workspaces', pkg('packages/service', ['service'])),
+        two(),
+      ),
+    ).toThrow(
+      'packages/service/tsdoc.json is shipped twice: by L1: templates/service/packages/service/tsdoc.json and by L0: templates/package/<package>/tsdoc.json',
+    );
+  });
+
   it('places the package folders in each workspace package, and nowhere else', () => {
     const templates = [
       t(0, 'base', 'x.md', 'root'),

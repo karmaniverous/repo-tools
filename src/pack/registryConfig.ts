@@ -9,8 +9,8 @@
 /** `registry`, `@scope:registry`, and a registry's own settings (`//host/:_authToken`). */
 const registryKey = /^\s*(?:(?:@[^:=\s]+:)?registry|\/\/[^=\s]+)\s*=/;
 
-/** A variable npm must find in the environment: `${NAME}`, but not `${NAME?}` or one with a default. */
-const requiredVariable = /\$\{(\w+)\}/g;
+/** A variable as npm reads one: `${NAME}`. npm takes an unset `${NAME?}` as empty. */
+const requiredVariable = /\$\{([^${}?]+)\}/g;
 
 /**
  * Pick the registry settings out of an `.npmrc`. A line that names a

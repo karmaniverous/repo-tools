@@ -6,7 +6,8 @@
  * one of an earlier layer's only when it names it in `replaces`; a seeded
  * file may come from several folders and layers, and the last one a repo
  * gets wins; every `replaces` entry replaces a whole file an earlier layer
- * ships; every `seeds` entry is a whole file only its own layer ships;
+ * ships; every `seeds` entry is a whole file its layer ships and no
+ * earlier layer ships as one kept in sync;
  * `package.json` templates name a script twice only when a later layer lists
  * it in `replacesScripts`, and every entry there replaces one; merged JSON
  * templates parse.
@@ -85,14 +86,16 @@ const checkSeeds = (
 ): void => {
   layers.forEach((layer, index) => {
     for (const dest of layer.seeds) {
-      const shippers = templates.filter((t) => t.dest === dest);
+      const shippers = templates
+        .filter((t) => t.dest === dest)
+        .map((t) => t.layer);
       if (
         ownershipOf(dest) !== 'whole' ||
-        shippers.length === 0 ||
-        shippers.some((t) => t.layer !== index)
+        !shippers.includes(index) ||
+        shippers.some((l) => l < index && !layers[l].seeds.includes(dest))
       )
         throw new Error(
-          `${layer.name} seeds ${dest}, but it must be a whole file that only ${layer.name} ships`,
+          `${layer.name} seeds ${dest}, but it must ship ${dest} itself, as a whole file no earlier layer keeps in sync`,
         );
     }
   });
@@ -189,25 +192,37 @@ const inFolders = (
   ];
 };
 
-/** Joins destinations a root folder and a package folder both write, such as a service's `package.json`, where their parts compose. */
-const joinComposed = (destinations: readonly Destination[]): Destination[] => {
-  const joined = new Map<string, Destination>();
-  const kept: Destination[] = [];
-  for (const d of destinations) {
-    const earlier = singleWriter.has(d.ownership)
-      ? undefined
-      : joined.get(d.dest);
-    if (earlier !== undefined) {
-      earlier.templates = [...earlier.templates, ...d.templates].sort(
-        byComposition,
+/** What a root folder and a package folder write to one destination: parts compose, and a whole file every package gets can't have a rival. Over a seeded one, the root folder's wins, being the more specific, unless a later layer seeds the package folder's. */
+const join = (fromRoot: Destination, fromPackage: Destination): Destination => {
+  const [a] = fromRoot.templates;
+  const [b] = fromPackage.templates;
+  switch (fromPackage.ownership) {
+    case 'whole':
+      throw new Error(
+        `${fromRoot.dest} is shipped twice: by ${a.source} and by ${b.source}`,
       );
-      continue;
-    }
-    const own = { ...d };
-    joined.set(d.dest, own);
-    kept.push(own);
+    case 'seeded':
+      return fromRoot.ownership === 'seeded' && b.layer > a.layer
+        ? fromPackage
+        : fromRoot;
+    default:
+      return {
+        ...fromRoot,
+        templates: [...fromRoot.templates, ...fromPackage.templates].sort(
+          byComposition,
+        ),
+      };
   }
-  return kept;
+};
+
+/** Leaves one destination per path, such as a service's `package.json`. */
+const joinShared = (destinations: readonly Destination[]): Destination[] => {
+  const joined = new Map<string, Destination>();
+  for (const d of destinations) {
+    const earlier = joined.get(d.dest);
+    joined.set(d.dest, earlier === undefined ? d : join(earlier, d));
+  }
+  return [...joined.values()];
 };
 
 /**
@@ -217,6 +232,7 @@ const joinComposed = (destinations: readonly Destination[]): Destination[] => {
  * @param catalog - The checked catalog.
  * @param detection - The repo's detection.
  * @returns The repo's destinations: the root's, then each package's.
+ * @throws Error when a root folder and a package folder give a package the same whole file.
  */
 export const selectFor = (
   catalog: readonly Destination[],
@@ -224,7 +240,7 @@ export const selectFor = (
 ): Destination[] => {
   const rootFolders = foldersFor(detection);
   const isPackages = (d: Destination) => d.dest.startsWith(packagePlaceholder);
-  return joinComposed([
+  return joinShared([
     ...catalog.flatMap((d) => inFolders(d, rootFolders)),
     ...detection.packages.flatMap((p) => {
       const folders = packageFoldersFor(p);

@@ -171,7 +171,7 @@ templates/
 ```
 
 - Store `.gitignore`, `.npmrc` and `.npmignore` without the dot: npm leaves the dotted ones out of the tarball. `sync` puts it back.
-- Paths in `package` and `package-library` start at the package, and paths in every other folder at the repo root. There is no per-package folder for a service, so spell the path out, as above. A config file shipped that way, such as `packages/service/vitest.config.ts`, is a whole file, and `sync` overwrites the repo's own unless `seeds` lists it.
+- Paths in `package` and `package-library` start at the package, and paths in every other folder at the repo root. There is no per-package folder for a service, so spell the path out, as above. A config file shipped that way, such as `packages/service/vitest.config.ts`, is a whole file, and `sync` overwrites the repo's own unless `seeds` lists it. A whole file that every package gets, such as `tsdoc.json`, can't be spelled out for one: `sync` stops with an error, which `checkExtensions` can't foresee.
 - `format` reads only the root's `.prettierignore`, so a line for the packages goes in `base/.prettierignore`, such as `packages/*/generated/`. ESLint checks formatting too: for generated TypeScript, a repo also adds that pattern to the `ignores` in its `eslint.config.ts`.
 - How a file is owned follows from its path, as [the README's table](https://github.com/karmaniverous/repo-tools#synced-files) says, whoever ships it. A file that no row names is a whole file: `sync` overwrites it and `sync --check` fails when it differs, unless `seeds` lists it.
 

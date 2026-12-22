@@ -70,9 +70,21 @@ describe('buildCatalog', () => {
     ['a managed block', [t(1, 'base', '.gitignore')], '.gitignore'],
   ])('fails when seeds names %s', (_n, templates, dest) => {
     expect(() => buildCatalog(templates, seeding(dest))).toThrow(
-      `L1 seeds ${dest}, but it must be a whole file that only L1 ships`,
+      `L1 seeds ${dest}, but it must ship ${dest} itself, as a whole file no earlier layer keeps in sync`,
     );
   });
+
+  it.each([[[]], [['x']]])(
+    'takes a file a layer seeds from a later layer, whose seeds are %j',
+    (seeds) => {
+      const [found] = buildCatalog(
+        [t(1, 'base', 'x'), t(2, 'base', 'x')],
+        [...seeding('x'), { ...layer('L2'), seeds }],
+      );
+      expect(found.ownership).toBe('seeded');
+      expect(found.templates.at(-1)?.layer).toBe(2);
+    },
+  );
 
   const scripted = (names: string[], later: string) => () =>
     buildCatalog(
@@ -99,8 +111,8 @@ describe('buildCatalog', () => {
     );
   });
 
-  it('fails when a package’s spelled-out package.json names a script the package folders name', () => {
-    expect(() =>
+  it('checks a package’s spelled-out package.json with the package folders’', () => {
+    const replacing = (names: string[]) => () =>
       buildCatalog(
         [
           t(0, 'package', '<package>/package.json', '{"scripts":{"a":"x"}}'),
@@ -109,11 +121,13 @@ describe('buildCatalog', () => {
             'service',
             'packages/service/package.json',
             '{"scripts":{"a":"y"}}',
+            names,
           ),
         ],
-        two(),
-      ),
-    ).toThrow('list it in replacesScripts');
+        [layer('L0'), { ...layer('L1'), replacesScripts: names }],
+      );
+    expect(replacing(['a'])).not.toThrow();
+    expect(replacing([])).toThrow('list it in replacesScripts');
   });
 
   it('fails when a later layer ships a whole file it does not list in replaces', () => {

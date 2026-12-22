@@ -28,6 +28,7 @@ describe('registryConfig', () => {
     ['${TOKEN}', {}, false],
     ['${USER_NAME}:${TOKEN}', { TOKEN: 'x' }, false],
     ['${TOKEN?}', {}, true],
+    ['${ACME-TOKEN}', {}, false],
   ])('a value of %s with %j is kept: %s', (value, env, kept) => {
     const line = `//npm.example.com/:_authToken=${value}\n`;
     expect(registryConfig(line, env)).toBe(kept ? line : '');
