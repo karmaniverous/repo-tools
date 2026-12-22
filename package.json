@@ -40,6 +40,7 @@
   },
   "description": "Shared tooling for karmaniverous repos: presets, synced files, sync --check and one verify.",
   "devDependencies": {
+    "@dotenvx/dotenvx": "^2.38.2",
     "@types/node": "^24.19.5",
     "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^5.1.2",
@@ -120,6 +121,7 @@
     }
   },
   "peerDependencies": {
+    "@dotenvx/dotenvx": "^2.38.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "git-cliff": "^2.14.2",
@@ -134,6 +136,9 @@
     "vitest": "^5.1.2"
   },
   "peerDependenciesMeta": {
+    "@dotenvx/dotenvx": {
+      "optional": true
+    },
     "@vitest/coverage-v8": {
       "optional": true
     },
@@ -178,11 +183,14 @@
   },
   "scripts": {
     "build": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\"",
+    "changelog": "tsx src/cli/repo-tools/index.ts changelog",
     "docs": "typedoc",
     "format:check": "prettier --check .",
     "knip": "knip",
     "lint": "eslint --max-warnings 0 .",
     "lint:fix": "eslint --fix --max-warnings 0 .",
+    "release": "dotenvx run -f .env.local -- release-it",
+    "release:pre": "dotenvx run -f .env.local -- release-it --no-git.requireBranch --github.preRelease --preRelease",
     "test": "vitest run",
     "typecheck": "tsc",
     "verify": "tsx src/cli/repo-tools/index.ts verify",

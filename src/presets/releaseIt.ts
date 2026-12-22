@@ -3,20 +3,18 @@
  * tags `x.y.z`; a workspace package tags `<folder>/x.y.z` and its changelog
  * covers only its own folder. git-cliff writes `CHANGELOG.md` and the
  * GitHub release notes with the shared `cliff.toml`; `after:init` runs the
- * repo's `verify`; a `library` publishes to npm. Reads `package.json` and
- * runs `git rev-parse` in the package directory.
+ * repo's `verify`; a `library` publishes to npm; `after:release` pushes a
+ * `release/<tag>` branch. Reads `package.json` and runs `git rev-parse` in
+ * the package directory.
  *
  * @module
  */
-import { execFileSync } from 'node:child_process';
-import { basename, join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
 import type { Config } from 'release-it';
 import { z } from 'zod';
 
-import { readManifest } from '../detect/manifest.ts';
-import { findPackageRoot } from '../sync/packageRoot.ts';
-import { githubRepoOf } from '../util/githubRepo.ts';
+import { planChangelog } from '../release/changelog.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 import { kindsSchema, resolveKinds } from './kinds.ts';
 
@@ -49,9 +47,6 @@ export const releaseItOptionsSchema = z.strictObject({
 /** Options for {@link createReleaseItConfig}, as written. */
 export type ReleaseItOptions = z.input<typeof releaseItOptionsSchema>;
 
-/** POSIX form of a path, for shell commands on every OS. */
-const posix = (path: string): string => path.split('\\').join('/');
-
 /**
  * Build a package's release-it config.
  *
@@ -74,50 +69,20 @@ export const createReleaseItConfig = async (
   );
   const dir = resolve(cwd ?? process.cwd());
   const kinds = await resolveKinds(given.kinds, 'createReleaseItConfig', dir);
-  const manifestPath = join(dir, 'package.json');
-  const githubRepo =
-    given.githubRepo ??
-    githubRepoOf((await readManifest(dir)).repository, manifestPath);
-  if (githubRepo === undefined)
-    throw new Error(
-      `${manifestPath}: no GitHub repository; set "repository" or pass githubRepo`,
-    );
-  // Ask git for the way up and the way down, rather than comparing paths
-  // that can differ in spelling (Windows short names, symlinked temp dirs).
-  const [cdup = '', below = ''] = execFileSync(
-    'git',
-    ['rev-parse', '--show-cdup', '--show-prefix'],
-    { cwd: dir, encoding: 'utf8' },
-  ).split(/\r?\n/);
-  const root = cdup.replace(/\/$/, '') || '.';
-  const workspace = root !== '.';
-  const packagePath = below.replace(/\/$/, '');
-  const folder = basename(packagePath);
-  const prefix = workspace ? `${folder}/` : '';
-  const tag = `${prefix}\${version}`;
-  const cliffConfig = posix(
-    join(findPackageRoot(import.meta.url), 'cliff.toml'),
+  const publish = kinds.includes('library');
+  const { root, prefix, cliff, builds } = await planChangelog(
+    dir,
+    given.githubRepo,
   );
-  // Regular releases only: a prerelease that counted would leave the release
-  // after it with empty notes and no place in the changelog.
-  // A folder's own characters match only themselves.
-  const literal = prefix.replace(/[^\w/-]/g, '[$&]');
-  const releases = `^${literal}[0-9]+[.][0-9]+[.][0-9]+$`;
-  const cliff = [
-    'npx git-cliff',
-    `--config "${cliffConfig}"`,
-    `--github-repo ${githubRepo}`,
-    `--tag-pattern "${releases}"`,
-    ...(workspace
-      ? [`--repository "${root}"`, `--include-path "${packagePath}/**"`]
-      : []),
-  ].join(' ');
+  const workspace = root !== '.';
+  const tag = `${prefix}\${version}`;
+  const releaseBranch = `release/${tag}`;
 
   const generated = {
     git: {
       changelog: `${cliff} --unreleased --strip header`,
       commitMessage: workspace
-        ? 'chore: release ${name}@${version}'
+        ? 'chore: release ${name} v${version}'
         : 'chore: release v${version}',
       tagName: tag,
       tagMatch: `${prefix}[0-9]*.[0-9]*.[0-9]*`,
@@ -125,7 +90,7 @@ export const createReleaseItConfig = async (
     },
     github: {
       release: true,
-      releaseName: workspace ? '${name}@${version}' : '${version}',
+      releaseName: "${name.split('/').pop()}@${version}",
       releaseNotes: `${cliff} --unreleased --tag ${tag} --strip header`,
     },
     hooks: {
@@ -133,6 +98,8 @@ export const createReleaseItConfig = async (
         workspace ? `npm run verify --prefix "${root}"` : 'npm run verify',
       ],
       'after:bump': [
+        // The build verify made carries the old version, if it carries one.
+        ...(publish && builds ? ['npm run build'] : []),
         `${cliff} --tag ${tag} -o CHANGELOG.md`,
         ...(workspace
           ? [
@@ -141,8 +108,13 @@ export const createReleaseItConfig = async (
             ]
           : ['git add CHANGELOG.md']),
       ],
+      'after:release': [
+        `git switch -c ${releaseBranch}`,
+        `git push -u origin ${releaseBranch}`,
+        'git switch ${branchName}',
+      ],
     },
-    npm: { publish: kinds.includes('library') },
+    npm: { publish },
   };
   return {
     git: { ...generated.git, ...overrides.git },

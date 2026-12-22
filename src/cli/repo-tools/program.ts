@@ -1,6 +1,6 @@
 /**
  * Builds the `repo-tools` command-line program: `sync [--check]`,
- * `verify [--ci]` and `pack-check`, with any extensions an extender passes
+ * `verify [--ci]`, `pack-check` and `changelog`, with any extensions an extender passes
  * layered after `repo-tools`' own templates.
  *
  * @module
@@ -9,6 +9,7 @@ import { Command } from '@commander-js/extra-typings';
 
 import { version } from '../../../package.json';
 import { packCheckRepo } from '../../pack/packCheck.ts';
+import { writeChangelog } from '../../release/changelog.ts';
 import type { ExtensionInput } from '../../sync/extension.ts';
 import { formatSync } from '../../sync/formatSync.ts';
 import { syncRepo } from '../../sync/syncRepo.ts';
@@ -82,6 +83,17 @@ export const createProgram = ({ extensions = [] }: ProgramOptions = {}) => {
           await packCheckRepo('.', (line) => process.stdout.write(`${line}\n`))
         ).every((r) => r.problems.length === 0),
       ),
+    );
+  program
+    .command('changelog')
+    .description(
+      "Rewrite the CHANGELOG.md of the package in the current directory from its git history, with the release's git-cliff settings.",
+    )
+    .action(() =>
+      guarded(async () => {
+        await writeChangelog();
+        return true;
+      }),
     );
   return program;
 };

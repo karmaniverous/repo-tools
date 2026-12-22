@@ -75,6 +75,14 @@ describe('repo-tools program', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it('runs changelog on the package in the current directory', async () => {
+    const root = await repo({ 'package.json': { name: 'lib' } });
+    const { err } = await run(['changelog'], root);
+    expect(err).toContain(
+      `${join(root, 'package.json')}: no GitHub repository`,
+    );
+  });
+
   it('reports an error as a command error', async () => {
     const root = await repo({});
     const { err } = await run(['sync'], root);

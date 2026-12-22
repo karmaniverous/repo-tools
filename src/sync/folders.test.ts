@@ -14,12 +14,17 @@ const detection = (
 ): Detection => ({ root: '/r', shape, packages });
 
 describe('foldersFor', () => {
-  it('gives a root library base, root and library', () => {
+  it('gives a root library base, root, library and root-library', () => {
     expect(foldersFor(detection('root', [pkg(['library'])]))).toEqual([
       'base',
       'root',
       'library',
+      'root-library',
     ]);
+  });
+
+  it('gives a private root package neither library folder', () => {
+    expect(foldersFor(detection('root', [pkg([])]))).toEqual(['base', 'root']);
   });
 
   it('gives a workspaces repo every kind its packages have, in fixed order', () => {

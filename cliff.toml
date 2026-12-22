@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.\n
 """
 body = """
 {% if version %}\
-    ## [{{ version }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+    ## [{{ version | split(pat="/") | last }}] - {{ timestamp | date(format="%Y-%m-%d") }}
 {% else %}\
     ## [unreleased]
 {% endif %}\
@@ -31,6 +31,12 @@ render_always = true
 
 [git]
 conventional_commits = true
+# Strip the branch prefix the Lefthook add-issue hook adds (e.g. `[227] `), so
+# the commit still parses as conventional: its type and scope are read, not
+# printed.
+commit_preprocessors = [
+    { pattern = '^\[[^\]]+\]\s+', replace = "" },
+]
 filter_unconventional = false
 split_commits = false
 # Commit parsers are deliberately PERMISSIVE and are NOT coupled to the

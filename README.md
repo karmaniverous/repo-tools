@@ -8,7 +8,7 @@ Shared tooling for karmaniverous repos: one dev dependency that gives a repo its
 
    ```bash
    npm install --save-dev @karmaniverous/repo-tools @types/node@24 @vitest/coverage-v8 eslint knip lefthook prettier typescript@6 vitest
-   npm install --save-dev git-cliff release-it rollup@4 typedoc typedoc-plugin-mdn-links
+   npm install --save-dev @dotenvx/dotenvx git-cliff release-it rollup@4 typedoc typedoc-plugin-mdn-links
    ```
 
 2. In `package.json`, set `"prettier": "@karmaniverous/repo-tools/prettier"`, `repository`, and `engines.node`. Every package that is published needs the last two as well. Move the repo's own checks from `verify`, if it has one, to `verify:repo`.
@@ -30,11 +30,17 @@ To take a new version later, install it, run `npx repo-tools sync` and commit bo
 
 `sync` writes only at the root. In step 5, also:
 
-- Give each package its own `typecheck`, `test` and, if it is published, `build` script, with copies of the root's `tsconfig.json` and `rollup.config.ts`, and a `vitest.config.ts` that exports `createVitestConfig({ root: import.meta.dirname })`. Leave out `lint`: the root's covers every package, and the TSDoc rule finds `tsdoc.json` only when ESLint runs from the root.
+- Give each package its own `typecheck`, `test` and, if it is published, `build` script, with a copy of the root's `tsconfig.json`, a `rollup.config.ts` that exports `createRollupConfig({ entries: { index: 'src/index.ts' } })`, and a `vitest.config.ts` that exports `createVitestConfig({ root: import.meta.dirname })`. Leave out `lint`: the root's covers every package, and the TSDoc rule finds `tsdoc.json` only when ESLint runs from the root.
 - Add a `build` script at the root that builds the packages, each after those it depends on: `ci` runs it before the pack check. If they use the Rollup script above, install `@rollup/plugin-typescript` at the root too, or knip reports it.
 - If a package imports another, map that package's name to its source in `compilerOptions.paths`, both in the importing package's `tsconfig.json` and in the root's. `lint` and `docs` run before anything is built.
 - List each package's entry file in `typedoc.json`'s `entryPoints`: docs are only built from the root.
-- Copy the root's `.release-it.ts` into each package you release, for tags like `<folder>/1.2.3`. Keep the root's, and its `rollup.config.ts`: `sync --check` fails without them.
+- Give each package you release a `.release-it.ts` that exports `createReleaseItConfig({ cwd: import.meta.dirname })`, and the [release scripts](#releasing), reading the root's one `.env.local`:
+
+  ```json
+  "changelog": "repo-tools changelog",
+  "release": "dotenvx run -f ../../.env.local -- release-it",
+  "release:pre": "dotenvx run -f ../../.env.local -- release-it --no-git.requireBranch --github.preRelease --preRelease"
+  ```
 
 ## Detection
 
@@ -62,19 +68,19 @@ console.log(formatDetection(await detectRepo()));
 
 ## Presets
 
-The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/coverage-v8`, `prettier`, `knip`, `rollup`, `typedoc`, `typedoc-plugin-mdn-links`, `release-it`, `git-cliff` and `lefthook` itself, as devDependencies, at versions inside `repo-tools`' peer ranges (only `prettier` is required). `@vitest/coverage-v8` must be the same version as `vitest`. The TypeScript base names Node's types, so a repo also installs `@types/node`; an `app` also needs `vite` and `jsdom`. The plugins those tools load are `repo-tools`' own dependencies, and a test keeps every peer range inside what each plugin accepts. `@vitest/coverage-v8` and `typedoc-plugin-mdn-links` are peers rather than dependencies: each must match its tool's version.
+The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/coverage-v8`, `prettier`, `knip`, `rollup`, `typedoc`, `typedoc-plugin-mdn-links`, `release-it`, `git-cliff`, `@dotenvx/dotenvx` and `lefthook` itself, as devDependencies, at versions inside `repo-tools`' peer ranges (only `prettier` is required). `@vitest/coverage-v8` must be the same version as `vitest`. The TypeScript base names Node's types, so a repo also installs `@types/node`; an `app` also needs `vite` and `jsdom`. The plugins those tools load are `repo-tools`' own dependencies, and a test keeps every peer range inside what each plugin accepts. `@vitest/coverage-v8` and `typedoc-plugin-mdn-links` are peers rather than dependencies: each must match its tool's version.
 
-| Tool                   | `repo-tools` ships                                                                                                                                                                                                                             | The repo's file                                                      |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| TypeScript             | `tsconfig/base.json`, plus `library.json`, `service.json` and `app.json` (JSX and the DOM) to compose after it                                                                                                                                 | `tsconfig.json`: `extends`, `include`                                |
-| TypeDoc                | `typedoc/base.json`, with no paths                                                                                                                                                                                                             | `typedoc.json` at the root: `extends`, `entryPoints`, `out`          |
-| Prettier               | `@karmaniverous/repo-tools/prettier`                                                                                                                                                                                                           | `"prettier": "@karmaniverous/repo-tools/prettier"` in `package.json` |
-| ESLint                 | `createEslintConfig()`: strict and stylistic type-checked TypeScript, TSDoc syntax, sorted imports, Prettier, Vitest rules for tests; options `maxLines` (code lines, not counting blanks and comments), `ignores`, `rules`, `tsconfigRootDir` | `eslint.config.ts`                                                   |
-| Vitest                 | `createVitestConfig({ root })`: V8 coverage over `src/`, reported and not gated; jsdom for an `app`; any Vitest config merges over it                                                                                                          | `vitest.config.ts`                                                   |
-| Rollup                 | `createRollupConfig({ entries, bin })`: ESM and `.d.ts` per entry, a CLI with a shebang per `bin`, dependencies and peers external                                                                                                             | `rollup.config.ts`                                                   |
-| knip                   | `createKnipConfig({ root, overrides })`: a workspace per package, entries and project files found by layout; `overrides` merge per workspace directory                                                                                         | `knip.config.ts`                                                     |
-| release-it + git-cliff | `createReleaseItConfig({ cwd, branch })`: tag `x.y.z` (or `<folder>/x.y.z` in a workspace package), release only from `branch` (`main` by default), git-cliff changelog and release notes, `npm run verify` first, npm publish for a `library` | `.release-it.ts`                                                     |
-| Lefthook               | `lefthook/base.yml` and its hook scripts: the GitHub-flow branch-name policy and the `[ISSUE]` commit prefix                                                                                                                                   | `lefthook.yml`: `source_dir`, `extends`                              |
+| Tool                   | `repo-tools` ships                                                                                                                                                                                                                                                                                         | The repo's file                                                      |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| TypeScript             | `tsconfig/base.json`, plus `library.json`, `service.json` and `app.json` (JSX and the DOM) to compose after it                                                                                                                                                                                             | `tsconfig.json`: `extends`, `include`                                |
+| TypeDoc                | `typedoc/base.json`, with no paths                                                                                                                                                                                                                                                                         | `typedoc.json` at the root: `extends`, `entryPoints`, `out`          |
+| Prettier               | `@karmaniverous/repo-tools/prettier`                                                                                                                                                                                                                                                                       | `"prettier": "@karmaniverous/repo-tools/prettier"` in `package.json` |
+| ESLint                 | `createEslintConfig()`: strict and stylistic type-checked TypeScript, TSDoc syntax, sorted imports, Prettier, Vitest rules for tests; options `maxLines` (code lines, not counting blanks and comments), `ignores`, `rules`, `tsconfigRootDir`                                                             | `eslint.config.ts`                                                   |
+| Vitest                 | `createVitestConfig({ root })`: V8 coverage over `src/`, reported and not gated; jsdom for an `app`; any Vitest config merges over it                                                                                                                                                                      | `vitest.config.ts`                                                   |
+| Rollup                 | `createRollupConfig({ entries, bin })`: ESM and `.d.ts` per entry, a CLI with a shebang per `bin`, dependencies and peers external                                                                                                                                                                         | `rollup.config.ts`                                                   |
+| knip                   | `createKnipConfig({ root, overrides })`: a workspace per package, entries and project files found by layout; `overrides` merge per workspace directory                                                                                                                                                     | `knip.config.ts`                                                     |
+| release-it + git-cliff | `createReleaseItConfig({ cwd, branch })`: tag `x.y.z` (or `<folder>/x.y.z` in a workspace package), release only from `branch` (`main` by default), git-cliff changelog and release notes, `npm run verify` first, npm publish for a `library`, then a `release/<tag>` branch; see [Releasing](#releasing) | `.release-it.ts`                                                     |
+| Lefthook               | `lefthook/base.yml` and its hook scripts: the GitHub-flow branch-name policy and the `[ISSUE]` commit prefix                                                                                                                                                                                               | `lefthook.yml`: `source_dir`, `extends`                              |
 
 Every factory that cares about kinds (ESLint, Vitest, release-it) takes an optional `kinds`. Without it, the factory runs Detection as it loads, for the package in the directory it is given (`tsconfigRootDir`, `root` or `cwd`, the current directory by default); a workspaces root gets every package's kinds. Pass the config file's own folder, as the seeded configs do, so detection follows the file wherever the tool runs from:
 
@@ -85,7 +91,27 @@ import { createEslintConfig } from '@karmaniverous/repo-tools/eslint';
 export default createEslintConfig({ tsconfigRootDir: import.meta.dirname });
 ```
 
-The ESLint, Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's: every repo gets `eslint.config.ts`, `knip.config.ts`, `lefthook.yml` and `tsconfig.json`; a `root`-shape repo gets `vitest.config.ts`; a repo with a `library` gets `rollup.config.ts`, `.release-it.ts` and `typedoc.json`. `sync` also writes `tsdoc.json`, which defines TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them, whether or not the repo has TypeDoc. The seeded `tsconfig.json` extends `base.json` only: add the kind bases your packages need.
+The ESLint, Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's: every repo gets `eslint.config.ts`, `knip.config.ts`, `lefthook.yml` and `tsconfig.json`; a `root`-shape repo gets `vitest.config.ts`; a repo with a `library` gets `typedoc.json`, and one that is a single `library` package gets `rollup.config.ts` and `.release-it.ts`. `sync` also writes `tsdoc.json`, which defines TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them, whether or not the repo has TypeDoc. The seeded `tsconfig.json` extends `base.json` only: add the kind bases your packages need.
+
+## Releasing
+
+A release runs from your desktop. Once per clone, copy `.env.local.template` to `.env.local`, which git ignores, and put a GitHub personal access token in it. Then, on an up-to-date `main`, in the folder of the package to release:
+
+```bash
+npm run release              # or: npm run release -- minor
+npm run release:pre          # a prerelease, from any branch
+npm run changelog            # rewrite CHANGELOG.md without releasing
+```
+
+`release` loads the token with `dotenvx` and runs `release-it`, which:
+
+1. runs the repo's `verify`;
+2. bumps the version, builds a published package again so that the build carries the new version, and writes `CHANGELOG.md`;
+3. commits (`chore: release v1.2.3`, or `chore: release @scope/core v1.2.3` in a workspace package), tags and pushes;
+4. publishes a `library` to npm, and makes a GitHub release named after the package, such as `core@1.2.3`;
+5. pushes a branch at the release, `release/1.2.3` or `release/core/1.2.3`, and returns to the one you were on.
+
+`sync` writes these scripts in a repo that is one published package. A package in a repo with workspaces [has its own](#a-repo-with-workspaces), and so does a private one that makes releases.
 
 ## Synced files
 
@@ -98,18 +124,19 @@ The templates are real files under [`templates/`](https://github.com/karmanivero
 | `base`                      | every repo                             |
 | `root`, `workspaces`        | repos of that shape                    |
 | `library`, `service`, `app` | repos where some package has that kind |
+| `root-library`              | repos that are one published package   |
 
 The tree is the manifest: a file added there is synced with no code change. Paths are relative to the repo root. npm never packs a file named `.gitignore`, `.npmrc` or `.npmignore`, so those templates are stored undotted (`templates/base/gitignore`) and written dotted.
 
 How a file is owned depends on its path:
 
-| Ownership     | Files                                                                                                                                         | What stays the repo's                                                                                                 |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| managed block | `.gitignore`, `.prettierignore`, `AGENTS.md`                                                                                                  | lines outside the `repo-tools: managed block` markers                                                                 |
-| managed keys  | `package.json`                                                                                                                                | every key, scripts the template doesn't name, and the value of a canonical script that runs the package's own command |
-| merged JSON   | `.vscode/*.json`                                                                                                                              | extra keys and array items; the template wins where they meet, and key order is never a difference                    |
-| seeded        | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …)                                                                            | everything, once written                                                                                              |
-| whole file    | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, `tsdoc.json`, `.github/workflows/ci.yml`, copilot instructions, …) | nothing                                                                                                               |
+| Ownership     | Files                                                                                                                                                                | What stays the repo's                                                                                                 |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| managed block | `.gitignore`, `.prettierignore`, `AGENTS.md`                                                                                                                         | lines outside the `repo-tools: managed block` markers                                                                 |
+| managed keys  | `package.json`                                                                                                                                                       | every key, scripts the template doesn't name, and the value of a canonical script that runs the package's own command |
+| merged JSON   | `.vscode/*.json`                                                                                                                                                     | extra keys and array items; the template wins where they meet, and key order is never a difference                    |
+| seeded        | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …)                                                                                                   | everything, once written                                                                                              |
+| whole file    | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, `tsdoc.json`, `.env.local.template`, `.github/workflows/ci.yml`, copilot instructions, …) | nothing                                                                                                               |
 
 A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. `.github/workflows/ci.yml` calls [`karmaniverous/ci`](https://github.com/karmaniverous/ci), the same in every repo; what differs between repos is in `package.json`'s [`ci` key](https://github.com/karmaniverous/ci#the-ci-key). A repo whose own workflow it calls, by its `repository` field, keeps that workflow. Two folders shipping the same whole or seeded file is an error. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them; merged JSON is edited in place, value by value, and a key it adds goes first in its object, so the repo's comments survive, beside the keys they annotate, everywhere except inside an array (or a value of another type) that `repo-tools` changes. One exception: a comment at the end of an object's opening-brace line moves onto the last key added to that object.
 

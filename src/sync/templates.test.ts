@@ -14,6 +14,7 @@ describe('the shipped templates', () => {
     const catalog = await loadCatalog([repoToolsLayer()]);
     expect(catalog.map((d) => [d.dest, d.ownership])).toEqual([
       ['.editorconfig', 'whole'],
+      ['.env.local.template', 'whole'],
       ['.gitattributes', 'whole'],
       ['.github/copilot-instructions.md', 'whole'],
       ['.github/workflows/ci.yml', 'whole'],
