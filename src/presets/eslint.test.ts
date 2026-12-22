@@ -39,7 +39,7 @@ describe('createEslintConfig', () => {
   });
 
   it.each(['a.ts', 'a.tsx', 'a.mts', 'a.cts', 'a.test.ts', 'a.test.tsx'])(
-    'runs every strict and stylistic rule on %s, with type information',
+    'runs every strict and stylistic rule but one on %s, with type information',
     async (file) => {
       const { rules, languageOptions } = await resolvedConfig(file);
       const strict = [
@@ -50,7 +50,9 @@ describe('createEslintConfig', () => {
         .filter(([, entry]) => [entry].flat()[0] !== 'off')
         .map(([name]) => name);
       expect(strict).toContain('@typescript-eslint/no-floating-promises');
-      expect(strict.filter((name) => rules[name]?.[0] !== 2)).toEqual([]);
+      expect(strict.filter((name) => rules[name]?.[0] !== 2)).toEqual([
+        '@typescript-eslint/no-non-null-assertion',
+      ]);
       expect(languageOptions).toMatchObject({
         parserOptions: { projectService: true },
       });

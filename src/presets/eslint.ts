@@ -101,6 +101,8 @@ export const createEslintConfig = (
       },
       rules: {
         '@typescript-eslint/consistent-type-imports': 'error',
+        // `list[0]!` is allowed; one that changes nothing is still an error.
+        '@typescript-eslint/no-non-null-assertion': 'off',
         '@typescript-eslint/no-unused-vars': [
           'error',
           { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
