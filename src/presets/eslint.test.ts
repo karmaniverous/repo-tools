@@ -1,4 +1,5 @@
-import type { Linter } from 'eslint';
+import { ESLint, type Linter } from 'eslint';
+import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
 import { useTempRepos } from '../testing/tempRepo.ts';
@@ -31,19 +32,54 @@ describe('createEslintConfig', () => {
     expect(block.rules).not.toHaveProperty('max-lines');
   });
 
-  it('runs the strict and stylistic type-checked rules on those files', async () => {
-    const config = await createEslintConfig();
-    const rulesFor = (rule: string) =>
-      config.filter(
-        (c) =>
-          c.rules?.[rule] !== undefined &&
-          JSON.stringify(c.files) === JSON.stringify(levelBlock(config).files),
+  it.each(['src/a.ts', 'src/a.test.ts', 'src/a.test.tsx'])(
+    'runs every strict and stylistic rule on %s, with type information',
+    async (file) => {
+      const eslint = new ESLint({
+        overrideConfigFile: true,
+        overrideConfig: await createEslintConfig({ kinds: ['app'] }),
+      });
+      const { rules, languageOptions } = (await eslint.calculateConfigForFile(
+        file,
+      )) as {
+        rules: Partial<Record<string, [number, ...unknown[]]>>;
+        languageOptions: object;
+      };
+      const strict = [
+        ...tseslint.configs.strictTypeChecked,
+        ...tseslint.configs.stylisticTypeChecked,
+      ]
+        .flatMap((config) => Object.entries(config.rules ?? {}))
+        .filter(([, entry]) => [entry].flat()[0] !== 'off')
+        .map(([name]) => name);
+      expect(strict).toContain('@typescript-eslint/no-floating-promises');
+      expect(strict.filter((name) => rules[name]?.[0] !== 2)).toEqual([]);
+      expect(languageOptions).toMatchObject({
+        parserOptions: { projectService: true },
+      });
+    },
+  );
+
+  it.each(['src/a.ts', 'src/a.test.ts', 'src/a.test.tsx', 'a.js'])(
+    'makes every finding in %s an error, because ESLint passes on warnings',
+    async (file) => {
+      const eslint = new ESLint({
+        overrideConfigFile: true,
+        overrideConfig: await createEslintConfig({ kinds: ['app'] }),
+      });
+      const { rules, linterOptions } = (await eslint.calculateConfigForFile(
+        file,
+      )) as {
+        rules: Record<string, [number, ...unknown[]]>;
+        linterOptions: { reportUnusedDisableDirectives: number };
+      };
+      expect(Object.keys(rules)).not.toEqual([]);
+      expect(Object.keys(rules).filter((name) => rules[name][0] === 1)).toEqual(
+        [],
       );
-    expect(rulesFor('@typescript-eslint/no-unsafe-assignment')).not.toEqual([]);
-    expect(rulesFor('@typescript-eslint/prefer-optional-chain')).not.toEqual(
-      [],
-    );
-  });
+      expect(linterOptions.reportUnusedDisableDirectives).toBe(2);
+    },
+  );
 
   it('adds .tsx files for an app, to the level and to tests', async () => {
     const config = await createEslintConfig({ kinds: ['library', 'app'] });
@@ -72,9 +108,9 @@ describe('createEslintConfig', () => {
   it('applies the repo rules after the level, and its ignores beside the defaults', async () => {
     const config = await createEslintConfig({
       ignores: ['generated/**'],
-      rules: { 'tsdoc/syntax': 'error' },
+      rules: { 'tsdoc/syntax': 'off' },
     });
-    expect(levelBlock(config).rules?.['tsdoc/syntax']).toBe('error');
+    expect(levelBlock(config).rules?.['tsdoc/syntax']).toBe('off');
     expect(config[0]?.ignores).toEqual(
       expect.arrayContaining(['**/dist/**', 'generated/**']),
     );

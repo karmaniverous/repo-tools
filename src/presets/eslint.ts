@@ -85,6 +85,8 @@ export const createEslintConfig = async (
 
   return defineConfig(
     { ignores: [...defaultIgnores, ...ignores] },
+    // Every finding is an error: ESLint passes when all it has is warnings.
+    { linterOptions: { reportUnusedDisableDirectives: 'error' } },
     eslint.configs.recommended,
     {
       files,
@@ -105,15 +107,13 @@ export const createEslintConfig = async (
       },
       rules: {
         '@typescript-eslint/consistent-type-imports': 'error',
-        '@typescript-eslint/no-non-null-assertion': 'off',
-        '@typescript-eslint/no-unused-expressions': 'off',
         '@typescript-eslint/no-unused-vars': [
           'error',
           { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
         ],
         'simple-import-sort/imports': 'error',
         'simple-import-sort/exports': 'error',
-        'tsdoc/syntax': 'warn',
+        'tsdoc/syntax': 'error',
         'prettier/prettier': 'error',
         ...(maxLines === undefined
           ? {}
@@ -129,6 +129,7 @@ export const createEslintConfig = async (
     {
       files: files.map((glob) => glob.replace('*.', '*.test.')),
       extends: [vitest.configs.recommended],
+      rules: { 'vitest/no-disabled-tests': 'error' },
     },
     prettierConfig,
   );
