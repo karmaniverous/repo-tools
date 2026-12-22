@@ -82,7 +82,7 @@ describe('writeChangelog', { timeout: 60_000 }, () => {
     await writeChangelog({ cwd, tag: 'core/1.0.2', githubRepo: 'o/r' });
     expect(await readFile(join(cwd, 'CHANGELOG.md'), 'utf8')).toMatch(
       new RegExp(
-        String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\n### 🐛 Bug Fixes\n\n- \[\*\*breaking\*\*\] Three\s+see the guide\.\s+- \[\*\*breaking\*\*\] Four\n[^]*Release-it config moved\n\n?### 📦 Dependencies\n\n- \*\(deps\)\* Bump zod\n+## \[1\.0\.1\]`,
+        String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\n### 🐛 Bug Fixes\n\n- \[\*\*breaking\*\*\] Three\s+see the guide\.\s+- \[\*\*breaking\*\*\] Four\n\n?### ⚙️ Chores\n\n- Release-it config moved\n\n?### 📦 Dependencies\n\n- \*\(deps\)\* Bump zod\n+## \[1\.0\.1\]`,
       ),
     );
   });
