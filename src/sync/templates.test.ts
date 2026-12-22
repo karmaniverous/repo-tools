@@ -1,8 +1,13 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { discoverTemplates } from './discover.ts';
 import { repoToolsLayer } from './extension.ts';
+import { parseJson } from './json.ts';
 import { loadCatalog } from './loadCatalog.ts';
+import { findPackageRoot } from './packageRoot.ts';
 
 describe('the shipped templates', () => {
   it('break no layering rule and hold only documented tokens', async () => {
@@ -11,6 +16,7 @@ describe('the shipped templates', () => {
       ['.editorconfig', 'whole'],
       ['.gitattributes', 'whole'],
       ['.github/copilot-instructions.md', 'whole'],
+      ['.github/workflows/ci.yml', 'whole'],
       ['.gitignore', 'managed-block'],
       ['.nvmrc', 'whole'],
       ['.prettierignore', 'managed-block'],
@@ -35,6 +41,15 @@ describe('the shipped templates', () => {
     const templates = await discoverTemplates([repoToolsLayer()]);
     const nvmrc = templates.filter((t) => t.dest === '.nvmrc');
     expect(nvmrc.map((t) => [t.folder, t.content])).toEqual([['base', '24\n']]);
+  });
+
+  it('define the tags TypeDoc adds, so a repo needs no TypeDoc to lint', async () => {
+    const templates = await discoverTemplates([repoToolsLayer()]);
+    const tsdoc = templates.find((t) => t.dest === 'tsdoc.json');
+    const typedoc = join(findPackageRoot(), 'node_modules/typedoc/tsdoc.json');
+    expect(parseJson(tsdoc?.content ?? '', 'tsdoc.json', true)).toEqual(
+      parseJson(await readFile(typedoc, 'utf8'), typedoc, true),
+    );
   });
 
   it('hold scripts that run the same in every shell: no $ and no single quote', async () => {

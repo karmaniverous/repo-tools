@@ -1,0 +1,28 @@
+name: CI
+
+# Written by repo-tools sync: don't edit it. This repo's settings are in the
+# ci key of package.json; https://github.com/karmaniverous/ci has them all.
+
+on:
+  pull_request:
+  push:
+    branches: [main, prod, 'release/**']
+    tags: ['*.*.*', '**/*.*.*']
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  id-token: write
+  pages: write
+  packages: read
+
+jobs:
+  ci:
+    uses: karmaniverous/ci/.github/workflows/ci.yml@v{{ciMajor}}
+    secrets: inherit

@@ -12,7 +12,10 @@ import { dirname, join } from 'node:path';
 import { createTwoFilesPatch } from 'diff';
 
 import { detectRepo } from '../detect/detectRepo.ts';
+import { readManifest } from '../detect/manifest.ts';
 import type { DetectedPackage, Detection } from '../detect/schema.ts';
+import { githubRepoOf } from '../util/githubRepo.ts';
+import { callsItself } from './caller.ts';
 import { type Destination, selectFor } from './catalog.ts';
 import { toLf } from './discover.ts';
 import { type Extension, type ExtensionInput, layersOf } from './extension.ts';
@@ -115,17 +118,29 @@ export const syncWithLayers = async (
 ): Promise<SyncReport> => {
   const detection = await detectRepo(root);
   const catalog = await loadCatalog(layers);
+  const { repository } = await readManifest(detection.root);
+  const githubRepo = githubRepoOf(
+    repository,
+    join(detection.root, 'package.json'),
+  );
+  const skipNote = (destination: Destination): string | undefined => {
+    const owner = templatePackageOf(detection.packages, destination.dest);
+    if (owner !== undefined) return `inside template package ${owner.dir}`;
+    return callsItself(destination, githubRepo)
+      ? 'the workflow it calls is this file'
+      : undefined;
+  };
   const results: SyncResult[] = [];
   for (const destination of selectFor(catalog, foldersFor(detection))) {
-    const owner = templatePackageOf(detection.packages, destination.dest);
+    const note = skipNote(destination);
     results.push(
-      owner === undefined
+      note === undefined
         ? await syncOne(detection.root, destination, check)
         : {
             dest: destination.dest,
             ownership: destination.ownership,
             status: 'skipped',
-            note: `inside template package ${owner.dir}`,
+            note,
           },
     );
   }

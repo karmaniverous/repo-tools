@@ -203,6 +203,34 @@ describe('syncWithLayers', () => {
     expect(report.results.length).toBeGreaterThan(0);
   });
 
+  it.each([true, false])(
+    'leaves the workflow the caller calls alone in its own repo (check: %s)',
+    async (check) => {
+      const own = 'on: workflow_call\n';
+      const { read, sync } = await setup({
+        'package.json': { name: 'ci', repository: 'github:Karmaniverous/ci' },
+        '.github/workflows/ci.yml': own,
+      });
+      const report = await sync(check);
+      expect(
+        report.results.find((r) => r.dest === '.github/workflows/ci.yml'),
+      ).toMatchObject({
+        status: 'skipped',
+        note: 'the workflow it calls is this file',
+      });
+      expect(await read('.github/workflows/ci.yml')).toBe(own);
+    },
+  );
+
+  it('writes the caller to another repo of the same owner', async () => {
+    const { sync } = await setup({
+      'package.json': { name: 'x', repository: 'github:karmaniverous/ci-x' },
+    });
+    expect(statuses(await sync(false))['.github/workflows/ci.yml']).toBe(
+      'created',
+    );
+  });
+
   it('fails --check on a caller pinned to another ci major', async () => {
     const { sync } = await setup({
       '.github/workflows/ci.yml':
