@@ -41,7 +41,6 @@ const pluginNames = ({ plugins }: RollupOptions): string[] =>
   (plugins as Plugin[]).map(({ name }) => name);
 
 const compilerOptions = {
-  allowImportingTsExtensions: true,
   module: 'ESNext',
   moduleResolution: 'Bundler',
   noEmit: true,
@@ -153,8 +152,8 @@ describe('createRollupConfig', { timeout: 60_000 }, () => {
     ).toEqual([...external, ...builtIns]);
   });
 
-  it('bundles types with the given tsconfig, and leaves tests out', async () => {
-    const { outputs } = await build(
+  it('compiles with the given tsconfig, without the tests it includes', async () => {
+    const { outputs, warnings } = await build(
       {
         'tsconfig.build.json': {
           compilerOptions: {
@@ -164,7 +163,7 @@ describe('createRollupConfig', { timeout: 60_000 }, () => {
         },
         'src/index.ts':
           "import type { Thing } from 'sibling';\nexport const thing: Thing = { size: 1 };\n",
-        'src/index.test.ts': 'export const unused = 1;\n',
+        'src/index.test.ts': "export const wrong: number = 'x';\n",
         'sibling/index.ts': 'export interface Thing { size: number }\n',
       },
       { entries: { index: 'src/index.ts' }, tsconfig: './tsconfig.build.json' },
@@ -173,25 +172,30 @@ describe('createRollupConfig', { timeout: 60_000 }, () => {
       ['index.js'],
       ['index.d.ts'],
     ]);
+    expect(warnings).toEqual([]);
     const [, [types]] = outputs;
     expect(types).toMatchObject({
       code: expect.stringContaining('interface Thing') as string,
     });
   });
 
-  it('reports a build’s warnings, but not circular imports', async () => {
+  it.each([
+    ['reports', 'in the package', 'src', 'ts', './a', ['CIRCULAR_DEPENDENCY']],
+    ['ignores', 'in a dependency', 'node_modules/dep', 'js', 'dep', []],
+  ])('%s circular imports %s', async (_, _where, dir, ext, entry, expected) => {
     const { warnings } = await build(
       {
         'tsconfig.json': { compilerOptions },
-        'src/a.ts':
-          "import { b } from './b.ts';\nimport 'nowhere';\nexport const a = (): number => b();\n",
-        'src/b.ts':
-          "import { a } from './a.ts';\nexport const b = (): number => (a.length > 0 ? 1 : 2);\n",
+        'node_modules/dep/package.json': { name: 'dep', main: 'a.js' },
+        [`${dir}/a.${ext}`]:
+          "import { b } from './b';\nexport const a = 1;\nconsole.log(b);\n",
+        [`${dir}/b.${ext}`]:
+          "import { a } from './a';\nexport const b = 2;\nconsole.log(a);\n",
+        'src/index.ts': `import '${entry}';\n`,
       },
-      { bin: { tool: 'src/a.ts' } },
+      { bin: { tool: 'src/index.ts' } },
     );
-    expect(warnings).toContain('UNRESOLVED_IMPORT');
-    expect(warnings).not.toContain('CIRCULAR_DEPENDENCY');
+    expect(warnings).toEqual(expected);
   });
 
   it.each([

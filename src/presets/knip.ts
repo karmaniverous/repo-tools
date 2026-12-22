@@ -2,7 +2,8 @@
  * `createKnipConfig`: a knip config for every package Detection finds, so a
  * workspaces repo needs no entry per package. Each workspace's entry and
  * project globs are kept only when they match a file (knip hints at any
- * that don't); the repo's overrides then merge in, workspace by workspace.
+ * that don't), and an export used only in its own file isn't reported; the
+ * repo's overrides then merge in, workspace by workspace.
  * Reads the file system.
  *
  * @module
@@ -84,7 +85,8 @@ const merge = (base: Workspace, override: Workspace = {}): Workspace => {
 };
 
 /**
- * Build a repo's knip config from what Detection finds.
+ * Build a repo's knip config from what Detection finds. An export used only
+ * in its own file isn't reported.
  *
  * @param options - The repo root and per-workspace overrides.
  * @returns The knip config: one workspace in the `root` shape, the root and every package in the `workspaces` shape.

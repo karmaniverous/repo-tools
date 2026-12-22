@@ -2,8 +2,8 @@
  * `createRollupConfig`: one ESM build of a package's entry points with their
  * bundled `.d.ts`, and one build per CLI with a Node shebang. Runtime
  * dependencies, peers and Node built-ins stay external, and circular imports
- * aren't warned about; reads the package's `package.json` from the current
- * directory.
+ * inside a bundled dependency aren't warned about; reads the package's
+ * `package.json` from the current directory.
  *
  * @module
  */
@@ -103,7 +103,11 @@ export const createRollupConfig = (
   const shared: RollupOptions = {
     external: externalFor(process.cwd()),
     onwarn: (warning, warn) => {
-      if (warning.code !== 'CIRCULAR_DEPENDENCY') warn(warning);
+      const inDependencies = warning.ids?.every((id) =>
+        id.includes('node_modules'),
+      );
+      if (warning.code !== 'CIRCULAR_DEPENDENCY' || !inDependencies)
+        warn(warning);
     },
   };
   const plugins = () => [
@@ -114,6 +118,9 @@ export const createRollupConfig = (
     typescriptPlugin({
       tsconfig,
       outputToFilesystem: false,
+      // The plugin compiles, and reports errors in, every file the tsconfig
+      // includes that this doesn't leave out.
+      exclude: ['**/*.{test,spec}.{ts,tsx}'],
       noEmit: false,
       declaration: false,
       declarationMap: false,

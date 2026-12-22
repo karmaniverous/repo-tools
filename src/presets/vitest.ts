@@ -1,6 +1,7 @@
 /**
  * `createVitestConfig`: Vitest with V8 coverage reported (not gated) over
- * `src/` on every run; `app` runs in jsdom and covers `.tsx`. The repo's
+ * `src/` on every run; `app` runs in jsdom and covers `.tsx`. Tests in
+ * `dist/` and `.rollup.cache/` don't run. The repo's
  * own options merge over it. Loaded by Vitest, so it imports `vitest` (a peer).
  *
  * @module
@@ -22,7 +23,8 @@ export type VitestOptions = ViteUserConfig & {
 };
 
 /**
- * Build a package's Vitest config.
+ * Build a package's Vitest config. Tests in `dist/` and `.rollup.cache/`
+ * don't run.
  *
  * @param options - `kinds`, and Vitest config merged over the preset with
  * Vitest's `mergeConfig` (objects merge, arrays concatenate).
