@@ -1,97 +1,20 @@
 {
-  "name": "@karmaniverous/repo-tools",
-  "version": "0.0.0",
-  "description": "Shared tooling for karmaniverous repos: presets, synced files, sync --check and one verify.",
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  },
   "author": "Jason Williscroft",
-  "license": "BSD-3-Clause",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/karmaniverous/repo-tools.git"
+  "bin": {
+    "repo-tools": "./dist/cli/repo-tools/index.js"
   },
   "bugs": {
     "url": "https://github.com/karmaniverous/repo-tools/issues"
   },
-  "homepage": "https://github.com/karmaniverous/repo-tools#readme",
-  "keywords": [
-    "ci",
-    "eslint",
-    "prettier",
-    "sync",
-    "tooling",
-    "typescript"
-  ],
-  "type": "module",
-  "engines": {
-    "node": ">=22.13"
-  },
-  "bin": {
-    "repo-tools": "./dist/cli/repo-tools/index.js"
-  },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./eslint": {
-      "types": "./dist/eslint.d.ts",
-      "default": "./dist/eslint.js"
-    },
-    "./knip": {
-      "types": "./dist/knip.d.ts",
-      "default": "./dist/knip.js"
-    },
-    "./release-it": {
-      "types": "./dist/release-it.d.ts",
-      "default": "./dist/release-it.js"
-    },
-    "./rollup": {
-      "types": "./dist/rollup.d.ts",
-      "default": "./dist/rollup.js"
-    },
-    "./vitest": {
-      "types": "./dist/vitest.d.ts",
-      "default": "./dist/vitest.js"
-    },
-    "./cliff.toml": "./cliff.toml",
-    "./prettier": "./prettier/config.json",
-    "./tsconfig/*.json": "./tsconfig/*.json",
-    "./typedoc/base.json": "./typedoc/base.json",
-    "./package.json": "./package.json"
-  },
-  "main": "dist/index.js",
-  "module": "dist/index.js",
-  "types": "dist/index.d.ts",
-  "files": [
-    "cliff.toml",
-    "dist",
-    "lefthook",
-    "prettier",
-    "templates",
-    "tsconfig",
-    "typedoc"
-  ],
-  "publishConfig": {
-    "access": "public"
-  },
-  "prettier": "@karmaniverous/repo-tools/prettier",
   "ci": {
     "pack": {
       "forbidden": [
         "**/*.test.*"
       ]
     }
-  },
-  "scripts": {
-    "build": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\"",
-    "docs": "typedoc",
-    "format:check": "prettier --check .",
-    "knip": "knip",
-    "lint": "eslint --max-warnings 0 .",
-    "lint:fix": "eslint --fix --max-warnings 0 .",
-    "test": "vitest run",
-    "typecheck": "tsc",
-    "verify": "tsx src/cli/repo-tools/index.ts verify",
-    "verify:repo": "tsx scripts/verify-repo.ts"
   },
   "dependencies": {
     "@commander-js/extra-typings": "^15.1.0",
@@ -115,6 +38,7 @@
     "typescript-eslint": "^8.76.0",
     "zod": "^4.6.7"
   },
+  "description": "Shared tooling for karmaniverous repos: presets, synced files, sync --check and one verify.",
   "devDependencies": {
     "@types/node": "^24.19.5",
     "@types/semver": "^7.8.0",
@@ -134,8 +58,66 @@
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   },
-  "allowScripts": {
-    "esbuild@0.28.2": true
+  "engines": {
+    "node": ">=22.13"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./cliff.toml": "./cliff.toml",
+    "./eslint": {
+      "types": "./dist/eslint.d.ts",
+      "default": "./dist/eslint.js"
+    },
+    "./knip": {
+      "types": "./dist/knip.d.ts",
+      "default": "./dist/knip.js"
+    },
+    "./package.json": "./package.json",
+    "./prettier": "./prettier/config.json",
+    "./release-it": {
+      "types": "./dist/release-it.d.ts",
+      "default": "./dist/release-it.js"
+    },
+    "./rollup": {
+      "types": "./dist/rollup.d.ts",
+      "default": "./dist/rollup.js"
+    },
+    "./tsconfig/*.json": "./tsconfig/*.json",
+    "./typedoc/base.json": "./typedoc/base.json",
+    "./vitest": {
+      "types": "./dist/vitest.d.ts",
+      "default": "./dist/vitest.js"
+    }
+  },
+  "files": [
+    "cliff.toml",
+    "dist",
+    "lefthook",
+    "prettier",
+    "templates",
+    "tsconfig",
+    "typedoc"
+  ],
+  "homepage": "https://github.com/karmaniverous/repo-tools#readme",
+  "keywords": [
+    "ci",
+    "eslint",
+    "prettier",
+    "sync",
+    "tooling",
+    "typescript"
+  ],
+  "license": "BSD-3-Clause",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "name": "@karmaniverous/repo-tools",
+  "overrides": {
+    "eslint-plugin-tsdoc": {
+      "minimatch": "$minimatch"
+    }
   },
   "peerDependencies": {
     "@vitest/coverage-v8": "^5.1.2",
@@ -186,9 +168,27 @@
       "optional": true
     }
   },
-  "overrides": {
-    "eslint-plugin-tsdoc": {
-      "minimatch": "$minimatch"
-    }
-  }
+  "prettier": "@karmaniverous/repo-tools/prettier",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/karmaniverous/repo-tools.git"
+  },
+  "scripts": {
+    "build": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\"",
+    "docs": "typedoc",
+    "format:check": "prettier --check .",
+    "knip": "knip",
+    "lint": "eslint --max-warnings 0 .",
+    "lint:fix": "eslint --fix --max-warnings 0 .",
+    "test": "vitest run",
+    "typecheck": "tsc",
+    "verify": "tsx src/cli/repo-tools/index.ts verify",
+    "verify:repo": "tsx scripts/verify-repo.ts"
+  },
+  "type": "module",
+  "types": "dist/index.d.ts",
+  "version": "0.0.0"
 }
