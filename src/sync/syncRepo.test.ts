@@ -287,6 +287,25 @@ describe('syncWithLayers', () => {
     expect((await syncWithLayers(root, true, [layer])).ok).toBe(true);
   });
 
+  it.each([
+    ['git-cliff -o CHANGELOG.md', false],
+    ['tsx src/cli/repo-tools/index.ts changelog', true],
+  ])('with the changelog script %j, --check passes: %s', async (own, ok) => {
+    const { sync } = await setup({
+      'package.json': { name: 'lib', scripts: { changelog: own } },
+    });
+    await sync(false);
+    const report = await sync(true);
+    expect(report.ok).toBe(ok);
+    expect(report.problems).toEqual(
+      ok
+        ? []
+        : [
+            'package.json has a changelog script of its own; delete it, and sync writes the one releases need',
+          ],
+    );
+  });
+
   it.each([true, false])(
     'reports a release config that isn’t the shared one, which fails only --check (check: %s)',
     async (check) => {

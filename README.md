@@ -122,7 +122,7 @@ npm run changelog            # rewrite CHANGELOG.md without releasing
 
 A release's notes cover everything since the last regular release, so a regular release includes what its prereleases brought, and `CHANGELOG.md` then has one section for all of it. A release of a workspace package lists only the commits that touched the package; with none, it says so.
 
-`sync` writes these scripts, and `.release-it.ts`, in every published package. `sync --check` fails when a published package's `.release-it.ts` doesn't use `createReleaseItConfig()`.
+`sync` writes these scripts, and `.release-it.ts`, in every published package. `sync --check` fails when a published package's `.release-it.ts` doesn't use `createReleaseItConfig()`, or its `changelog` script doesn't run `repo-tools changelog`.
 
 ### After the bump
 

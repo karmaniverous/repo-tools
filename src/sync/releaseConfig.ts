@@ -17,6 +17,9 @@ import type { Detection } from '../detect/schema.ts';
 const configName = '.release-it.ts';
 const factory = 'createReleaseItConfig';
 
+/** `repo-tools changelog`, installed or run from its own source. */
+const changelogCommand = /\brepo-tools\b.* changelog$/;
+
 /**
  * Find the published packages whose release config isn't the shared one.
  *
@@ -38,6 +41,14 @@ export const releaseConfigProblems = async ({
         ...(shared
           ? []
           : [`${at}${configName} must export the shared ${factory}()`]),
+        // The release writes CHANGELOG.md with this script. A missing one is sync's to write.
+        ...(changelogCommand.test(
+          manifest.scripts?.changelog ?? 'repo-tools changelog',
+        )
+          ? []
+          : [
+              `${at}package.json has a changelog script of its own; delete it, and sync writes the one releases need`,
+            ]),
         ...(Object.hasOwn(manifest, 'release-it')
           ? [
               `${at}package.json still has a release-it key; move what it adds to ${configName}`,
