@@ -42,7 +42,7 @@ export interface SyncResult {
   status: SyncStatus;
   /** Why it was skipped. */
   note?: string;
-  /** With `--check`, a unified diff of the owned part, as it is against as it should be. */
+  /** A unified diff of the owned part, as it was against as it should be: with `--check`, and for the `package.json` scripts a sync writes. */
   diff?: string;
 }
 
@@ -81,19 +81,21 @@ const syncOne = async (
     return { dest, ownership, status: 'skipped', note: 'no file to manage' };
   if (plan.current === plan.expected)
     return { dest, ownership, status: 'unchanged' };
+  const diff = () =>
+    createTwoFilesPatch(
+      dest,
+      dest,
+      plan.current ?? '',
+      plan.expected,
+      'current',
+      'expected',
+    );
   if (check)
     return {
       dest,
       ownership,
       status: existing === undefined ? 'missing' : 'differs',
-      diff: createTwoFilesPatch(
-        dest,
-        dest,
-        plan.current ?? '',
-        plan.expected,
-        'current',
-        'expected',
-      ),
+      diff: diff(),
     };
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, plan.next);
@@ -101,6 +103,8 @@ const syncOne = async (
     dest,
     ownership,
     status: existing === undefined ? 'created' : 'updated',
+    // A replaced script may have run something nothing runs any more.
+    ...(ownership === 'managed-keys' ? { diff: diff() } : {}),
   };
 };
 

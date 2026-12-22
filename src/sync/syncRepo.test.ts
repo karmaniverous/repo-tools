@@ -245,6 +245,24 @@ describe('syncWithLayers', () => {
     );
   });
 
+  it('shows each script it replaces or adds', async () => {
+    const { sync } = await setup({
+      'package.json': { name: 'lib', scripts: { lint: 'eslint . && mine' } },
+    });
+    const { results } = await sync(false);
+    const shown = results.filter((r) => r.diff !== undefined);
+    expect(shown.map((r) => [r.dest, r.status])).toEqual([
+      ['package.json', 'updated'],
+    ]);
+    expect(shown[0].diff?.split('\n')).toEqual(
+      expect.arrayContaining([
+        '-"lint": "eslint . && mine"',
+        '+"lint": "eslint ."',
+        '+"test": "vitest run"',
+      ]),
+    );
+  });
+
   it('syncs each workspace package', async () => {
     const layer = testLayer(
       await repo({

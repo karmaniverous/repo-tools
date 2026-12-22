@@ -14,7 +14,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('writeChangelog', () => {
+// Each git-cliff run starts through npx.
+describe('writeChangelog', { timeout: 60_000 }, () => {
   it('covers one workspace package, a section per regular release with its prereleases folded in', async () => {
     const root = await gitRepoOf(tempRepo, {
       'package.json': { private: true, workspaces: ['packages/*'] },
@@ -47,7 +48,8 @@ describe('writeChangelog', () => {
       'junction',
     );
     vi.stubEnv('GIT_CLIFF_OFFLINE', 'true');
-    await writeChangelog(join(root, 'packages/core'));
+    const cwd = join(root, 'packages/core');
+    await writeChangelog({ cwd });
 
     const text = await readFile(
       join(root, 'packages/core/CHANGELOG.md'),
@@ -57,6 +59,23 @@ describe('writeChangelog', () => {
     expect(text.slice(text.indexOf('## '))).toMatch(
       new RegExp(
         String.raw`^## \[1\.0\.1\] - ${date}\n\nNo changes to this package\.\n+## \[1\.0\.0\] - ${date}\n\n### 🚀 Features\n\n- \*\(api\)\* One\n\n?### 🐛 Bug Fixes\n\n- \*\(api\)\* Two\s*$`,
+      ),
+    );
+
+    // A release in progress, before its own commit: with nothing new, then with something.
+    await writeChangelog({ cwd, tag: 'core/1.0.2' });
+    const empty = await readFile(join(cwd, 'CHANGELOG.md'), 'utf8');
+    expect(empty).toMatch(
+      new RegExp(
+        String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\nNo changes to this package\.\n+## \[1\.0\.1\]`,
+      ),
+    );
+    await commit('fix: three', 'packages/core/c');
+    await commit('chore: release-it config moved', 'packages/core/d');
+    await writeChangelog({ cwd, tag: 'core/1.0.2', githubRepo: 'o/r' });
+    expect(await readFile(join(cwd, 'CHANGELOG.md'), 'utf8')).toMatch(
+      new RegExp(
+        String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\n[^]*Three[^]*Release-it config moved[^]*## \[1\.0\.1\]`,
       ),
     );
   });
@@ -70,6 +89,8 @@ describe('writeChangelog', () => {
 
   it('needs a GitHub repository to link to', async () => {
     const root = await gitRepoOf(tempRepo, { 'package.json': { name: 'w' } });
-    await expect(writeChangelog(root)).rejects.toThrow(/no GitHub repository/);
+    await expect(writeChangelog({ cwd: root })).rejects.toThrow(
+      /no GitHub repository/,
+    );
   });
 });

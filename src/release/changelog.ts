@@ -9,6 +9,7 @@
  * @module
  */
 import { execSync } from 'node:child_process';
+import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 
 import { readManifest } from '../detect/manifest.ts';
@@ -79,14 +80,50 @@ export const planChangelog = async (
   };
 };
 
+/** Options for {@link writeChangelog}. */
+export interface ChangelogOptions {
+  /** The package directory; the current directory by default. */
+  cwd?: string;
+  /** The tag about to be made: what is not in a release yet is listed under it. */
+  tag?: string;
+  /** GitHub `owner/repo` to link to; from the package's `repository` by default. */
+  githubRepo?: string;
+}
+
+const isoDate = (date: Date): string => date.toISOString().slice(0, 10);
+
 /**
  * Rewrite a package's `CHANGELOG.md` from its git history.
  *
- * @param cwd - The package directory; the current directory by default.
+ * @param options - The package directory, the tag of a release in progress and the GitHub repo.
  * @throws Error when the changelog can't be planned, or git-cliff fails.
  */
-export const writeChangelog = async (cwd = '.'): Promise<void> => {
+export const writeChangelog = async ({
+  cwd = '.',
+  tag,
+  githubRepo,
+}: ChangelogOptions = {}): Promise<void> => {
   const dir = resolve(cwd);
-  const { cliff } = await planChangelog(dir);
-  execSync(`${cliff} -o CHANGELOG.md`, { cwd: dir, stdio: 'inherit' });
+  const { cliff, prefix } = await planChangelog(dir, githubRepo);
+  const path = join(dir, 'CHANGELOG.md');
+  const write = (...args: string[]) => {
+    execSync([cliff, ...args, '-o CHANGELOG.md'].join(' '), {
+      cwd: dir,
+      stdio: 'inherit',
+    });
+    return readFile(path, 'utf8');
+  };
+  if (tag === undefined) {
+    await write();
+    return;
+  }
+  const heading = `## [${tag.slice(prefix.length)}] - `;
+  if ((await write(`--tag "${tag}"`)).includes(heading)) return;
+  // git-cliff leaves out a release with no commit, and this one's own commit
+  // isn't made yet. Given that commit, it writes the section, but untagged.
+  const text = await write('--with-commit "chore: release v0"');
+  await writeFile(
+    path,
+    text.replace('## [unreleased]', `${heading}${isoDate(new Date())}`),
+  );
 };

@@ -18,9 +18,10 @@ import { replaceText } from './replacements.ts';
  */
 export const load = ({ options, renderer }: Application): void => {
   renderer.preRenderAsyncJobs.push(async ({ project }) => {
-    const markdown = formatReleases(await readReleases());
-    if (markdown !== '')
-      project.readme = addUnderTitle(project.readme ?? [], markdown);
+    project.readme = addUnderTitle(
+      project.readme ?? [],
+      formatReleases(await readReleases()),
+    );
   });
   renderer.on(MarkdownEvent.PARSE, (page) => {
     if (options.getValue('entryPointStrategy') === 'packages')

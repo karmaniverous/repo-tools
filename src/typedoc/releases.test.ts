@@ -77,6 +77,10 @@ describe('addUnderTitle', () => {
     ]);
   });
 
+  it('leaves the page alone when there is nothing to add', () => {
+    expect(addUnderTitle([], '')).toEqual([]);
+  });
+
   it.each([
     ['no home page', []],
     ['one with no title', [text('Body\n# Later\n')]],

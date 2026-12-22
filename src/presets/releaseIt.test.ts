@@ -34,7 +34,7 @@ describe('createReleaseItConfig', () => {
     expect(config.hooks).toEqual({
       'after:init': ['npm run verify'],
       'after:bump': [
-        expect.stringMatching(/--tag \$\{version\} -o CHANGELOG\.md$/),
+        'npm run changelog -- --tag ${version}',
         'git add CHANGELOG.md',
       ],
       'after:release': [
@@ -60,7 +60,7 @@ describe('createReleaseItConfig', () => {
         .hooks?.['after:bump'];
     expect(await bump({})).toEqual([
       'npm run build',
-      expect.stringContaining('git-cliff'),
+      'npm run changelog -- --tag ${version}',
       'git add CHANGELOG.md',
     ]);
     expect(await bump({ private: true })).not.toContain('npm run build');
@@ -79,7 +79,7 @@ describe('createReleaseItConfig', () => {
       'npx repo-tools plugin-version',
       'npm run openapi',
       'npm run build',
-      expect.stringContaining('git-cliff'),
+      'npm run changelog -- --tag ${version}',
       'git add CHANGELOG.md',
     ]);
   });
@@ -168,7 +168,7 @@ describe('createReleaseItConfig', () => {
       'npm run verify',
     ]);
     expect(config.hooks?.['after:bump']).toEqual([
-      expect.stringMatching(/--tag service\/\$\{version\} -o CHANGELOG\.md$/),
+      'npm run changelog -- --tag service/${version}',
       'npm install --package-lock-only --ignore-scripts --prefix "../.."',
       'git add CHANGELOG.md "../../package-lock.json"',
     ]);
@@ -201,6 +201,9 @@ describe('createReleaseItConfig', () => {
     const cwd = await gitRepo({ 'package.json': { name: 'w' } });
     const config = await createReleaseItConfig({ cwd, githubRepo: 'o/r' });
     expect(config.git?.changelog).toContain('--github-repo o/r ');
+    expect(config.hooks?.['after:bump']).toContain(
+      'npm run changelog -- --tag ${version} --github-repo o/r',
+    );
   });
 
   it('merges the overrides over each section; a hook given replaces its own', async () => {

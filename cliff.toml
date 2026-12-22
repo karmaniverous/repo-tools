@@ -62,7 +62,7 @@ commit_parsers = [
     { message = '(?i)^Merge (pull request|branch|remote-tracking branch)\b', skip = true },
     # A release's own commit isn't listed, but it isn't skipped either: git-cliff
     # leaves out a release with no commit, and one with no changes still counts.
-    { message = '(?i)^(\[[^\]]*\]\s*)?chore(\(release\))?!?:\s*release\b', group = "release" },
+    { message = '(?i)^(\[[^\]]*\]\s*)?chore(\(release\))?!?:\s*release\s+(\S+\s+)?v?\d', group = "release" },
     # Dependency bumps: any type scoped (dep)/(deps)/(deps-dev), as Dependabot
     # & Renovate write them, or a bare dep:/deps: type.
     { message = '(?i)^(\[[^\]]*\]\s*)?([a-z]+\(deps?(-dev)?\)|deps?(\([^)]*\))?)!?:', skip = true },

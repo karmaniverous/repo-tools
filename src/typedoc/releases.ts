@@ -96,6 +96,7 @@ export const addUnderTitle = (
   readme: readonly CommentDisplayPart[],
   markdown: string,
 ): CommentDisplayPart[] => {
+  if (markdown === '') return [...readme];
   const [first, ...rest] = readme;
   const title = /^\s*# .*(?:\n|$)/.exec(
     readme.length > 0 && first.kind === 'text' ? first.text : '',

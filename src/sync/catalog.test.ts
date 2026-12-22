@@ -247,7 +247,7 @@ describe('selectFor', () => {
   it('places the package folders in each workspace package, and nowhere else', () => {
     const templates = [
       t(0, 'base', 'x.md', 'root'),
-      t(0, 'package', '<package>/p.md', 'up {{packageRoot}}'),
+      t(0, 'package', '<package>/p.md', '{{packageRoot}} {{packageRoot}}'),
       t(0, 'package-library', '<package>/l.md', 'lib'),
     ];
     expect(
@@ -263,8 +263,8 @@ describe('selectFor', () => {
     ).toEqual([
       ['x.md', ['root']],
       ['packages/core/l.md', ['lib']],
-      ['packages/core/p.md', ['up ../..']],
-      ['packages/service/client/p.md', ['up ../../..']],
+      ['packages/core/p.md', ['../.. ../..']],
+      ['packages/service/client/p.md', ['../../.. ../../..']],
     ]);
     expect(picked(templates, repoOf('root', pkg('.', ['library'])))).toEqual([
       ['x.md', ['root']],

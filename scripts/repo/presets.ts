@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { readFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { z } from 'zod';
@@ -99,6 +99,16 @@ const proofs: Proof[] = [
   },
 ];
 
+/** Whether a command succeeds. */
+const passes = (run: () => unknown): boolean => {
+  try {
+    run();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** Sync, install and verify one repo in `dir`, then check its docs and release config. */
 const prove = async (
   dir: string,
@@ -133,6 +143,14 @@ const prove = async (
       `${label}: docs home page lacks [${missing.join(', ')}] and has [${extra.join(', ')}]`,
     );
   step(`${label}: the docs home page shows each package's current release`);
+
+  await appendFile(
+    join(dir, release.dir, 'src', 'index.ts'),
+    'export const undocumented = 1;\n',
+  );
+  if (passes(() => npm(['run', 'docs'], dir)))
+    fail(`${label}: docs pass with an undocumented export`);
+  step(`${label}: docs fail on an undocumented export`);
 
   const config = releaseConfigSchema.parse(
     JSON.parse(

@@ -1,8 +1,9 @@
 /**
  * `createReleaseItConfig`: release-it for one package. A single-package repo
  * tags `x.y.z`; a workspace package tags `<folder>/x.y.z` and its changelog
- * covers only its own folder. git-cliff writes `CHANGELOG.md` and the
- * GitHub release notes with the shared `cliff.toml`; `after:init` runs the
+ * covers only its own folder. The package's `changelog` script writes
+ * `CHANGELOG.md`, and git-cliff the GitHub release notes, both with the shared
+ * `cliff.toml`; `after:init` runs the
  * package's own `verify`, after checking a workspace package's ranges for its
  * siblings; a `library` publishes to npm; `after:release` pushes a
  * `release/<tag>` branch. Reads `package.json` and runs git in the package
@@ -114,7 +115,12 @@ export const createReleaseItConfig = async (
         ...afterBump,
         // The build verify made carries the old version, if it carries one.
         ...(publish && builds ? ['npm run build'] : []),
-        `${cliff} --tag ${tag} -o CHANGELOG.md`,
+        [
+          `npm run changelog -- --tag ${tag}`,
+          ...(given.githubRepo === undefined
+            ? []
+            : [`--github-repo ${given.githubRepo}`]),
+        ].join(' '),
         ...(workspace
           ? [
               `npm install --package-lock-only --ignore-scripts --prefix "${root}"`,

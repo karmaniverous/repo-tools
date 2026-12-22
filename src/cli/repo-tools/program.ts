@@ -79,9 +79,14 @@ export const createProgram = ({ extensions = [] }: ProgramOptions = {}) => {
     .description(
       "Rewrite the CHANGELOG.md of the package in the current directory from its git history, with the release's git-cliff settings.",
     )
-    .action(() =>
+    .option('--tag <tag>', 'the tag of the release about to be made')
+    .option(
+      '--github-repo <repo>',
+      "owner/repo to link to, instead of the package's repository",
+    )
+    .action((options) =>
       guarded(async () => {
-        await writeChangelog();
+        await writeChangelog(options);
         return true;
       }),
     );

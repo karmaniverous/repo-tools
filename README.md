@@ -11,9 +11,9 @@ Shared tooling for karmaniverous repos: one dev dependency that gives a repo its
    npm install --save-dev @dotenvx/dotenvx git-cliff release-it rimraf rollup@4 typedoc typedoc-plugin-mdn-links typedoc-plugin-replace-text
    ```
 
-2. In `package.json`, set `"prettier": "@karmaniverous/repo-tools/prettier"`, `repository`, and `engines.node`. Every package that is published needs the last two as well. Move the repo's own checks from `verify`, if it has one, to `verify:repo`.
-3. Delete what the presets and [`ci`](https://github.com/karmaniverous/ci) replace: the old ESLint, Prettier, Vitest, Rollup, knip, TypeDoc, release-it and Lefthook configs (a `release-it` key in `package.json` counts, and installing Lefthook writes an example `lefthook.yml`; delete those too), the plugins only they used, and the workflows that ran the tests or published the docs. A config `sync` finds in place it leaves as it is, so delete one to get the seeded version, then add back what is the repo's own.
-4. Run `npx repo-tools sync` and read the diff: it replaces [whole files](#synced-files), and adds its own lines to the rest. Then run `git add --renormalize .`, since `.gitattributes` now sets every file's line endings.
+2. In `package.json`, set `"prettier": "@karmaniverous/repo-tools/prettier"`, `repository`, and `engines.node`. Every package that is published needs the last two as well. Move the repo's own checks from `verify`, if it has one, to `verify:repo`, and what the root of a repo with workspaces tests itself from `test` to `test:root`.
+3. Delete what the presets and [`ci`](https://github.com/karmaniverous/ci) replace: the old ESLint, Prettier, Vitest, Rollup, knip, TypeDoc, release-it, git-cliff and Lefthook configs (a `release-it` key in `package.json` counts, and installing Lefthook writes an example `lefthook.yml`; delete those too), the plugins only they used, the `changelog` script, and the workflows that ran the tests or published the docs. A config `sync` finds in place it leaves as it is, so delete one to get the seeded version, then add back what is the repo's own.
+4. Run `npx repo-tools sync` and read the diff: it replaces [whole files](#synced-files), and adds its own lines to the rest. It prints every `package.json` script it replaces, so check that nothing the old one ran is lost. Then run `git add --renormalize .`, since `.gitattributes` now sets every file's line endings.
 5. Run `npm run verify` until it passes. Fix what it finds; an override goes in the repo's own config file. A repo with workspaces needs [a little more](#a-repo-with-workspaces).
 6. In `.github/workflows/ci.yml`, list the commands CI runs (the first version runs `verify`, and builds the docs of a repo that publishes a package). Open a pull request, and follow [`ci`'s adoption steps](https://github.com/karmaniverous/ci#adopting) for its settings, the first secret scan and the required check.
 
@@ -28,7 +28,7 @@ To take a new version later, install it, run `npx repo-tools sync` and commit bo
 - Give a package that isn't published but makes releases the `.release-it.ts` and [release scripts](#releasing) a published one gets.
 - Repo-wide scripts, such as an end-to-end test, stay at the root. Run them from `verify:repo`, or add them to CI's commands.
 
-A package's script that `sync` seeds (`test`, `build`) is the package's to change, and so is every config file.
+A package's script that `sync` seeds (`typecheck`, `test`, `build`) is the package's to change, and so is every config file.
 
 ## Detection
 
@@ -90,7 +90,7 @@ The ESLint, Vitest, knip and release-it factories return promises, which each to
 | **`verify`** | every gate below, then `verify:repo` | `verify:root`, each package's `verify`, `docs`, then `verify:repo` | `lint`, `typecheck`, `test`, `build` |
 | **`format`**, **`format:fix`** | Prettier over the repo | Prettier over the repo |  |
 | **`lint`**, **`lint:fix`** | ESLint | `lint:root`, then each package's | ESLint |
-| **`typecheck`** | `tsc` | `typecheck:root`, then each package's | `tsc` |
+| `typecheck` | `tsc` | `typecheck:root`, then each package's (**fixed**) | `tsc` |
 | `test` | Vitest | each package's, after `test:root` if there is one (**fixed**) | Vitest |
 | `build` | Rollup, if published | each package's | Rollup, if published |
 | `knip`, `sync` | over the repo | over the repo |  |
@@ -99,7 +99,7 @@ The ESLint, Vitest, knip and release-it factories return promises, which each to
 
 In a repo with workspaces, `X:root` covers what is outside the packages, and `X` is `X:root` and then every package's `X`.
 
-`npm run verify` is the one definition of green: run it before every push. It stops at the first gate that fails: `sync --check`, `format`, `lint`, `typecheck`, `knip`, `test`, `build`, `docs`, and last `verify:repo`, which holds the repo's own extra gates. Of these only `build`, `docs` and `verify:repo` may be missing from a repo. Each script is plain npm, so `package.json` says exactly what runs, and CI runs whatever commands the repo's [caller](https://github.com/karmaniverous/ci) lists.
+`npm run verify` is the one definition of green: run it before every push. It stops at the first gate that fails (except that npm runs every workspace package's `verify` before it reports one that failed): `sync --check`, `format`, `lint`, `typecheck`, `knip`, `test`, `build`, `docs`, and last `verify:repo`, which holds the repo's own extra gates. Of these only `build`, `docs` and `verify:repo` may be missing from a repo. Each script is plain npm, so `package.json` says exactly what runs, and CI runs whatever commands the repo's [caller](https://github.com/karmaniverous/ci) lists.
 
 ## Releasing
 

@@ -2,10 +2,10 @@
   "scripts": {
     "lint": "eslint --max-warnings 0 .",
     "lint:fix": "eslint --fix --max-warnings 0 .",
-    "typecheck": "tsc",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build --if-present"
   },
   "scriptDefaults": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc"
   }
 }
