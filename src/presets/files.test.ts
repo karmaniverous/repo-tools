@@ -115,6 +115,7 @@ describe('branch-naming-policy', () => {
     'bugfix/x',
     'chore/deps',
     'release/1.2.3',
+    'release/core/1.2.3-0',
     'feature/x-y_z',
   ])('allows %s', async (branch) => {
     expect(
@@ -129,7 +130,7 @@ describe('branch-naming-policy', () => {
     expect(bash(policy, await repoOn('dev', true)).status).toBe(1);
   });
 
-  it.each(['dev', 'feat/x', 'release/1.2', 'claude/x'])(
+  it.each(['dev', 'feat/x', 'release/1.2', 'release/a/b/1.2.3', 'claude/x'])(
     'refuses %s, listing the patterns',
     async (branch) => {
       const result = bash(
