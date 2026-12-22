@@ -18,7 +18,7 @@ const configName = '.release-it.ts';
 const factory = 'createReleaseItConfig';
 
 /** `repo-tools changelog`, installed or run from its own source. */
-const changelogCommand = /\brepo-tools\b.* changelog$/;
+const changelogCommand = /\brepo-tools\b.* changelog(\s|$)/;
 
 /**
  * Find the published packages whose release config isn't the shared one.

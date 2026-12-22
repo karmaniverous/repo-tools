@@ -23,4 +23,24 @@ describe('releaseConfigProblems', () => {
       'packages/c/.release-it.ts must export the shared createReleaseItConfig()',
     ]);
   });
+
+  const own =
+    'package.json has a changelog script of its own; delete it, and sync writes the one releases need';
+
+  it.each([
+    ['git-cliff -o CHANGELOG.md', [own]],
+    ['repo-tools changelogs', [own]],
+    ['repo-tools changelog', []],
+    ['repo-tools changelog --github-repo o/r', []],
+    ['tsx src/cli/repo-tools/index.ts changelog', []],
+    [undefined, []],
+  ])('with the changelog script %j: %j', async (changelog, problems) => {
+    const root = await repo({
+      'package.json': { name: 'lib', scripts: { changelog } },
+      '.release-it.ts': 'export default createReleaseItConfig();\n',
+    });
+    expect(await releaseConfigProblems(await detectRepo(root))).toEqual(
+      problems,
+    );
+  });
 });
