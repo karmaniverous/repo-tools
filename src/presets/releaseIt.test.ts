@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { symlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
@@ -29,7 +29,7 @@ describe('createReleaseItConfig', () => {
       commitMessage: 'chore: release v${version}',
     });
     expect(config.git?.changelog).toMatch(
-      /^npx git-cliff --config ".*\/cliff\.toml" --github-repo acme\/widget --tag-pattern "\^\[0-9\]" --unreleased --strip header$/,
+      /^npx git-cliff --config ".*\/cliff\.toml" --github-repo acme\/widget --tag-pattern "[^"]+" --unreleased --strip header$/,
     );
     expect(config.github).toMatchObject({
       release: true,
@@ -43,6 +43,37 @@ describe('createReleaseItConfig', () => {
       ],
     });
     expect(config.npm).toEqual({ publish: true });
+  });
+
+  it('gives a release that follows prereleases the notes of them all', async () => {
+    const cwd = await gitRepo({ 'package.json': { name: 'w', repository } });
+    const git = (...args: string[]) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+        { cwd },
+      );
+    for (const [subject, tag] of [
+      ['feat: one', '1.0.0-0'],
+      ['feat: two', '1.0.0-1'],
+    ] as const) {
+      git('commit', '--quiet', '--allow-empty', '-m', subject);
+      git('tag', tag);
+    }
+    const { github } = await createReleaseItConfig({ cwd });
+    // As release-it runs it: the version filled in, through the shell.
+    const command = (github?.releaseNotes as string)
+      .replace('npx git-cliff', 'git-cliff --offline')
+      .replace('${version}', '1.0.0');
+    const notes = execSync(command, {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${resolve('node_modules/.bin')}${delimiter}${process.env.PATH ?? ''}`,
+      },
+    });
+    expect(notes).toMatch(/## \[1\.0\.0\][^]*One[^]*Two/);
   });
 
   it('reads the package in the current directory by default', async () => {
@@ -102,7 +133,7 @@ describe('createReleaseItConfig', () => {
       commitMessage: 'chore: release ${name}@${version}',
     });
     expect(config.git?.changelog).toContain(
-      '--tag-pattern "^service/[0-9]" --repository "../.." --include-path "packages/service/**"',
+      '--tag-pattern "^service/[0-9]+[.][0-9]+[.][0-9]+$" --repository "../.." --include-path "packages/service/**"',
     );
     expect(config.github?.releaseName).toBe('${name}@${version}');
     expect(config.hooks?.['after:init']).toEqual([

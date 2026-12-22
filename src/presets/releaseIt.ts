@@ -98,11 +98,14 @@ export const createReleaseItConfig = async (
   const cliffConfig = posix(
     join(findPackageRoot(import.meta.url), 'cliff.toml'),
   );
+  // Regular releases only: a prerelease that counted would leave the release
+  // after it with empty notes and no place in the changelog.
+  const releases = `^${prefix}[0-9]+[.][0-9]+[.][0-9]+$`;
   const cliff = [
     'npx git-cliff',
     `--config "${cliffConfig}"`,
     `--github-repo ${githubRepo}`,
-    `--tag-pattern "^${prefix}[0-9]"`,
+    `--tag-pattern "${releases}"`,
     ...(workspace
       ? [`--repository "${root}"`, `--include-path "${packagePath}/**"`]
       : []),
