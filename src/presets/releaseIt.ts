@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import { readManifest } from '../detect/manifest.ts';
 import { findPackageRoot } from '../sync/packageRoot.ts';
+import { githubRepoOf } from '../util/githubRepo.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 import { kindsSchema, resolveKinds } from './kinds.ts';
 
@@ -48,28 +49,6 @@ export const releaseItOptionsSchema = z.strictObject({
 /** Options for {@link createReleaseItConfig}, as written. */
 export type ReleaseItOptions = z.input<typeof releaseItOptionsSchema>;
 
-const manifestSchema = z.object({
-  repository: z.union([z.string(), z.object({ url: z.string() })]).optional(),
-});
-
-/** GitHub `owner/repo` from a `repository` field. */
-const githubRepoOf = (repository: unknown, where: string): string => {
-  const { repository: field } = parseOrThrow(
-    manifestSchema,
-    { repository },
-    where,
-  );
-  const url = typeof field === 'string' ? field : field?.url;
-  const match = url?.match(
-    /github(?:\.com)?[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?$/,
-  );
-  if (!match?.[1] || !match[2])
-    throw new Error(
-      `${where}: no GitHub repository; set "repository" or pass githubRepo`,
-    );
-  return `${match[1]}/${match[2]}`;
-};
-
 /** POSIX form of a path, for shell commands on every OS. */
 const posix = (path: string): string => path.split('\\').join('/');
 
@@ -95,11 +74,13 @@ export const createReleaseItConfig = async (
   );
   const dir = resolve(cwd ?? process.cwd());
   const kinds = await resolveKinds(given.kinds, 'createReleaseItConfig', dir);
+  const manifestPath = join(dir, 'package.json');
   const githubRepo =
     given.githubRepo ??
-    githubRepoOf(
-      (await readManifest(dir)).repository,
-      join(dir, 'package.json'),
+    githubRepoOf((await readManifest(dir)).repository, manifestPath);
+  if (githubRepo === undefined)
+    throw new Error(
+      `${manifestPath}: no GitHub repository; set "repository" or pass githubRepo`,
     );
   // Ask git for the way up and the way down, rather than comparing paths
   // that can differ in spelling (Windows short names, symlinked temp dirs).
