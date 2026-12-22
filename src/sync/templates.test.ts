@@ -69,4 +69,16 @@ describe('the shipped templates', () => {
     expect(scripts.length).toBeGreaterThan(0);
     expect(scripts.filter(([, command]) => /[$']/.test(command))).toEqual([]);
   });
+
+  it('end release:pre in a flag that takes no value, so a version can follow it', async () => {
+    const templates = await discoverTemplates([repoToolsLayer()]);
+    const source = templates.find(
+      (t) => t.folder === 'root-library' && t.dest === 'package.json',
+    );
+    const { scripts } = JSON.parse(source?.content ?? '{}') as {
+      scripts: Record<string, string>;
+    };
+    // A version after a bare --preRelease would be read as the prerelease's name.
+    expect(scripts['release:pre']).toMatch(/ --no-git\.requireBranch$/);
+  });
 });

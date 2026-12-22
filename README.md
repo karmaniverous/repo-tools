@@ -39,7 +39,7 @@ To take a new version later, install it, run `npx repo-tools sync` and commit bo
   ```json
   "changelog": "repo-tools changelog",
   "release": "dotenvx run -f ../../.env.local -- release-it",
-  "release:pre": "dotenvx run -f ../../.env.local -- release-it --no-git.requireBranch --github.preRelease --preRelease"
+  "release:pre": "dotenvx run -f ../../.env.local -- release-it --github.preRelease --preRelease --no-git.requireBranch"
   ```
 
 ## Detection
@@ -100,6 +100,7 @@ A release runs from your desktop. Once per clone, copy `.env.local.template` to 
 ```bash
 npm run release              # or: npm run release -- minor
 npm run release:pre          # a prerelease, from any branch
+npm run release:pre -- 1.3.0-0
 npm run changelog            # rewrite CHANGELOG.md without releasing
 ```
 
