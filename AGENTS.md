@@ -8,7 +8,7 @@
 2. At the root: `format:check`, `lint`, `typecheck`, `knip`, `docs`.
 3. In each package, in workspace build order: `lint`, `typecheck`, `test`, `build`.
 4. The pack check, for each publishable package.
-5. `verify:repo`, this repository's own extra gates.
+5. `verify:repo`, this repository's own extra gates: add checks of its own there.
 
 Every gate passes with zero errors and zero warnings. Never weaken a gate to pass it: fix the code. CI runs the same gates on Linux and Windows.
 

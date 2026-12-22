@@ -7,6 +7,8 @@
  */
 import { z } from 'zod';
 
+import { binCommands } from '../util/binCommands.ts';
+
 const dependencyMapSchema = z.record(z.string(), z.string());
 
 /** The `package.json` fields the pack check reads. */
@@ -35,8 +37,8 @@ export type PackManifest = z.infer<typeof packManifestSchema>;
 export interface PackEntry {
   /** The specifier a consumer imports: the package name, or name plus subpath. */
   specifier: string;
-  /** What it loads at runtime, when it has JavaScript: the file, and how a consumer loads it (`import()`, or `require()` for an entry only `require` reaches). */
-  runtime?: { file: string; loader: 'import' | 'require' };
+  /** Each JavaScript file it loads at runtime, and how: the file `import()` reaches, then a different file `require()` reaches. Empty for a types-only entry. */
+  loads: { file: string; loader: 'import' | 'require' }[];
   /** Whether it declares types. */
   types: boolean;
 }
@@ -64,9 +66,14 @@ const importConditions: ReadonlySet<string> = new Set([
   'default',
 ]);
 
-/** The conditions Node's `require()` matches. */
+/**
+ * The conditions Node's `require()` matches. `module-sync` is among them from
+ * Node 22.12, so the pack check loads, through `require()`, what such a
+ * Node would load; a CJS build that only an older Node reaches is not loaded.
+ */
 const requireConditions: ReadonlySet<string> = new Set([
   'require',
+  'module-sync',
   'node',
   'default',
 ]);
@@ -105,8 +112,6 @@ const subpaths = (exportsField: unknown): [string, unknown][] => {
   return [['.', exportsField]];
 };
 
-const commandName = (name: string) => name.replace(/^@[^/]+\//, '');
-
 const exportEntries = (
   name: string,
   exportsField: unknown,
@@ -120,21 +125,21 @@ const exportEntries = (
     if (subpath.includes('*')) continue;
     const imported = reachedBy(found, importConditions);
     const required = reachedBy(found, requireConditions);
-    const runtime = imported ?? required;
+    const loads: PackEntry['loads'] = [
+      ...(imported === undefined
+        ? []
+        : [{ file: normalize(imported), loader: 'import' as const }]),
+      ...(required === undefined || required === imported
+        ? []
+        : [{ file: normalize(required), loader: 'require' as const }]),
+    ];
     const types =
       found.some((l) => l.conditions.includes('types')) ||
       (subpath === '.' && topTypes !== undefined);
-    if (runtime === undefined && !types) continue;
+    if (loads.length === 0 && !types) continue;
     entries.push({
       specifier: subpath === '.' ? name : `${name}${subpath.slice(1)}`,
-      ...(runtime === undefined
-        ? {}
-        : {
-            runtime: {
-              file: normalize(runtime),
-              loader: imported === undefined ? 'require' : 'import',
-            },
-          }),
+      loads,
       types,
     });
   }
@@ -150,8 +155,7 @@ const exportEntries = (
 export const packTargets = (manifest: PackManifest): PackTargets => {
   const { name, main, module, bin } = manifest;
   const types = manifest.types ?? manifest.typings;
-  const bins: Record<string, string> =
-    typeof bin === 'string' ? { [commandName(name)]: bin } : { ...bin };
+  const bins = binCommands(name, bin);
   const fromExports = exportEntries(name, manifest.exports, types);
   const entries: PackEntry[] =
     manifest.exports !== undefined
@@ -160,9 +164,10 @@ export const packTargets = (manifest: PackManifest): PackTargets => {
         ? [
             {
               specifier: name,
-              ...(main === undefined
-                ? {}
-                : { runtime: { file: normalize(main), loader: 'import' } }),
+              loads:
+                main === undefined
+                  ? []
+                  : [{ file: normalize(main), loader: 'import' as const }],
               types: types !== undefined,
             },
           ]

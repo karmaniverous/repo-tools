@@ -15,14 +15,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { messageOf } from '../util/messageOf.ts';
-import { npmOutput } from '../util/npm.ts';
+import { npmOutput, scratchInstallFlags } from '../util/npm.ts';
 import { installedCompanions, installedDir } from './installed.ts';
 import type { PackEntry, PackManifest, PackTargets } from './targets.ts';
 
-/** An entry to load, and how. */
-type Loadable = Pick<PackEntry, 'specifier'> & {
-  loader: NonNullable<PackEntry['runtime']>['loader'];
-};
+/** An entry to load, the file it should reach, and how. */
+type Loadable = Pick<PackEntry, 'specifier'> & PackEntry['loads'][number];
 
 /** What proving a tarball needs. */
 export interface ConsumerInput {
@@ -38,18 +36,18 @@ export interface ConsumerInput {
   packageDir: string;
 }
 
-/** Loads each entry as a consumer would, `import()` or `require()`, and lists the ones that fail. */
+/** Loads each entry as a consumer would, `import()` or `require()`, and lists the ones that fail, with the file each should reach. */
 const loadScript = `
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const failures = [];
-for (const { specifier, loader } of JSON.parse(process.argv[2])) {
+for (const { specifier, file, loader } of JSON.parse(process.argv[2])) {
   try {
     if (loader === 'require') require(specifier);
     else await import(specifier);
   } catch (error) {
-    failures.push(specifier + ': ' + (error instanceof Error ? error.message : String(error)));
+    failures.push(specifier + ' (' + loader + ' ' + file + '): ' + (error instanceof Error ? error.message : String(error)));
   }
 }
 if (failures.length > 0) {
@@ -131,18 +129,7 @@ export const proveConsumer = async (
     packageDir,
   );
   const install = (specs: readonly string[]) =>
-    npmOutput(
-      [
-        'install',
-        ...specs,
-        '--no-audit',
-        '--no-fund',
-        '--ignore-scripts',
-        '--no-package-lock',
-        '--prefer-offline',
-      ],
-      dir,
-    );
+    npmOutput(['install', ...specs, ...scratchInstallFlags], dir);
   try {
     install([...tarballs, ...required]);
   } catch (error) {
@@ -154,9 +141,8 @@ export const proveConsumer = async (
     const { ok, output } = runNode(['load.mjs', JSON.stringify(entries)], dir);
     return ok ? [] : [`an entry point won't load${when}:\n${output}`];
   };
-  const runtime: Loadable[] = targets.entries.flatMap(
-    ({ specifier, runtime: r }) =>
-      r === undefined ? [] : [{ specifier, loader: r.loader }],
+  const runtime: Loadable[] = targets.entries.flatMap(({ specifier, loads }) =>
+    loads.map((l) => ({ specifier, ...l })),
   );
   const main = runtime.filter((e) => e.specifier === manifest.name);
   const problems = load(

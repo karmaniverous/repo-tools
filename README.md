@@ -71,17 +71,17 @@ The tree is the manifest: a file added there is synced with no code change. Path
 
 How a file is owned depends on its path:
 
-| Ownership     | Files                                                                                                             | What stays the repo's                                                                              |
-| ------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| managed block | `.gitignore`, `.prettierignore`, `AGENTS.md`                                                                      | lines outside the `repo-tools: managed block` markers                                              |
-| managed keys  | `package.json`                                                                                                    | every key, and scripts the template doesn't name; `scriptDefaults` are only added when missing     |
-| merged JSON   | `.vscode/*.json`                                                                                                  | extra keys and array items; the template wins where they meet, and key order is never a difference |
-| seeded        | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …)                                                | everything, once written                                                                           |
-| whole file    | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, `tsdoc.json`, copilot instructions, …) | nothing                                                                                            |
+| Ownership     | Files                                                                                                             | What stays the repo's                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| managed block | `.gitignore`, `.prettierignore`, `AGENTS.md`                                                                      | lines outside the `repo-tools: managed block` markers                                                                 |
+| managed keys  | `package.json`                                                                                                    | every key, scripts the template doesn't name, and the value of a canonical script that runs the package's own command |
+| merged JSON   | `.vscode/*.json`                                                                                                  | extra keys and array items; the template wins where they meet, and key order is never a difference                    |
+| seeded        | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …)                                                | everything, once written                                                                                              |
+| whole file    | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, `tsdoc.json`, copilot instructions, …) | nothing                                                                                                               |
 
 A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. Two folders shipping the same whole or seeded file is an error. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them; merged JSON is edited in place, value by value, and a key it adds goes first in its object, so the repo's comments survive, beside the keys they annotate, everywhere except inside an array (or a value of another type) that `repo-tools` changes. One exception: a comment at the end of an object's opening-brace line moves onto the last key added to that object.
 
-A file with no managed block gets one at the top, or at the end in Markdown, below the repo's own title. Broken markers (one without the other, two blocks, the end before the start) stop `sync` with an error naming the file, rather than leave stale lines behind. A `scriptDefaults` script or a seeded file that is missing is written again: to opt out, give it a value of your own rather than deleting it.
+A file with no managed block gets one at the top, or at the end in Markdown, below the repo's own title. Broken markers (one without the other, two blocks, the end before the start) stop `sync` with an error naming the file, rather than leave stale lines behind. A `scriptDefaults` script or a seeded file that is missing is written again: to opt out, give it a value of your own rather than deleting it. A canonical script that runs the package's own command with arguments (the script's first word is one of its `bin` names, as `repo-tools verify` is for `repo-tools`) keeps the repo's value when that runs something and ends with the same arguments, because npm can't run a package's own `bin` by name: `repo-tools` itself runs `tsx src/cli/repo-tools/index.ts verify`. `sync --check` checks only that ending, since the package that provides a command is trusted to run it from source. In practice only `repo-tools` itself meets this; see [verify](#verify).
 
 ### Extensions
 
@@ -109,13 +109,13 @@ An extension's `templates` folder has the same layout as `repo-tools`' own, and 
 
 ## verify
 
-`repo-tools verify` (`npm run verify`, which `sync` adds as a script default) is the one definition of green: run it before every push; release-it runs it before a release, and CI runs it on Linux and Windows. It runs, in order, stopping at the first gate that fails:
+`repo-tools verify` (`npm run verify`, a canonical script at the root, which `sync --check` fails if it is anything else; the package that provides the command is the [one exception](#synced-files)) is the one definition of green: run it before every push; release-it runs it before a release, and CI runs it on Linux and Windows. It runs, in order, stopping at the first gate that fails:
 
 1. `repo-tools sync --check`;
 2. at the root: `format:check`, `lint`, `typecheck`, `knip`, `docs`;
 3. in each package, in workspace build order (each package after the workspace packages it depends on): `lint`, `typecheck`, `test`, `build`;
 4. the pack check, for each publishable package;
-5. `verify:repo`, the repo's own extra gates, at the root.
+5. `verify:repo`, the repo's own extra gates, at the root: add checks of your own there. A repo that had its own `verify` moves those checks to `verify:repo`, since `sync` now overwrites `verify`.
 
 A script a package doesn't have is skipped, and every run lists what it skipped; a repo with no gate script at all fails, so green always means something was checked. In the `root` shape the root is the one package, so each script runs once. Docs are built only at the root: `verify` fails when any other package has a `docs` script. Template packages are left alone. `repo-tools verify --ci` skips the pack check and the root `docs`, which CI runs once in jobs of their own.
 
@@ -128,8 +128,10 @@ A script a package doesn't have is skipped, and every run lists what it skipped;
 - the tarball won't install in a scratch consumer (with the tarballs of the workspace packages it depends on, and its required peers and `@types/node` at the versions the repo has installed);
 - the main entry won't load, or a `bin` fails `--help`, without the package's optional peers (`peerDependenciesMeta`);
 - the optional peers won't install (no other entry point is then loaded and no types are checked);
-- with the optional peers installed too, any other entry point won't load (through `import()`, or `require()` for an entry only the `require` condition reaches; a dual entry loads its `import` file only);
+- with the optional peers installed too, any other entry point won't load;
 - a strict consumer `tsc` (`nodenext`, `skipLibCheck: false`) rejects the types of any typed entry point.
+
+An entry point is loaded once for each file a consumer can reach: the one its `import` conditions reach, through `import()`, and a different one its `require` conditions reach, through `require()`. So both builds of a dual entry are proved, and a failure names the entry, the loader and the file.
 
 ```json
 "ci": {

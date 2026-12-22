@@ -51,6 +51,15 @@ export const npmCli = (): string => {
   return found;
 };
 
+/** The flags for installing into a scratch consumer: quiet, offline-first, no scripts and no lockfile. */
+export const scratchInstallFlags: readonly string[] = [
+  '--no-audit',
+  '--no-fund',
+  '--ignore-scripts',
+  '--no-package-lock',
+  '--prefer-offline',
+];
+
 /**
  * Run npm and return its stdout; its stderr passes through.
  *
