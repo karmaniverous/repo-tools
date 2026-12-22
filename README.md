@@ -30,7 +30,7 @@ To take a new version later, install it, run `npx repo-tools sync` and commit bo
 
 `sync` writes only at the root. In step 5, also:
 
-- Give each package its own `typecheck`, `test` and, if it is published, `build` script, with a copy of the root's `tsconfig.json` and the Vitest and Rollup configs they read. Leave out `lint`: the root's covers every package, and the TSDoc rule finds `tsdoc.json` only when ESLint runs from the root.
+- Give each package its own `typecheck`, `test` and, if it is published, `build` script, with copies of the root's `tsconfig.json` and `rollup.config.ts`, and a `vitest.config.ts` that exports `createVitestConfig({ root: import.meta.dirname })`. Leave out `lint`: the root's covers every package, and the TSDoc rule finds `tsdoc.json` only when ESLint runs from the root.
 - Add a `build` script at the root that builds the packages, each after those it depends on: `ci` runs it before the pack check. If they use the Rollup script above, install `@rollup/plugin-typescript` at the root too, or knip reports it.
 - If a package imports another, map that package's name to its source in `compilerOptions.paths`, both in the importing package's `tsconfig.json` and in the root's. `lint` and `docs` run before anything is built.
 - List each package's entry file in `typedoc.json`'s `entryPoints`: docs are only built from the root.
