@@ -1,17 +1,19 @@
 /**
- * Proves the packed presets where they run: syncs a small library repo with
- * the tarball's `repo-tools`, installs the peer tools at the versions this
- * repo tests with, and runs every tool on it through the seeded configs.
- * Writes only under the directory it is given.
+ * Proves the packed presets, templates and scripts where they run: in each
+ * fixture repo, installs the tarball and the peer tools at the versions this
+ * repo tests with, syncs, and runs the repo's own `npm run verify`. Writes
+ * only under the directory it is given.
  *
  * @module
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { z } from 'zod';
 
+import { type RepoFiles, writeFiles } from '../../src/testing/repoFiles.ts';
 import { exec, fail, git, indent, node, npm, step } from './exec.ts';
+import { libraryRepo, workspacesRepo } from './fixtures.ts';
 
 /** Where the tarball and this repo are. */
 export interface PresetsSource {
@@ -25,34 +27,6 @@ const manifestSchema = z.object({
   peerDependencies: z.record(z.string(), z.string()),
 });
 const versionSchema = z.object({ version: z.string() });
-
-/** The library the presets are proved on: one documented export and its test. */
-const files: Record<string, string> = {
-  'src/index.ts': `/**
- * A small library for the pack check.
- *
- * @packageDocumentation
- */
-
-/**
- * Add two numbers.
- *
- * @param a - The first.
- * @param b - The second.
- * @returns Their sum.
- */
-export const add = (a: number, b: number): number => a + b;
-`,
-  'src/index.test.ts': `import { expect, it } from 'vitest';
-
-import { add } from './index';
-
-it('adds', () => {
-  expect(add(1, 2)).toBe(3);
-});
-`,
-  'README.md': '# library\n',
-};
 
 /** release-it reads `.release-it.ts` through c12: load it the same way. */
 const loadReleaseConfig = `import { createRequire } from 'node:module';
@@ -71,7 +45,7 @@ console.log(JSON.stringify(config));
 `;
 
 const releaseConfigSchema = z.object({
-  git: z.object({ tagName: z.literal('${version}') }),
+  git: z.object({ tagName: z.string() }),
   npm: z.object({ publish: z.literal(true) }),
 });
 
@@ -95,52 +69,54 @@ const toolSpecs = async (repoRoot: string): Promise<string[]> => {
   );
 };
 
-/** Each tool, as the canonical scripts and seeded configs run it. */
-const tools: [label: string, bin: string, args: string[]][] = [
-  ['tsconfig base', 'tsc', []],
-  ['ESLint level', 'eslint', ['--max-warnings', '0', '.']],
-  ['Prettier config', 'prettier', ['--check', '.']],
-  ['Vitest preset', 'vitest', ['run']],
-  ['TypeDoc base', 'typedoc', []],
-  ['knip preset', 'knip', []],
-  ['lefthook config', 'lefthook', ['validate']],
-  [
-    'Rollup preset',
-    'rollup',
-    [
-      '--config',
-      'rollup.config.ts',
-      '--configPlugin',
-      'typescript={incremental:false,outputToFilesystem:false}',
-    ],
-  ],
+/** One repo to prove the tarball on. */
+interface Proof {
+  /** What it is, for the log. */
+  label: string;
+  /** Its files before the first sync. */
+  files: RepoFiles;
+  /** A package that releases, and the tag its releases get. */
+  release: { dir: string; tagName: string };
+  /** What its docs home page must say, and must not. */
+  home: { says: string[]; omits: string[] };
+}
+
+const proofs: Proof[] = [
+  {
+    label: 'library repo',
+    files: libraryRepo,
+    release: { dir: '.', tagName: '${version}' },
+    home: { says: ['releases/tag/1.0.0'], omits: [] },
+  },
+  {
+    label: 'workspaces repo',
+    files: workspacesRepo,
+    release: { dir: 'packages/client', tagName: 'client/${version}' },
+    home: {
+      says: ['releases/tag/core/1.0.0', 'releases/tag/client/1.0.0'],
+      omits: ['Left out of the docs', 'TYPEDOC_EXCLUDE'],
+    },
+  },
 ];
 
-/**
- * Sync a library repo in `dir` from the tarball and run every tool on it.
- *
- * @param dir - An empty directory to build the repo in; it must not exist.
- * @param source - The tarball and this repo's root.
- * @throws Error when any tool fails.
- */
-export const provePresets = async (
+/** Whether a command succeeds. */
+const passes = (run: () => unknown): boolean => {
+  try {
+    run();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Sync, install and verify one repo in `dir`, then check its docs and release config. */
+const prove = async (
   dir: string,
-  { repoRoot, tarball }: PresetsSource,
+  specs: string[],
+  { label, files, release, home }: Proof,
 ): Promise<void> => {
-  await mkdir(join(dir, 'src'), { recursive: true });
+  await writeFiles(dir, files);
   git(['init', '--quiet'], dir);
-  await writeFile(
-    join(dir, 'package.json'),
-    JSON.stringify({
-      name: 'library',
-      version: '0.0.0',
-      type: 'module',
-      repository: 'github:acme/library',
-      prettier: '@karmaniverous/repo-tools/prettier',
-    }),
-  );
-  for (const [path, text] of Object.entries(files))
-    await writeFile(join(dir, path), text);
   npm(
     [
       'install',
@@ -148,21 +124,61 @@ export const provePresets = async (
       '--no-audit',
       '--no-fund',
       '--ignore-scripts',
-      tarball,
-      ...(await toolSpecs(repoRoot)),
+      '--prefer-offline',
+      ...specs,
     ],
     dir,
   );
   exec('repo-tools', ['sync'], dir);
-  step('synced a library repo with the tarball and its peer tools');
-  for (const [label, bin, args] of tools) {
-    const out = exec(bin, args, dir);
-    if (process.env.PACK_CHECK_VERBOSE) console.log(indent(out));
-    step(`${label} passes on it`);
-  }
-  const release = releaseConfigSchema.safeParse(
-    JSON.parse(node(['--input-type=module', '--eval', loadReleaseConfig], dir)),
+  npm(['run', 'format:fix'], dir);
+  const out = npm(['run', 'verify'], dir);
+  if (process.env.PACK_CHECK_VERBOSE) console.log(indent(out));
+  step(`${label}: synced by the tarball, npm run verify passes`);
+
+  const page = await readFile(join(dir, 'docs', 'index.html'), 'utf8');
+  const missing = home.says.filter((text) => !page.includes(text));
+  const extra = home.omits.filter((text) => page.includes(text));
+  if (missing.length + extra.length > 0)
+    fail(
+      `${label}: docs home page lacks [${missing.join(', ')}] and has [${extra.join(', ')}]`,
+    );
+  step(`${label}: the docs home page shows each package's current release`);
+
+  await appendFile(
+    join(dir, release.dir, 'src', 'index.ts'),
+    'export const undocumented = 1;\n',
   );
-  if (!release.success) fail(`release-it config: ${release.error.message}`);
-  step('release-it loads the seeded config: tags x.y.z, publishes');
+  if (passes(() => npm(['run', 'docs'], dir)))
+    fail(`${label}: docs pass with an undocumented export`);
+  step(`${label}: docs fail on an undocumented export`);
+
+  const config = releaseConfigSchema.parse(
+    JSON.parse(
+      node(
+        ['--input-type=module', '--eval', loadReleaseConfig],
+        join(dir, release.dir),
+      ),
+    ),
+  );
+  if (config.git.tagName !== release.tagName)
+    fail(`${label}: release-it tags ${config.git.tagName}`);
+  exec('repo-tools', ['check-siblings'], join(dir, release.dir));
+  step(`${label}: release-it loads the seeded config and publishes`);
+};
+
+/**
+ * Sync a library repo and a workspaces repo from the tarball, and run each
+ * one's own `npm run verify`.
+ *
+ * @param dir - A directory to build the repos in.
+ * @param source - The tarball and this repo's root.
+ * @throws Error when any gate fails.
+ */
+export const provePresets = async (
+  dir: string,
+  { repoRoot, tarball }: PresetsSource,
+): Promise<void> => {
+  const specs = [tarball, ...(await toolSpecs(repoRoot))];
+  for (const [index, proof] of proofs.entries())
+    await prove(join(dir, String(index)), specs, proof);
 };

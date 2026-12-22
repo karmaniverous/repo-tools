@@ -18,7 +18,6 @@ import tseslint from 'typescript-eslint';
 import { z } from 'zod';
 
 import { parseOrThrow } from '../util/parseOrThrow.ts';
-import { kindsSchema, resolveKinds } from './kinds.ts';
 
 /** Build and tool output no repo lints. */
 const defaultIgnores = [
@@ -29,18 +28,20 @@ const defaultIgnores = [
   '**/node_modules/**',
 ];
 
+/** The extensions of the files linted as TypeScript. */
+const typeScript = '{ts,tsx,mts,cts}';
+
+/** A rule's entry, without `warn`: ESLint passes when all it has is warnings. */
 const ruleEntrySchema = z.custom<Linter.RuleEntry>(
   (value) =>
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    Array.isArray(value),
-  'a rule entry: a severity, or an array starting with one',
+    ['off', 'error', 0, 2].includes(
+      (Array.isArray(value) ? value[0] : value) as string | number,
+    ),
+  "a rule entry: 'error' or 'off', or an array starting with one",
 );
 
 /** Options for {@link createEslintConfig}. */
 export const eslintOptionsSchema = z.strictObject({
-  /** The kinds the linted code has; `app` adds `.tsx` files. Detected from the package in `tsconfigRootDir` when absent. */
-  kinds: kindsSchema,
   /** The most code lines a file may have (blank lines and comments not counted); no limit when absent. */
   maxLines: z.int().positive().optional(),
   /** Globs ignored besides build and tool output. */
@@ -57,37 +58,32 @@ export type EslintOptions = z.input<typeof eslintOptionsSchema>;
 /**
  * Build a repo's flat ESLint config.
  *
- * @param options - Kinds, an optional line limit, extra ignores and rules.
- * @returns The config array; append the repo's own blocks after it.
- * @throws Error on an unknown kind or option, or no `package.json` to detect kinds from.
+ * @param options - An optional line limit, extra ignores and rules.
+ * @returns The config array; append the repo's own blocks after it, with
+ * their findings as errors too.
+ * @throws Error on an unknown option, or a rule set to `warn`.
  *
  * @example
  * ```ts
  * export default createEslintConfig({ maxLines: 300 });
  * ```
  */
-export const createEslintConfig = async (
+export const createEslintConfig = (
   options: EslintOptions = {},
-): Promise<Linter.Config[]> => {
-  const { maxLines, ignores, rules, ...given } = parseOrThrow(
+): Linter.Config[] => {
+  const { maxLines, ignores, rules, tsconfigRootDir } = parseOrThrow(
     eslintOptionsSchema,
     options,
     'createEslintConfig',
   );
-  const tsconfigRootDir = given.tsconfigRootDir ?? process.cwd();
-  const kinds = await resolveKinds(
-    given.kinds,
-    'createEslintConfig',
-    tsconfigRootDir,
-  );
-  const files = ['**/*.ts', '**/*.mts', '**/*.cts'];
-  if (kinds.includes('app')) files.push('**/*.tsx');
 
   return defineConfig(
     { ignores: [...defaultIgnores, ...ignores] },
+    // Every finding is an error: ESLint passes when all it has is warnings.
+    { linterOptions: { reportUnusedDisableDirectives: 'error' } },
     eslint.configs.recommended,
     {
-      files,
+      files: [`**/*.${typeScript}`],
       extends: [
         tseslint.configs.strictTypeChecked,
         tseslint.configs.stylisticTypeChecked,
@@ -95,7 +91,7 @@ export const createEslintConfig = async (
       languageOptions: {
         parserOptions: {
           projectService: true,
-          tsconfigRootDir,
+          tsconfigRootDir: tsconfigRootDir ?? process.cwd(),
         },
       },
       plugins: {
@@ -105,15 +101,15 @@ export const createEslintConfig = async (
       },
       rules: {
         '@typescript-eslint/consistent-type-imports': 'error',
+        // `list[0]!` is allowed; one that changes nothing is still an error.
         '@typescript-eslint/no-non-null-assertion': 'off',
-        '@typescript-eslint/no-unused-expressions': 'off',
         '@typescript-eslint/no-unused-vars': [
           'error',
           { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
         ],
         'simple-import-sort/imports': 'error',
         'simple-import-sort/exports': 'error',
-        'tsdoc/syntax': 'warn',
+        'tsdoc/syntax': 'error',
         'prettier/prettier': 'error',
         ...(maxLines === undefined
           ? {}
@@ -127,8 +123,9 @@ export const createEslintConfig = async (
       },
     },
     {
-      files: files.map((glob) => glob.replace('*.', '*.test.')),
+      files: [`**/*.{test,spec}.${typeScript}`],
       extends: [vitest.configs.recommended],
+      rules: { 'vitest/no-disabled-tests': 'error' },
     },
     prettierConfig,
   );

@@ -1,8 +1,10 @@
 {
   "scripts": {
-    "format:check": "prettier --check .",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write ."
+  },
+  "scriptDefaults": {
     "knip": "knip",
-    "lint": "eslint --max-warnings 0 .",
-    "verify": "repo-tools verify"
+    "sync": "repo-tools sync"
   }
 }

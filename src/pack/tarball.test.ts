@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkTarballFiles, defaultForbidden, shipsDist } from './tarball.ts';
+import { checkTarballFiles, shipsDist } from './tarball.ts';
 
 const packed = [
   'package.json',
@@ -12,12 +12,7 @@ const packed = [
 describe('checkTarballFiles', () => {
   it('passes when every named file is packed and nothing is forbidden', () => {
     expect(
-      checkTarballFiles(
-        packed,
-        ['dist/index.js', 'dist/index.d.ts'],
-        defaultForbidden,
-        true,
-      ),
+      checkTarballFiles(packed, ['dist/index.js', 'dist/index.d.ts'], true),
     ).toEqual([]);
   });
 
@@ -26,7 +21,6 @@ describe('checkTarballFiles', () => {
       checkTarballFiles(
         ['package.json', 'x.local'],
         ['dist/index.js', 'lib/other.js'],
-        defaultForbidden,
         false,
       ),
     ).toEqual([
@@ -37,10 +31,10 @@ describe('checkTarballFiles', () => {
   });
 
   it('reports an empty dist that files ships even when no entry names it', () => {
-    expect(checkTarballFiles(['package.json'], [], [], true)).toEqual([
+    expect(checkTarballFiles(['package.json'], [], true)).toEqual([
       'dist is empty: build before the pack check',
     ]);
-    expect(checkTarballFiles(['package.json'], [], [], false)).toEqual([]);
+    expect(checkTarballFiles(['package.json'], [], false)).toEqual([]);
   });
 
   it('reports each named file that is not packed', () => {
@@ -48,7 +42,6 @@ describe('checkTarballFiles', () => {
       checkTarballFiles(
         packed,
         ['dist/index.js', 'dist/cli.js', 'lib/x.js'],
-        [],
         true,
       ),
     ).toEqual([
@@ -59,27 +52,23 @@ describe('checkTarballFiles', () => {
 
   it('matches an exports wildcard across folders, as Node does', () => {
     const files = ['presets/a/b.json', 'presets(1)/c.json'];
-    expect(checkTarballFiles(files, ['presets/*.json'], [], false)).toEqual([]);
-    expect(checkTarballFiles(files, ['presets(1)/*.json'], [], false)).toEqual(
-      [],
-    );
-    expect(checkTarballFiles(files, ['presets/*.yml'], [], false)).toEqual([
+    expect(checkTarballFiles(files, ['presets/*.json'], false)).toEqual([]);
+    expect(checkTarballFiles(files, ['presets(1)/*.json'], false)).toEqual([]);
+    expect(checkTarballFiles(files, ['presets/*.yml'], false)).toEqual([
       'the manifest names presets/*.yml, which is not packed',
     ]);
   });
 
-  it('reports *.local files at any depth, dotfiles included, and the repo patterns', () => {
+  it('reports *.local files at any depth, dotfiles included', () => {
     expect(
       checkTarballFiles(
-        [...packed, '.env.local', 'dist/config.local', 'dist/secret.pem'],
+        [...packed, '.env.local', 'dist/config.local'],
         [],
-        [...defaultForbidden, '**/*.pem'],
         true,
       ),
     ).toEqual([
       '.env.local is packed but forbidden',
       'dist/config.local is packed but forbidden',
-      'dist/secret.pem is packed but forbidden',
     ]);
   });
 });

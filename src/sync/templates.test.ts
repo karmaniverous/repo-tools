@@ -1,22 +1,36 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { discoverTemplates } from './discover.ts';
 import { repoToolsLayer } from './extension.ts';
+import { parseJson } from './json.ts';
 import { loadCatalog } from './loadCatalog.ts';
+import { findPackageRoot } from './packageRoot.ts';
 
 describe('the shipped templates', () => {
   it('break no layering rule and hold only documented tokens', async () => {
     const catalog = await loadCatalog([repoToolsLayer()]);
     expect(catalog.map((d) => [d.dest, d.ownership])).toEqual([
       ['.editorconfig', 'whole'],
+      ['.env.local.template', 'whole'],
       ['.gitattributes', 'whole'],
       ['.github/copilot-instructions.md', 'whole'],
+      ['.github/workflows/ci.yml', 'seeded'],
       ['.gitignore', 'managed-block'],
       ['.nvmrc', 'whole'],
       ['.prettierignore', 'managed-block'],
       ['.release-it.ts', 'seeded'],
       ['.vscode/extensions.json', 'merged-json'],
       ['.vscode/settings.json', 'merged-json'],
+      ['<package>/.release-it.ts', 'seeded'],
+      ['<package>/package.json', 'managed-keys'],
+      ['<package>/rollup.config.ts', 'seeded'],
+      ['<package>/tsconfig.json', 'seeded'],
+      ['<package>/tsdoc.json', 'whole'],
+      ['<package>/typedoc.json', 'seeded'],
+      ['<package>/vitest.config.ts', 'seeded'],
       ['AGENTS.md', 'managed-block'],
       ['CLAUDE.md', 'whole'],
       ['eslint.config.ts', 'seeded'],
@@ -37,10 +51,19 @@ describe('the shipped templates', () => {
     expect(nvmrc.map((t) => [t.folder, t.content])).toEqual([['base', '24\n']]);
   });
 
+  it('define the tags TypeDoc adds, so a repo needs no TypeDoc to lint', async () => {
+    const templates = await discoverTemplates([repoToolsLayer()]);
+    const tsdoc = templates.find((t) => t.dest === 'tsdoc.json');
+    const typedoc = join(findPackageRoot(), 'node_modules/typedoc/tsdoc.json');
+    expect(parseJson(tsdoc?.content ?? '', 'tsdoc.json', true)).toEqual(
+      parseJson(await readFile(typedoc, 'utf8'), typedoc, true),
+    );
+  });
+
   it('hold scripts that run the same in every shell: no $ and no single quote', async () => {
     const templates = await discoverTemplates([repoToolsLayer()]);
     const scripts = templates
-      .filter((t) => t.dest === 'package.json')
+      .filter((t) => t.dest.endsWith('package.json'))
       .flatMap((t) => {
         const { scripts = {}, scriptDefaults = {} } = JSON.parse(t.content) as {
           scripts?: Record<string, string>;
@@ -52,5 +75,38 @@ describe('the shipped templates', () => {
       });
     expect(scripts.length).toBeGreaterThan(0);
     expect(scripts.filter(([, command]) => /[$']/.test(command))).toEqual([]);
+  });
+
+  it.each([
+    ['root-library', 'package.json', '.env.local'],
+    ['package-library', '<package>/package.json', '{{packageRoot}}/.env.local'],
+  ])(
+    'release a %s from the root’s .env.local, release:pre ending in a flag that takes no value',
+    async (folder, dest, env) => {
+      const templates = await discoverTemplates([repoToolsLayer()]);
+      const source = templates.find(
+        (t) => t.folder === folder && t.dest === dest,
+      );
+      const { scripts } = JSON.parse(source?.content ?? '{}') as {
+        scripts: Record<string, string>;
+      };
+      expect(scripts.release).toBe(`dotenvx run -f ${env} -- release-it`);
+      // A version after a bare --preRelease would be read as the prerelease's name.
+      expect(scripts['release:pre']).toMatch(/ --no-git\.requireBranch$/);
+      expect(scripts['release:pre'].startsWith(`${scripts.release} `)).toBe(
+        true,
+      );
+    },
+  );
+
+  it('give a repo with a published package the caller that also builds docs', async () => {
+    const callers = (await discoverTemplates([repoToolsLayer()])).filter(
+      (t) => t.dest === '.github/workflows/ci.yml',
+    );
+    const text = Object.fromEntries(callers.map((t) => [t.folder, t.content]));
+    expect(text.library.startsWith(text.base)).toBe(true);
+    expect(text.library.slice(text.base.length)).toMatch(
+      /^ {6}docs-commands: '\["npm run build", "npm run docs"\]'\n$/,
+    );
   });
 });

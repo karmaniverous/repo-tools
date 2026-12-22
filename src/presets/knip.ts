@@ -12,6 +12,7 @@ import type { KnipConfig } from 'knip';
 import { z } from 'zod';
 
 import { detectRepo } from '../detect/detectRepo.ts';
+import { readManifest } from '../detect/manifest.ts';
 import type { DetectedPackage } from '../detect/schema.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 
@@ -48,9 +49,18 @@ const matching = async (globs: string[], cwd: string): Promise<string[]> => {
   return found.filter((pattern) => pattern !== undefined);
 };
 
+/** What a package's Rollup build loads to read a TypeScript config: `repo-tools` brings it, so the package doesn't list it. */
+const configPlugin = '@rollup/plugin-typescript';
+
 const generated = async (root: string, pkg: DetectedPackage) => {
   const cwd = `${root}/${pkg.dir}`;
   const workspace: Workspace = {};
+  // The root lists repo-tools, which knip accepts there; a package doesn't.
+  if (pkg.dir !== '.') {
+    const build: string | undefined = (await readManifest(cwd)).scripts?.build;
+    if (build?.includes('--configPlugin'))
+      workspace.ignoreDependencies = [configPlugin];
+  }
   const entry = await matching(entryGlobs, cwd);
   const project = await matching(projectGlobs, cwd);
   if (entry.length > 0) workspace.entry = entry;

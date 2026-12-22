@@ -10,8 +10,13 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
 import type { Extension } from './extension.ts';
-import { type Folder, folderSchema } from './folders.ts';
+import { type Folder, folderSchema, isPackageFolder } from './folders.ts';
 import { destinationOf } from './names.ts';
+import {
+  packagePlaceholder,
+  packageRootMark,
+  packageRootToken,
+} from './placement.ts';
 import { renderTokens } from './tokens.ts';
 
 /** One template file, read and rendered. */
@@ -22,7 +27,7 @@ export interface Template {
   folder: Folder;
   /** Where it comes from, for messages: the layer's name and the file's path under `templates/`. */
   source: string;
-  /** Where it is written, relative to the repo root, with `/` separators. */
+  /** Where it is written, relative to the repo root, with `/` separators; `<package>/…` in a package folder. */
   dest: string;
   /** Its text, line endings normalised to LF and tokens replaced. */
   content: string;
@@ -59,13 +64,20 @@ const readLayer = async (
         throw new Error(
           `${source}: a template must sit in one of the folders ${folderSchema.options.join(', ')}`,
         );
+      const inPackage = isPackageFolder(folder.data);
       const text = await readFile(join(layer.templates, file), 'utf8');
       return {
         layer: index,
         folder: folder.data,
         source,
-        dest: destinationOf(file.slice(slash + 1)),
-        content: renderTokens(toLf(text), tokens, source),
+        dest: `${inPackage ? packagePlaceholder : ''}${destinationOf(file.slice(slash + 1))}`,
+        content: renderTokens(
+          toLf(text),
+          inPackage
+            ? { ...tokens, [packageRootToken]: packageRootMark }
+            : tokens,
+          source,
+        ),
       };
     }),
   );

@@ -9,13 +9,6 @@
   "bugs": {
     "url": "https://github.com/karmaniverous/repo-tools/issues"
   },
-  "ci": {
-    "pack": {
-      "forbidden": [
-        "**/*.test.*"
-      ]
-    }
-  },
   "dependencies": {
     "@commander-js/extra-typings": "^15.1.0",
     "@eslint/js": "^10.0.1",
@@ -32,14 +25,16 @@
     "eslint-plugin-tsdoc": "^0.5.4",
     "glob": "^15.0.9",
     "jsonc-parser": "^3.3.1",
-    "minimatch": "^11.0.20",
+    "minimatch": "^11.0.21",
     "rollup-plugin-dts": "^6.5.1",
+    "semver": "^7.8.6",
     "tslib": "^2.9.1",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "zod": "^4.6.7"
   },
-  "description": "Shared tooling for karmaniverous repos: presets, synced files, sync --check and one verify.",
+  "description": "Shared tooling for karmaniverous repos: presets, synced files and scripts, and the release process.",
   "devDependencies": {
+    "@dotenvx/dotenvx": "^2.38.2",
     "@types/node": "^24.19.5",
     "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^5.1.2",
@@ -51,10 +46,10 @@
     "release-it": "^21.3.0",
     "rimraf": "^6.1.6",
     "rollup": "^4.71.1",
-    "semver": "^7.8.6",
     "tsx": "^4.23.16",
     "typedoc": "^0.28.20",
     "typedoc-plugin-mdn-links": "^5.1.1",
+    "typedoc-plugin-replace-text": "^4.2.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   },
@@ -120,6 +115,7 @@
     }
   },
   "peerDependencies": {
+    "@dotenvx/dotenvx": "^2.38.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "git-cliff": "^2.14.2",
@@ -127,13 +123,18 @@
     "lefthook": "^2.3.3",
     "prettier": "^3.10.3",
     "release-it": "^21.3.0",
+    "rimraf": "^6.1.6",
     "rollup": "^4.71.1",
     "typedoc": "^0.28.20",
     "typedoc-plugin-mdn-links": "^5.1.1",
+    "typedoc-plugin-replace-text": "^4.2.0",
     "typescript": ">=6.0.3 <6.1.0",
     "vitest": "^5.1.2"
   },
   "peerDependenciesMeta": {
+    "@dotenvx/dotenvx": {
+      "optional": true
+    },
     "@vitest/coverage-v8": {
       "optional": true
     },
@@ -152,6 +153,9 @@
     "release-it": {
       "optional": true
     },
+    "rimraf": {
+      "optional": true
+    },
     "rollup": {
       "optional": true
     },
@@ -159,6 +163,9 @@
       "optional": true
     },
     "typedoc-plugin-mdn-links": {
+      "optional": true
+    },
+    "typedoc-plugin-replace-text": {
       "optional": true
     },
     "typescript": {
@@ -178,14 +185,19 @@
   },
   "scripts": {
     "build": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\"",
+    "changelog": "tsx src/cli/repo-tools/index.ts changelog",
     "docs": "typedoc",
-    "format:check": "prettier --check .",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
     "knip": "knip",
-    "lint": "eslint --max-warnings 0 .",
-    "lint:fix": "eslint --fix --max-warnings 0 .",
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix .",
+    "release": "dotenvx run -f .env.local -- release-it",
+    "release:pre": "dotenvx run -f .env.local -- release-it --github.preRelease --preRelease --no-git.requireBranch",
+    "sync": "tsx src/cli/repo-tools/index.ts sync",
     "test": "vitest run",
     "typecheck": "tsc",
-    "verify": "tsx src/cli/repo-tools/index.ts verify",
+    "verify": "npm run sync -- --check && npm run format && npm run lint && npm run typecheck && npm run knip && npm run test && npm run build --if-present && npm run docs --if-present && npm run verify:repo --if-present",
     "verify:repo": "tsx scripts/verify-repo.ts"
   },
   "type": "module",

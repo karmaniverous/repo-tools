@@ -1,13 +1,16 @@
 name: CI
 
-# repo-tools' own CI, until karmaniverous/ci exists to run it: npm run verify
-# (every gate, the pack check and verify:repo) on Linux and Windows, on the
-# engines.node floor and the .nvmrc version.
+# Every repo's caller has this shape; only the with: block is the repo's own:
+# the commands CI runs, and any setting it changes. The inputs are listed at
+# https://github.com/karmaniverous/ci#inputs.
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, prod, 'release/**']
+    tags: ['*.*.*', '**/*.*.*']
+  schedule:
+    - cron: '17 3 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -16,26 +19,14 @@ concurrency:
 
 permissions:
   contents: read
+  id-token: write
+  pages: write
+  packages: read
 
 jobs:
-  checks:
-    name: checks (${{ matrix.os }}, node ${{ matrix.node }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        # The engines.node floor in package.json, and the .nvmrc version.
-        node: ['22.13', '.nvmrc']
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node != '.nvmrc' && matrix.node || '' }}
-          node-version-file: ${{ matrix.node == '.nvmrc' && '.nvmrc' || '' }}
-          cache: npm
-      - run: npm ci
-      - run: npm run verify
+  ci:
+    uses: karmaniverous/ci/.github/workflows/ci.yml@v1
+    secrets: inherit
+    with:
+      package-commands: '["npm run verify"]'
+      docs-commands: '["npm run build", "npm run docs"]'

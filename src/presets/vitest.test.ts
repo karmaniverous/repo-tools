@@ -14,7 +14,7 @@ describe('createVitestConfig', () => {
         provider: 'v8',
         reporter: ['text', 'lcov'],
         include: ['src/**/*.ts'],
-        exclude: ['src/**/*.test.ts'],
+        exclude: ['src/**/*.{test,spec}.ts'],
       },
     });
   });
@@ -24,7 +24,7 @@ describe('createVitestConfig', () => {
     expect(test?.environment).toBe('jsdom');
     expect(test?.coverage).toMatchObject({
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.test.{ts,tsx}'],
+      exclude: ['src/**/*.{test,spec}.{ts,tsx}'],
     });
   });
 
@@ -43,7 +43,7 @@ describe('createVitestConfig', () => {
     expect(test?.testTimeout).toBe(30_000);
     expect(test?.coverage).toMatchObject({
       provider: 'v8',
-      exclude: ['src/**/*.test.ts', 'src/gen/**'],
+      exclude: ['src/**/*.{test,spec}.ts', 'src/gen/**'],
     });
   });
 

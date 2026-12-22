@@ -48,7 +48,7 @@ export const createVitestConfig = async (
         provider: 'v8',
         reporter: ['text', 'lcov'],
         include: [sources],
-        exclude: [sources.replace('*.', '*.test.')],
+        exclude: [sources.replace('*.', '*.{test,spec}.')],
       },
     },
   });

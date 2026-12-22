@@ -12,14 +12,17 @@ import { dirname, join } from 'node:path';
 import { createTwoFilesPatch } from 'diff';
 
 import { detectRepo } from '../detect/detectRepo.ts';
+import { readManifest } from '../detect/manifest.ts';
 import type { DetectedPackage, Detection } from '../detect/schema.ts';
+import { githubRepoOf } from '../util/githubRepo.ts';
+import { callsItself } from './caller.ts';
 import { type Destination, selectFor } from './catalog.ts';
 import { toLf } from './discover.ts';
 import { type Extension, type ExtensionInput, layersOf } from './extension.ts';
-import { foldersFor } from './folders.ts';
 import { loadCatalog } from './loadCatalog.ts';
 import type { Ownership } from './ownership.ts';
 import { planDestination } from './plan.ts';
+import { releaseConfigProblems } from './releaseConfig.ts';
 
 /**
  * What happened to one destination. `created` and `updated` are written;
@@ -39,7 +42,7 @@ export interface SyncResult {
   status: SyncStatus;
   /** Why it was skipped. */
   note?: string;
-  /** With `--check`, a unified diff of the owned part, as it is against as it should be. */
+  /** A unified diff of the owned part, as it was against as it should be: with `--check`, and for the `package.json` scripts a sync writes. */
   diff?: string;
 }
 
@@ -47,9 +50,11 @@ export interface SyncResult {
 export interface SyncReport {
   /** The repo's detection. */
   detection: Detection;
-  /** One result per destination the repo gets, sorted by destination. */
+  /** One result per destination the repo gets: the root's, then each package's. */
   results: SyncResult[];
-  /** `false` when `--check` found a destination missing or different. */
+  /** What a release needs that no template can write; reported with and without `--check`. */
+  problems: string[];
+  /** `false` when `--check` found a destination missing or different, or any problem. */
   ok: boolean;
 }
 
@@ -76,19 +81,21 @@ const syncOne = async (
     return { dest, ownership, status: 'skipped', note: 'no file to manage' };
   if (plan.current === plan.expected)
     return { dest, ownership, status: 'unchanged' };
+  const diff = () =>
+    createTwoFilesPatch(
+      dest,
+      dest,
+      plan.current ?? '',
+      plan.expected,
+      'current',
+      'expected',
+    );
   if (check)
     return {
       dest,
       ownership,
       status: existing === undefined ? 'missing' : 'differs',
-      diff: createTwoFilesPatch(
-        dest,
-        dest,
-        plan.current ?? '',
-        plan.expected,
-        'current',
-        'expected',
-      ),
+      diff: diff(),
     };
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, plan.next);
@@ -96,6 +103,8 @@ const syncOne = async (
     dest,
     ownership,
     status: existing === undefined ? 'created' : 'updated',
+    // A replaced script may have run something nothing runs any more.
+    ...(ownership === 'managed-keys' ? { diff: diff() } : {}),
   };
 };
 
@@ -115,24 +124,40 @@ export const syncWithLayers = async (
 ): Promise<SyncReport> => {
   const detection = await detectRepo(root);
   const catalog = await loadCatalog(layers);
-  const results: SyncResult[] = [];
-  for (const destination of selectFor(catalog, foldersFor(detection))) {
+  const { repository } = await readManifest(detection.root);
+  const githubRepo = githubRepoOf(
+    repository,
+    join(detection.root, 'package.json'),
+  );
+  const skipNote = (destination: Destination): string | undefined => {
     const owner = templatePackageOf(detection.packages, destination.dest);
+    if (owner !== undefined) return `inside template package ${owner.dir}`;
+    return callsItself(destination, githubRepo)
+      ? 'the workflow it calls is this file'
+      : undefined;
+  };
+  const results: SyncResult[] = [];
+  for (const destination of selectFor(catalog, detection)) {
+    const note = skipNote(destination);
     results.push(
-      owner === undefined
+      note === undefined
         ? await syncOne(detection.root, destination, check)
         : {
             dest: destination.dest,
             ownership: destination.ownership,
             status: 'skipped',
-            note: `inside template package ${owner.dir}`,
+            note,
           },
     );
   }
+  const problems = await releaseConfigProblems(detection);
   return {
     detection,
     results,
-    ok: results.every((r) => r.status !== 'missing' && r.status !== 'differs'),
+    problems,
+    ok:
+      results.every((r) => r.status !== 'missing' && r.status !== 'differs') &&
+      (!check || problems.length === 0),
   };
 };
 

@@ -10,6 +10,7 @@ import { resolveConfig } from 'prettier';
 import { describe, expect, it } from 'vitest';
 
 import { findPackageRoot } from '../sync/packageRoot.ts';
+import { gitBash } from '../testing/gitBash.ts';
 import { useTempRepos } from '../testing/tempRepo.ts';
 
 const tempRepo = useTempRepos();
@@ -102,7 +103,7 @@ const repoOn = async (branch: string, unborn = false): Promise<string> => {
 };
 
 const bash = (script: string, cwd: string, ...args: string[]) =>
-  spawnSync('bash', [join(root, 'lefthook', script), ...args], {
+  spawnSync(gitBash(), [join(root, 'lefthook', script), ...args], {
     cwd,
     encoding: 'utf8',
   });

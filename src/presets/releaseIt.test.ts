@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { git, gitRepoOf } from '../testing/gitRepo.ts';
 import { type RepoFiles, useTempRepos } from '../testing/tempRepo.ts';
 import { createReleaseItConfig } from './releaseIt.ts';
 
@@ -12,11 +12,7 @@ const tempRepo = useTempRepos();
 const repository = 'git+https://github.com/acme/widget.git';
 
 /** A temp git repo of `files`. */
-const gitRepo = async (files: RepoFiles): Promise<string> => {
-  const root = await tempRepo(files);
-  execFileSync('git', ['init', '--quiet'], { cwd: root });
-  return root;
-};
+const gitRepo = (files: RepoFiles) => gitRepoOf(tempRepo, files);
 
 describe('createReleaseItConfig', () => {
   it('tags x.y.z from main in a single-package repo, and publishes a library', async () => {
@@ -29,20 +25,75 @@ describe('createReleaseItConfig', () => {
       commitMessage: 'chore: release v${version}',
     });
     expect(config.git?.changelog).toMatch(
-      /^npx git-cliff --config ".*\/cliff\.toml" --github-repo acme\/widget --tag-pattern "\^\[0-9\]" --unreleased --strip header$/,
+      /^npx git-cliff --config ".*\/cliff\.toml" --github-repo acme\/widget --tag-pattern "[^"]+" --ignore-tags "[^"]+" --strip header$/,
     );
     expect(config.github).toMatchObject({
       release: true,
-      releaseName: '${version}',
+      releaseName: "${name.split('/').pop()}@${version}",
     });
     expect(config.hooks).toEqual({
       'after:init': ['npm run verify'],
       'after:bump': [
-        expect.stringMatching(/--tag \$\{version\} -o CHANGELOG\.md$/),
+        'npm run changelog -- --tag ${version}',
         'git add CHANGELOG.md',
+      ],
+      'after:release': [
+        'git switch -c release/${version}',
+        'git push -u origin release/${version}',
+        'git switch ${branchName}',
       ],
     });
     expect(config.npm).toEqual({ publish: true });
+  });
+
+  it('builds again after the bump when a published package has a build', async () => {
+    const files = (manifest: object) => ({
+      'package.json': {
+        name: 'w',
+        repository,
+        scripts: { build: 'rollup' },
+        ...manifest,
+      },
+    });
+    const bump = async (manifest: object) =>
+      (await createReleaseItConfig({ cwd: await gitRepo(files(manifest)) }))
+        .hooks?.['after:bump'];
+    expect(await bump({})).toEqual([
+      'npm run build',
+      'npm run changelog -- --tag ${version}',
+      'git add CHANGELOG.md',
+    ]);
+    expect(await bump({ private: true })).not.toContain('npm run build');
+  });
+
+  it('writes the version where a plugin manifest and afterBump carry it, before the build', async () => {
+    const cwd = await gitRepo({
+      'package.json': { name: 'w', repository, scripts: { build: 'rollup' } },
+      'openclaw.plugin.json': { version: '1.0.0' },
+    });
+    const config = await createReleaseItConfig({
+      cwd,
+      afterBump: ['npm run openapi'],
+    });
+    expect(config.hooks?.['after:bump']).toEqual([
+      'npx repo-tools plugin-version',
+      'npm run openapi',
+      'npm run build',
+      'npm run changelog -- --tag ${version}',
+      'git add CHANGELOG.md',
+    ]);
+  });
+
+  it('covers everything since the previous regular release, prereleases included', async () => {
+    const cwd = await gitRepo({ 'package.json': { name: 'w', repository } });
+    git(cwd, 'add', '-A');
+    git(cwd, 'commit', '--quiet', '-m', 'feat: one');
+    for (const tag of ['1.0.0', '1.1.0-0']) git(cwd, 'tag', tag);
+    const { git: section, github } = await createReleaseItConfig({ cwd });
+    expect(section?.changelog).toMatch(/ "1\.0\.0\.\.HEAD" --strip header$/);
+    expect(github?.releaseNotes).toBe(
+      `${String(section?.changelog)} --tag \${version}`,
+    );
   });
 
   it('reads the package in the current directory by default', async () => {
@@ -99,21 +150,40 @@ describe('createReleaseItConfig', () => {
       tagName: 'service/${version}',
       tagMatch: 'service/[0-9]*.[0-9]*.[0-9]*',
       requireBranch: 'dev',
-      commitMessage: 'chore: release ${name}@${version}',
+      commitMessage: 'chore: release ${name} v${version}',
     });
     expect(config.git?.changelog).toContain(
-      '--tag-pattern "^service/[0-9]" --repository "../.." --include-path "packages/service/**"',
+      '--repository "../.." --include-path "packages/service/**"',
     );
-    expect(config.github?.releaseName).toBe('${name}@${version}');
+    expect(config.github?.releaseName).toBe(
+      "${name.split('/').pop()}@${version}",
+    );
+    expect(config.hooks?.['after:release']).toEqual([
+      'git switch -c release/service/${version}',
+      'git push -u origin release/service/${version}',
+      'git switch ${branchName}',
+    ]);
     expect(config.hooks?.['after:init']).toEqual([
-      'npm run verify --prefix "../.."',
+      'npx repo-tools check-siblings',
+      'npm run verify',
     ]);
     expect(config.hooks?.['after:bump']).toEqual([
-      expect.stringMatching(/--tag service\/\$\{version\} -o CHANGELOG\.md$/),
+      'npm run changelog -- --tag service/${version}',
       'npm install --package-lock-only --ignore-scripts --prefix "../.."',
       'git add CHANGELOG.md "../../package-lock.json"',
     ]);
     expect(config.npm).toEqual({ publish: false });
+  });
+
+  it('matches the special characters of a folder name as they are', async () => {
+    const root = await gitRepo({
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/c++/package.json': { name: 'c', repository },
+    });
+    const config = await createReleaseItConfig({
+      cwd: join(root, 'packages/c++'),
+    });
+    expect(config.git?.changelog).toContain('--tag-pattern "^c[+][+]/[0-9]"');
   });
 
   it.each([
@@ -131,6 +201,9 @@ describe('createReleaseItConfig', () => {
     const cwd = await gitRepo({ 'package.json': { name: 'w' } });
     const config = await createReleaseItConfig({ cwd, githubRepo: 'o/r' });
     expect(config.git?.changelog).toContain('--github-repo o/r ');
+    expect(config.hooks?.['after:bump']).toContain(
+      'npm run changelog -- --tag ${version} --github-repo o/r',
+    );
   });
 
   it('merges the overrides over each section; a hook given replaces its own', async () => {
@@ -164,6 +237,7 @@ describe('createReleaseItConfig', () => {
     [{ repository: 7 }, {}, /repository/],
     [{ repository }, { githubRepo: 'nope' }, /owner\/repo/],
     [{ repository }, { other: 1 }, /other/],
+    [{ repository }, { afterBump: [' '] }, /afterBump/],
   ])('refuses %j with %j', async (manifest, options, message) => {
     const cwd = await gitRepo({ 'package.json': manifest });
     await expect(createReleaseItConfig({ cwd, ...options })).rejects.toThrow(

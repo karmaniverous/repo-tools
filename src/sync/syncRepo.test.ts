@@ -31,7 +31,11 @@ const templates: RepoFiles = {
 
 const setup = async (files: RepoFiles) => {
   const layer = testLayer(await repo(templates));
-  const root = await repo({ 'package.json': { name: 'lib' }, ...files });
+  const root = await repo({
+    'package.json': { name: 'lib' },
+    '.release-it.ts': 'export default createReleaseItConfig();\n',
+    ...files,
+  });
   const read = (path: string) => readFile(join(root, path), 'utf8');
   const sync = (check: boolean) => syncWithLayers(root, check, [layer]);
   return { root, read, sync };
@@ -203,18 +207,98 @@ describe('syncWithLayers', () => {
     expect(report.results.length).toBeGreaterThan(0);
   });
 
-  it('fails --check on a caller pinned to another ci major', async () => {
+  it.each([true, false])(
+    'leaves the workflow the caller calls alone in its own repo (check: %s)',
+    async (check) => {
+      const own = 'on: workflow_call\n';
+      const { read, sync } = await setup({
+        'package.json': { name: 'ci', repository: 'github:Karmaniverous/ci' },
+        '.github/workflows/ci.yml': own,
+      });
+      const report = await sync(check);
+      expect(
+        report.results.find((r) => r.dest === '.github/workflows/ci.yml'),
+      ).toMatchObject({
+        status: 'skipped',
+        note: 'the workflow it calls is this file',
+      });
+      expect(await read('.github/workflows/ci.yml')).toBe(own);
+    },
+  );
+
+  it('writes the caller to another repo of the same owner', async () => {
     const { sync } = await setup({
-      '.github/workflows/ci.yml':
-        'uses: karmaniverous/ci/.github/workflows/ci.yml@v2\ngroup: ${{ github.ref }}\n',
+      'package.json': { name: 'x', repository: 'github:karmaniverous/ci-x' },
     });
-    const report = await sync(true);
-    const caller = report.results.find(
-      (r) => r.dest === '.github/workflows/ci.yml',
-    );
-    expect(caller?.status).toBe('differs');
-    expect(caller?.diff).toContain(
-      '+uses: karmaniverous/ci/.github/workflows/ci.yml@v1',
+    expect(statuses(await sync(false))['.github/workflows/ci.yml']).toBe(
+      'created',
     );
   });
+
+  it('leaves a caller the repo already has alone', async () => {
+    const { sync } = await setup({
+      '.github/workflows/ci.yml':
+        'uses: karmaniverous/ci/.github/workflows/ci.yml@v2\n',
+    });
+    expect(statuses(await sync(true))['.github/workflows/ci.yml']).toBe(
+      'unchanged',
+    );
+  });
+
+  it('shows each script it replaces or adds', async () => {
+    const { sync } = await setup({
+      'package.json': { name: 'lib', scripts: { lint: 'eslint . && mine' } },
+    });
+    const { results } = await sync(false);
+    const shown = results.filter((r) => r.diff !== undefined);
+    expect(shown.map((r) => [r.dest, r.status])).toEqual([
+      ['package.json', 'updated'],
+    ]);
+    expect(shown[0].diff?.split('\n')).toEqual(
+      expect.arrayContaining([
+        '-"lint": "eslint . && mine"',
+        '+"lint": "eslint ."',
+        '+"test": "vitest run"',
+      ]),
+    );
+  });
+
+  it('syncs each workspace package', async () => {
+    const layer = testLayer(
+      await repo({
+        'templates/package/package.json': '{"scripts":{"lint":"eslint ."}}',
+        'templates/package-library/up.md': '{{packageRoot}}/x\n',
+      }),
+    );
+    const root = await repo({
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/core/package.json': { name: 'core' },
+      'packages/core/.release-it.ts': 'createReleaseItConfig()',
+      'packages/web/package.json': { name: 'web', private: true },
+    });
+    expect(statuses(await syncWithLayers(root, false, [layer]))).toEqual({
+      'packages/core/package.json': 'updated',
+      'packages/core/up.md': 'created',
+      'packages/web/package.json': 'updated',
+    });
+    expect(await readFile(join(root, 'packages/core/up.md'), 'utf8')).toBe(
+      '../../x\n',
+    );
+    expect((await syncWithLayers(root, true, [layer])).ok).toBe(true);
+  });
+
+  it.each([true, false])(
+    'reports a release config that isn’t the shared one, which fails only --check (check: %s)',
+    async (check) => {
+      const { sync } = await setup({
+        '.release-it.ts': 'export default {};\n',
+      });
+      if (check) await sync(false);
+      const report = await sync(check);
+      expect(report.problems).toEqual([
+        '.release-it.ts must export the shared createReleaseItConfig()',
+      ]);
+      expect(report.ok).toBe(!check);
+    },
+  );
 });

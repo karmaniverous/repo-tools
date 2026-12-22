@@ -2,23 +2,33 @@
  * Builds the catalog of destinations from every layer's templates, checks
  * the layering rules, and picks what a given repo gets. Pure.
  *
- * Rules: one whole (or seeded) file per destination, unless a later layer
- * names it in `replaces`; every `replaces` entry replaces a whole file an
+ * Rules: one whole file per destination and layer, and a later layer ships
+ * one of an earlier layer's only when it names it in `replaces`; a seeded
+ * file may come from several folders of a layer, and the last one a repo
+ * gets wins; every `replaces` entry replaces a whole file an
  * earlier layer ships; `package.json` templates never name a script twice;
  * merged JSON templates parse.
  *
  * @module
  */
+import { type Detection, shapeSchema } from '../detect/schema.ts';
 import type { Template } from './discover.ts';
 import type { Extension } from './extension.ts';
-import { type Folder, folderOrder } from './folders.ts';
+import {
+  type Folder,
+  folderOrder,
+  foldersFor,
+  isFolderOf,
+  packageFoldersFor,
+} from './folders.ts';
 import { parseJson } from './json.ts';
 import { composePackageTemplate } from './managedKeys.ts';
 import { type Ownership, ownershipOf } from './ownership.ts';
+import { packagePlaceholder, placeInPackage } from './placement.ts';
 
 /** One destination and the templates that write it, in composition order. */
 export interface Destination {
-  /** Where it is written, relative to the repo root. */
+  /** Where it is written, relative to the repo root; in the catalog, a package folder's is `<package>/…`. */
   dest: string;
   /** How it is owned. */
   ownership: Ownership;
@@ -33,16 +43,16 @@ const byComposition = (a: Template, b: Template): number =>
   folderOrder.indexOf(a.folder) - folderOrder.indexOf(b.folder);
 
 const checkSingleWriter = (
-  { dest, templates }: Destination,
+  { dest, ownership, templates }: Destination,
   layers: readonly Extension[],
 ): void => {
   templates.forEach((t, i) => {
-    const earlier = templates.slice(0, i);
-    const sameLayer = earlier.find((e) => e.layer === t.layer);
-    if (sameLayer !== undefined)
+    const sameLayer = templates.slice(0, i).find((e) => e.layer === t.layer);
+    if (sameLayer !== undefined && ownership === 'whole')
       throw new Error(
         `${dest} is shipped twice: by ${sameLayer.source} and by ${t.source}`,
       );
+    const earlier = templates.filter((e) => e.layer < t.layer);
     if (earlier.length > 0 && !layers[t.layer].replaces.includes(dest))
       throw new Error(
         `${t.source} ships ${dest}, which ${earlier[0].source} already ships; list it in replaces to replace it`,
@@ -68,7 +78,12 @@ const checkReplaces = (
 };
 
 const checkContent = ({ ownership, templates }: Destination): void => {
-  if (ownership === 'managed-keys') composePackageTemplate(templates);
+  // A repo has one shape, so only the templates it can get together compose.
+  if (ownership === 'managed-keys')
+    for (const shape of shapeSchema.options)
+      composePackageTemplate(
+        templates.filter((t) => isFolderOf(t.folder, shape)),
+      );
   if (ownership === 'merged-json')
     for (const t of templates) parseJson(t.content, t.source, true);
 };
@@ -103,27 +118,47 @@ export const buildCatalog = (
   return catalog;
 };
 
+/** The templates of the given folders; for a whole or seeded file, only the last. */
+const inFolders = (
+  destination: Destination,
+  folders: readonly Folder[],
+): Destination[] => {
+  const templates = destination.templates.filter((t) =>
+    folders.includes(t.folder),
+  );
+  if (templates.length === 0) return [];
+  return [
+    {
+      ...destination,
+      templates: singleWriter.has(destination.ownership)
+        ? templates.slice(-1)
+        : templates,
+    },
+  ];
+};
+
 /**
- * The destinations a repo gets: each one's templates in the repo's folders;
- * for a whole or seeded file, only the last (a replacement wins).
+ * The destinations a repo gets, at its root and in each workspace package:
+ * each one's templates in the folders that apply there.
  *
  * @param catalog - The checked catalog.
- * @param folders - The repo's folders.
- * @returns The repo's destinations.
+ * @param detection - The repo's detection.
+ * @returns The repo's destinations: the root's, then each package's.
  */
 export const selectFor = (
   catalog: readonly Destination[],
-  folders: readonly Folder[],
-): Destination[] =>
-  catalog.flatMap((d) => {
-    const templates = d.templates.filter((t) => folders.includes(t.folder));
-    if (templates.length === 0) return [];
-    return [
-      {
-        ...d,
-        templates: singleWriter.has(d.ownership)
-          ? templates.slice(-1)
-          : templates,
-      },
-    ];
-  });
+  detection: Detection,
+): Destination[] => {
+  const rootFolders = foldersFor(detection);
+  const isPackages = (d: Destination) => d.dest.startsWith(packagePlaceholder);
+  return [
+    ...catalog.flatMap((d) => inFolders(d, rootFolders)),
+    ...detection.packages.flatMap((p) => {
+      const folders = packageFoldersFor(p);
+      return catalog
+        .filter(isPackages)
+        .flatMap((d) => inFolders(d, folders))
+        .map((d) => placeInPackage(d, p.dir));
+    }),
+  ];
+};

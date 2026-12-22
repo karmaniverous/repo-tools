@@ -1,6 +1,6 @@
 /**
- * ESLint config: the shared level from `@karmaniverous/repo-tools`, for the
- * kinds this package has. Seeded once; this file is the repo's to change.
+ * ESLint config: the shared level from `@karmaniverous/repo-tools`. Seeded
+ * once; this file is the repo's to change.
  *
  * @module
  */
