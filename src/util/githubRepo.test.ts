@@ -7,6 +7,12 @@ describe('githubRepoOf', () => {
     ['github:acme/widget', 'acme/widget'],
     ['git@github.com:acme/widget.git', 'acme/widget'],
     [{ url: 'git+https://github.com/acme/widget.js.git' }, 'acme/widget.js'],
+    ['acme/widget', 'acme/widget'],
+    ['https://github.com/acme/widget/', 'acme/widget'],
+    ['ssh://git@github.com/acme/widget.git#main', 'acme/widget'],
+    ['gitlab:acme/widget', undefined],
+    ['https://notgithub.com/acme/widget', undefined],
+    ['https://gitlab.com/github/acme/widget', undefined],
     [{ type: 'git', url: 'https://gitlab.com/acme/widget' }, undefined],
     [undefined, undefined],
   ])('reads %j as %s', (repository, expected) => {
