@@ -57,6 +57,7 @@ It is a repo, or a workspace package, that adopts `repo-tools` as [the README](h
 
 - **`repo-tools` is a peer**, and a devDependency too. The synced files name `@karmaniverous/repo-tools` and `node_modules/@karmaniverous/repo-tools`, so a repo must have one copy, at the top of its `node_modules`. Never bundle it: it finds its templates beside its own code.
 - **A tool whose types a wrapped preset shows**, here `release-it`, is an optional peer. Without it the pack check fails, since a consumer's `tsc` can't find the types.
+- **To publish it to GitHub Packages**, see [Before the first release](https://github.com/karmaniverous/repo-tools#before-the-first-release).
 - **`sync` runs from source**, with `tsx` as a devDependency, so that the package gets its own layer before it is built. In a repo with workspaces, the root's script is `tsx packages/my-tools/src/cli/my-tools/index.ts sync`.
 
 `rollup.config.ts` lists the entries and the command:
@@ -111,8 +112,8 @@ export const extensionAt = (root: URL) =>
 
 - `name` is used in messages.
 - `templates` is an absolute path to a folder that exists.
-- `replaces` lists the whole files of `repo-tools` that this layer ships its own version of, by their path in the repo. A whole file that both ship and that isn't listed is an error.
-- `tokens` are the layer's own: `{{acmeMajor}}` in a template becomes `2`. A name that `repo-tools` defines (`ciMajor`, `packageRoot`) is refused, and so is a token no layer defines.
+- `replaces` lists the whole files of `repo-tools` that this layer ships its own version of, by their path in the repo, with `<package>/` in front of a file from a [package folder](#templates), such as `<package>/tsdoc.json`. A whole file that both ship and that isn't listed is an error.
+- `tokens` are the layer's own: `{{acmeMajor}}` in a template becomes `2`. `ciMajor`, which `repo-tools` defines, is refused, and so is a token in a template that no layer defines. Don't name one `packageRoot`: in a package's folders that is always the way up to the repo root.
 
 ### The command
 
@@ -153,13 +154,14 @@ templates/
     npmrc                                 written as .npmrc
     package.json                          more scripts
   package-library/                        every published workspace package
-    .prettierignore
+    LICENSE
   service/                                repos with a packages/service
     packages/service/gitignore            written to packages/service/.gitignore
 ```
 
 - Store `.gitignore`, `.npmrc` and `.npmignore` without the dot: npm leaves the dotted ones out of the tarball. `sync` puts it back.
-- Paths in `package` and `package-library` start at the package, and paths in every other folder at the repo root. There is no per-package folder for a service, so spell the path out, as above.
+- Paths in `package` and `package-library` start at the package, and paths in every other folder at the repo root. There is no per-package folder for a service, so spell the path out, as above. Don't ship a config file that way, such as `packages/service/vitest.config.ts`: there it isn't seeded but a whole file, and `sync` overwrites the repo's own.
+- Prettier reads only the root's `.prettierignore`, so a line for the packages goes in `base/.prettierignore`, such as `packages/*/generated/`.
 - How a file is owned follows from its path, as [the README's table](https://github.com/karmaniverous/repo-tools#synced-files) says, whoever ships it. A file that no row names is a whole file: `sync` overwrites it and `sync --check` fails when it differs.
 
 What happens where both layers have the same file depends on that ownership:
@@ -168,7 +170,7 @@ What happens where both layers have the same file depends on that ownership:
 | --- | --- |
 | managed block (`.gitignore`, `.prettierignore`, `AGENTS.md`) | one block with the lines of both, `repo-tools`' first |
 | `package.json` | the scripts of both; naming one that `repo-tools` names is an error |
-| merged JSON (`.vscode/*.json`) | merged, the extension's values last |
+| merged JSON (`.vscode/*.json`) | merged; where they meet, the extension's value wins |
 | whole file | an error, unless it is in `replaces` |
 | seeded | an error, whether or not it is in `replaces` |
 
@@ -181,7 +183,7 @@ A template's `package.json` has two keys: `scripts`, which `sync` keeps equal to
 }
 ```
 
-Name a script in one place only. The same script in `package/package.json` and in `service/packages/service/package.json` isn't reported as a duplicate, and `sync --check` then never passes.
+Name a script in one place only. `service/packages/service/package.json` isn't checked against the package folders, `repo-tools`' own included: a script there that every package gets, such as `lint`, isn't reported, and with another value `sync --check` never passes.
 
 ### Tests
 
@@ -253,7 +255,7 @@ Copy `base.yml` and both hook scripts: Lefthook reads scripts from one `source_d
 
 Follow [Adopting](https://github.com/karmaniverous/repo-tools#adopting), with these changes:
 
-1. Install `@acme/my-tools` along with everything step 1 lists, `@karmaniverous/repo-tools` included.
+1. Install `@acme/my-tools` along with everything step 1 lists, `@karmaniverous/repo-tools` included. If it is on GitHub Packages, write the registry lines into the repo's `.npmrc` first, even if `my-tools` ships that file, and have the token they name in your shell: npm doesn't read `.env.local`.
 2. **Before the first sync**, set the root's `sync` script: `npm pkg set scripts.sync="my-tools sync"`. `verify` runs `npm run sync -- --check`, and `sync` keeps the value the repo gives it. Left out, `sync` writes `repo-tools sync`, which would take the organization's lines and files as differences.
 3. Run `npx my-tools sync` wherever the README says `npx repo-tools sync`.
 4. In the seeded configs, import from `@acme/my-tools` what it wraps. For a release branch other than `main`, that is `.release-it.ts` in each package:
@@ -264,17 +266,17 @@ Follow [Adopting](https://github.com/karmaniverous/repo-tools#adopting), with th
    export default createReleaseItConfig({ cwd: import.meta.dirname });
    ```
 
-   Then add the branch to the `push` branches of `.github/workflows/ci.yml`, and change `lefthook.yml` as [above](#git-hooks).
+   Then change `.github/workflows/ci.yml`: add the branch to the `push` branches and, if the installs need `READ_PACKAGES_TOKEN`, [pass it by name](https://github.com/karmaniverous/ci#what-cant-be-set-from-a-workflow) in place of `secrets: inherit`, which works only within `karmaniverous`. If the repo is to call your organization's own workflow, name that under `uses` instead. Change `lefthook.yml` as [above](#git-hooks).
 
 5. Run `npx my-tools sync --check`, then `npm run verify`.
 
-A seeded file or a `scriptDefaults` script that a repo already has is never changed. So a repo that already has a config the organization likes, or its own CI caller, keeps it by not deleting it in Adopting's step 3.
+A seeded file or a `scriptDefaults` script that a repo already has is never changed. So a repo that already has a config the organization likes, or its own CI caller, keeps it by not deleting it in Adopting's step 3. It must have the seeded file's exact name, such as `eslint.config.ts` or `.github/workflows/ci.yml`: `sync` writes its own beside one with another name. A `.release-it.ts` must still use `createReleaseItConfig`.
 
 ### A repo whose checks need more than npm
 
 `verify` is fixed, and it runs `lint`, `typecheck`, `test` and `build` in every package. A repo adds to it, or keeps things out of it, through the scripts that are its own:
 
-- `typecheck`, `test` and `build` are the package's to change. If a service's build needs cloud credentials, keep the part that needs them out of `build`, in a script such as `package`, and run that where the credentials are.
+- `typecheck`, `test` and `build` are the package's to change. If a service's build needs cloud credentials, keep the part that needs them out of `build`, in a script such as `package`, and run that where the credentials are: in [a CI or deploy workflow of your own](https://github.com/karmaniverous/ci/blob/main/guides/actions.md), since `karmaniverous/ci`'s signs in to nothing.
 - `verify:repo`, at the root only, runs last.
 - In CI, `package-commands` can list any command, such as `npm run test:integration`.
 - knip's project is `src/`. For a service with code in another folder, such as `app/`, pass `overrides: { 'packages/service': { project: ['app/**/*.ts'], entry: ['app/functions/**/handler.ts'] } }`, and see that `tsconfig.json` and the Vitest coverage options include it.
