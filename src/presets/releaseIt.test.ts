@@ -147,6 +147,17 @@ describe('createReleaseItConfig', () => {
     expect(config.npm).toEqual({ publish: false });
   });
 
+  it('matches the special characters of a folder name as they are', async () => {
+    const root = await gitRepo({
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/c++/package.json': { name: 'c', repository },
+    });
+    const config = await createReleaseItConfig({
+      cwd: join(root, 'packages/c++'),
+    });
+    expect(config.git?.changelog).toContain('--tag-pattern "^c[+][+]/[0-9]+');
+  });
+
   it.each([
     ['github:acme/widget', 'acme/widget'],
     ['git@github.com:acme/widget.git', 'acme/widget'],

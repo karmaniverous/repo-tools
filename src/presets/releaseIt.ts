@@ -100,7 +100,9 @@ export const createReleaseItConfig = async (
   );
   // Regular releases only: a prerelease that counted would leave the release
   // after it with empty notes and no place in the changelog.
-  const releases = `^${prefix}[0-9]+[.][0-9]+[.][0-9]+$`;
+  // A folder's own characters match only themselves.
+  const literal = prefix.replace(/[^\w/-]/g, '[$&]');
+  const releases = `^${literal}[0-9]+[.][0-9]+[.][0-9]+$`;
   const cliff = [
     'npx git-cliff',
     `--config "${cliffConfig}"`,
