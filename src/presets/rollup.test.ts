@@ -73,7 +73,7 @@ const build = async (
   return { warnings, outputs };
 };
 
-// Two tests compile a package; a slow runner takes seconds to load TypeScript.
+// Some tests compile a package; a slow runner takes seconds to load TypeScript.
 describe('createRollupConfig', { timeout: 60_000 }, () => {
   it('builds the entries, their types, then each CLI with a shebang', async () => {
     const [lib, types, cli, ...rest] = await configsFor(
@@ -180,8 +180,22 @@ describe('createRollupConfig', { timeout: 60_000 }, () => {
   });
 
   it.each([
-    ['reports', 'in the package', 'src', 'ts', './a', ['CIRCULAR_DEPENDENCY']],
-    ['ignores', 'in a dependency', 'node_modules/dep', 'js', 'dep', []],
+    [
+      'reports',
+      'in the package',
+      'src',
+      'ts',
+      './a',
+      ['UNRESOLVED_IMPORT', 'CIRCULAR_DEPENDENCY'],
+    ],
+    [
+      'ignores',
+      'in a dependency',
+      'node_modules/dep',
+      'js',
+      'dep',
+      ['UNRESOLVED_IMPORT'],
+    ],
   ])('%s circular imports %s', async (_, _where, dir, ext, entry, expected) => {
     const { warnings } = await build(
       {
@@ -191,11 +205,15 @@ describe('createRollupConfig', { timeout: 60_000 }, () => {
           "import { b } from './b';\nexport const a = 1;\nconsole.log(b);\n",
         [`${dir}/b.${ext}`]:
           "import { a } from './a';\nexport const b = 2;\nconsole.log(a);\n",
-        'src/index.ts': `import '${entry}';\n`,
+        'src/index.ts': `import '${entry}';\nimport 'nowhere';\n`,
       },
       { bin: { tool: 'src/index.ts' } },
     );
-    expect(warnings).toEqual(expected);
+    // 'nowhere' shows that Rollup's and TypeScript's own findings get through.
+    expect(warnings.filter((code) => code !== 'PLUGIN_WARNING')).toEqual(
+      expected,
+    );
+    expect(warnings).toContain('PLUGIN_WARNING');
   });
 
   it.each([
