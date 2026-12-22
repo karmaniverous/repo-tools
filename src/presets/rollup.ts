@@ -96,7 +96,7 @@ export const createRollupConfig = (
     typescriptPlugin({
       tsconfig,
       outputToFilesystem: false,
-      exclude: ['**/*.test.ts', '**/*.test.tsx'],
+      exclude: ['**/*.{test,spec}.{ts,tsx}'],
       noEmit: false,
       declaration: false,
       declarationMap: false,

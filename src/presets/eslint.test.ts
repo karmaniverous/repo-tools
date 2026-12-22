@@ -38,7 +38,7 @@ describe('createEslintConfig', () => {
     expect(block.rules).not.toHaveProperty('max-lines');
   });
 
-  it.each(['src/a.ts', 'src/a.tsx', 'src/a.test.ts', 'src/a.test.tsx'])(
+  it.each(['a.ts', 'a.tsx', 'a.mts', 'a.cts', 'a.test.ts', 'a.test.tsx'])(
     'runs every strict and stylistic rule on %s, with type information',
     async (file) => {
       const { rules, languageOptions } = await resolvedConfig(file);
