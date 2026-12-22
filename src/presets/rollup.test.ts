@@ -1,4 +1,5 @@
-import type { OutputOptions, RollupOptions } from 'rollup';
+import type { OutputOptions, Plugin, RollupOptions } from 'rollup';
+import { rollup } from 'rollup';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useTempRepos } from '../testing/tempRepo.ts';
@@ -36,6 +37,43 @@ const isExternal = (config: RollupOptions | undefined, id: string) => {
   return external(id, undefined, false);
 };
 
+const pluginNames = ({ plugins }: RollupOptions): string[] =>
+  (plugins as Plugin[]).map(({ name }) => name);
+
+const compilerOptions = {
+  allowImportingTsExtensions: true,
+  module: 'ESNext',
+  moduleResolution: 'Bundler',
+  noEmit: true,
+  strict: true,
+  target: 'ES2023',
+  types: [],
+};
+
+/** A package on disk, built with its config; the build's warning codes and chunks. */
+const build = async (
+  files: Record<string, string | object>,
+  options: Parameters<typeof createRollupConfig>[0],
+) => {
+  const root = await tempRepo({ 'package.json': {}, ...files });
+  vi.spyOn(process, 'cwd').mockReturnValue(root);
+  const warnings: (string | undefined)[] = [];
+  const outputs = [];
+  for (const config of createRollupConfig(options)) {
+    const bundle = await rollup({
+      ...config,
+      onwarn: (warning) => {
+        config.onwarn?.(warning, (w) => {
+          warnings.push(typeof w === 'object' ? w.code : undefined);
+        });
+      },
+    });
+    outputs.push((await bundle.generate(outputOf(config))).output);
+    await bundle.close();
+  }
+  return { warnings, outputs };
+};
+
 describe('createRollupConfig', () => {
   it('builds the entries, their types, then each CLI with a shebang', async () => {
     const [lib, types, cli, ...rest] = await configsFor(
@@ -55,8 +93,28 @@ describe('createRollupConfig', () => {
     expect(cli.input).toBe('src/cli/tool/index.ts');
     expect(outputOf(cli)).toMatchObject({
       dir: 'dist/cli/tool',
+      entryFileNames: 'index.js',
       banner: '#!/usr/bin/env node',
     });
+  });
+
+  it('builds only the CLIs of a package with no entries', async () => {
+    const configs = await configsFor({}, { bin: { tool: 'src/cli.ts' } });
+    expect(configs.map((c) => outputOf(c).dir)).toEqual(['dist/cli/tool']);
+  });
+
+  it('puts fresh copies of the package’s own plugins first in every JavaScript build', async () => {
+    const plugins = vi.fn((): Plugin[] => [{ name: 'own' }]);
+    const [lib, types, cli] = await configsFor(
+      {},
+      { entries: { index: 'a.ts' }, bin: { tool: 'b.ts' }, plugins },
+    );
+    expect([lib, types, cli].map((c) => pluginNames(c)[0])).toEqual([
+      'own',
+      'dts',
+      'own',
+    ]);
+    expect(plugins).toHaveBeenCalledTimes(2);
   });
 
   it('writes everything to the given directory', async () => {
@@ -94,11 +152,59 @@ describe('createRollupConfig', () => {
     ).toEqual([...external, ...builtIns]);
   });
 
+  it('bundles types with the given tsconfig, and leaves tests out', async () => {
+    const { outputs } = await build(
+      {
+        'tsconfig.build.json': {
+          compilerOptions: {
+            ...compilerOptions,
+            paths: { sibling: ['./sibling/index.ts'] },
+          },
+        },
+        'src/index.ts':
+          "import type { Thing } from 'sibling';\nexport const thing: Thing = { size: 1 };\n",
+        'src/index.test.ts': 'export const unused = 1;\n',
+        'sibling/index.ts': 'export interface Thing { size: number }\n',
+      },
+      { entries: { index: 'src/index.ts' }, tsconfig: './tsconfig.build.json' },
+    );
+    expect(outputs.map((files) => files.map((f) => f.fileName))).toEqual([
+      ['index.js'],
+      ['index.d.ts'],
+    ]);
+    const [, [types]] = outputs;
+    expect(types).toMatchObject({
+      code: expect.stringContaining('interface Thing') as string,
+    });
+  });
+
+  it('reports a build’s warnings, but not circular imports', async () => {
+    const { warnings } = await build(
+      {
+        'tsconfig.json': { compilerOptions },
+        'src/a.ts':
+          "import { b } from './b.ts';\nimport 'nowhere';\nexport const a = (): number => b();\n",
+        'src/b.ts':
+          "import { a } from './a.ts';\nexport const b = (): number => (a.length > 0 ? 1 : 2);\n",
+      },
+      { bin: { tool: 'src/a.ts' } },
+    );
+    expect(warnings).toContain('UNRESOLVED_IMPORT');
+    expect(warnings).not.toContain('CIRCULAR_DEPENDENCY');
+  });
+
   it.each([
-    [{ entries: {} }, /at least one entry/],
+    [{}, /at least one entry or bin/],
+    [{ entries: {}, bin: {} }, /at least one entry or bin/],
+    [
+      { entries: { index: 'a.ts' }, plugins: [] },
+      /a function that returns plugins/,
+    ],
     [{ entries: { index: '' } }, /entries/],
     [{ entries: { index: 'a.ts' }, other: 1 }, /other/],
   ])('refuses %j', async (options, message) => {
-    await expect(configsFor({}, options)).rejects.toThrow(message);
+    await expect(
+      configsFor({}, options as Parameters<typeof createRollupConfig>[0]),
+    ).rejects.toThrow(message);
   });
 });

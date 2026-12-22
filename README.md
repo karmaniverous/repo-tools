@@ -26,6 +26,7 @@ To take a new version later, install it, run `npx repo-tools sync` and commit bo
 - In the root's `workspaces`, name the packages others depend on first, such as `["packages/core", "packages/*"]`: npm runs a script in the packages in that order, and a package's checks need the ones it imports to be built.
 - `docs` is a root script only: docs are built once, from the root. The seeded `typedoc.json` documents every package in `packages/`; if one is private, name the others instead.
 - Give a package that isn't published but makes releases the `.release-it.ts` and [release scripts](#releasing) a published one gets.
+- A package with a command and no `src/index.ts` leaves `entries` out of its `rollup.config.ts`, and names the command's source in its `typedoc.json`.
 - Repo-wide scripts, such as an end-to-end test, stay at the root. Run them from `verify:repo`, or add them to CI's commands.
 
 A package's script that `sync` seeds (`typecheck`, `test`, `build`) is the package's to change, and so is every config file.
@@ -64,9 +65,9 @@ The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/
 | TypeDoc | `typedoc/base.json`, with no paths: leaves out what a page marks with `<!-- TYPEDOC_EXCLUDE -->` … `<!-- /TYPEDOC_EXCLUDE -->`, and shows each published package's current release under the home page's title | `typedoc.json` at the root: `extends`, `entryPoints`, `out` |
 | Prettier | `@karmaniverous/repo-tools/prettier`: single quotes, and Markdown paragraphs on one line | `"prettier": "@karmaniverous/repo-tools/prettier"` in `package.json` |
 | ESLint | `createEslintConfig()`: every strict and stylistic type-checked TypeScript rule except `no-non-null-assertion`, TSDoc syntax, sorted imports, Prettier, Vitest rules for tests, every finding an error; options `maxLines` (code lines, not counting blanks and comments), `ignores`, `rules` (`error` or `off`), `tsconfigRootDir` | `eslint.config.ts` |
-| Vitest | `createVitestConfig({ root })`: V8 coverage over `src/`, reported and not gated; jsdom for an `app`; any Vitest config merges over it | `vitest.config.ts` |
-| Rollup | `createRollupConfig({ entries, bin })`: ESM and `.d.ts` per entry, a CLI with a shebang per `bin`, dependencies and peers external | `rollup.config.ts` |
-| knip | `createKnipConfig({ root, overrides })`: a workspace per package, entries and project files found by layout; `overrides` merge per workspace directory | `knip.config.ts` |
+| Vitest | `createVitestConfig({ root })`: V8 coverage over `src/`, reported and not gated; no tests from `dist/` or `.rollup.cache/`; jsdom for an `app`; any Vitest config merges over it | `vitest.config.ts` |
+| Rollup | `createRollupConfig({ entries, bin, plugins })`: ESM and `.d.ts` per entry, a CLI with a shebang per `bin` (`dist/cli/<name>/index.js`), dependencies and peers external; `plugins`, a function, adds the package's own to each JavaScript build | `rollup.config.ts` |
+| knip | `createKnipConfig({ root, overrides })`: a workspace per package, entries and project files found by layout, an export used only in its own file accepted; `overrides` merge per workspace directory | `knip.config.ts` |
 | release-it + git-cliff | `createReleaseItConfig({ cwd, branch, afterBump })`: tag `x.y.z` (or `<folder>/x.y.z` in a workspace package), release only from `branch` (`main` by default), git-cliff changelog and release notes, the package's own `npm run verify` first, npm publish for a `library`, then a `release/<tag>` branch; see [Releasing](#releasing) | `.release-it.ts` |
 | Lefthook | `lefthook/base.yml` and its hook scripts: the GitHub-flow branch-name policy and the `[ISSUE]` commit prefix | `lefthook.yml`: `source_dir`, `extends` |
 
@@ -118,8 +119,8 @@ npm run changelog            # rewrite CHANGELOG.md without releasing
 
 1. checks the package: its own `verify` and, in a repo with workspaces, that it accepts the version each package it depends on has in the repo (`repo-tools check-siblings`), so it can't ship with a range that leaves out the code it was built against;
 2. bumps the version, runs the package's [own commands](#after-the-bump), builds a published package again so that the build carries the new version, and writes `CHANGELOG.md`;
-3. commits (`chore: release v1.2.3`, or `chore: release @scope/core v1.2.3` in a workspace package), tags and pushes;
-4. publishes a `library` to npm, and makes a GitHub release named after the package, such as `core@1.2.3`;
+3. publishes a `library` to npm;
+4. commits (`chore: release v1.2.3`, or `chore: release @scope/core v1.2.3` in a workspace package), tags and pushes, and makes a GitHub release named after the package, such as `core@1.2.3`;
 5. pushes a branch at the release, `release/1.2.3` or `release/core/1.2.3`, and returns to the one you were on.
 
 A release's notes cover everything since the last regular release, so a regular release includes what its prereleases brought, and `CHANGELOG.md` then has one section for all of it. A release of a workspace package lists only the commits that touched the package; with none, it says so.

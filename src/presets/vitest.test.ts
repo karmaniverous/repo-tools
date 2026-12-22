@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { configDefaults } from 'vitest/config';
 
 import { useTempRepos } from '../testing/tempRepo.ts';
 import { createVitestConfig } from './vitest.ts';
@@ -9,6 +10,7 @@ describe('createVitestConfig', () => {
   it('runs in Node and reports V8 coverage over src/, tests left out', async () => {
     expect((await createVitestConfig({ kinds: ['library'] })).test).toEqual({
       environment: 'node',
+      exclude: [...configDefaults.exclude, '**/dist/**', '**/.rollup.cache/**'],
       coverage: {
         enabled: true,
         provider: 'v8',

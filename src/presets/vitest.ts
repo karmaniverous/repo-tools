@@ -5,7 +5,12 @@
  *
  * @module
  */
-import { defineConfig, mergeConfig, type ViteUserConfig } from 'vitest/config';
+import {
+  configDefaults,
+  defineConfig,
+  mergeConfig,
+  type ViteUserConfig,
+} from 'vitest/config';
 
 import type { Kind } from '../detect/schema.ts';
 import { resolveKinds } from './kinds.ts';
@@ -43,6 +48,9 @@ export const createVitestConfig = async (
   const preset = defineConfig({
     test: {
       environment: app ? 'jsdom' : 'node',
+      // Vitest leaves out only node_modules and .git itself. The Rollup
+      // TypeScript plugin's cache can hold compiled copies of the tests.
+      exclude: [...configDefaults.exclude, '**/dist/**', '**/.rollup.cache/**'],
       coverage: {
         enabled: true,
         provider: 'v8',

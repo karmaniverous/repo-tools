@@ -57,8 +57,8 @@ const generated = async (root: string, pkg: DetectedPackage) => {
   const workspace: Workspace = {};
   // The root lists repo-tools, which knip accepts there; a package doesn't.
   if (pkg.dir !== '.') {
-    const build: string | undefined = (await readManifest(cwd)).scripts?.build;
-    if (build?.includes('--configPlugin'))
+    const scripts = Object.values((await readManifest(cwd)).scripts ?? {});
+    if (scripts.some((script) => script.includes('--configPlugin')))
       workspace.ignoreDependencies = [configPlugin];
   }
   const entry = await matching(entryGlobs, cwd);
@@ -126,5 +126,8 @@ export const createKnipConfig = async (
       await generated(detection.root, pkg),
       overrides[pkg.dir],
     );
-  return detection.shape === 'root' ? workspaces['.'] : { workspaces };
+  return {
+    ignoreExportsUsedInFile: true,
+    ...(detection.shape === 'root' ? workspaces['.'] : { workspaces }),
+  };
 };

@@ -13,6 +13,7 @@ describe('createKnipConfig', () => {
       'src/cli/one/index.ts': '',
     });
     expect(await createKnipConfig({ root })).toEqual({
+      ignoreExportsUsedInFile: true,
       entry: ['src/index.{ts,tsx}', 'src/cli/*/index.ts'],
       project: ['src/**/*.{ts,tsx}'],
     });
@@ -30,6 +31,7 @@ describe('createKnipConfig', () => {
       'packages/template/gitignore': '',
     });
     expect(await createKnipConfig({ root })).toEqual({
+      ignoreExportsUsedInFile: true,
       workspaces: {
         '.': { project: ['*.{ts,mts,cts}'] },
         'packages/app': {
@@ -44,31 +46,41 @@ describe('createKnipConfig', () => {
     });
   });
 
-  it('accepts the Rollup config plugin a workspace package’s build gets from repo-tools', async () => {
+  it('accepts the Rollup config plugin a workspace package’s script gets from repo-tools', async () => {
     const build = 'rollup --config rollup.config.ts --configPlugin typescript';
     const root = await tempRepo({
       'package.json': { private: true, workspaces: ['packages/*'] },
       'packages/a/package.json': { name: 'a', scripts: { build } },
       'packages/b/package.json': { name: 'b', scripts: { build: 'tsc' } },
       'packages/c/package.json': { name: 'c', scripts: {} },
+      'packages/d/package.json': {
+        name: 'd',
+        scripts: { build: 'npm run build:d', 'build:d': build },
+      },
     });
     expect(await createKnipConfig({ root })).toEqual({
+      ignoreExportsUsedInFile: true,
       workspaces: {
         '.': {},
         'packages/a': { ignoreDependencies: ['@rollup/plugin-typescript'] },
         'packages/b': {},
         'packages/c': {},
+        'packages/d': { ignoreDependencies: ['@rollup/plugin-typescript'] },
       },
     });
     const alone = await tempRepo({
       'package.json': { name: 'one', scripts: { build } },
     });
-    expect(await createKnipConfig({ root: alone })).toEqual({});
+    expect(await createKnipConfig({ root: alone })).toEqual({
+      ignoreExportsUsedInFile: true,
+    });
   });
 
   it('gives a package with no TypeScript an empty workspace', async () => {
     const root = await tempRepo({ 'package.json': { name: 'one' } });
-    expect(await createKnipConfig({ root })).toEqual({});
+    expect(await createKnipConfig({ root })).toEqual({
+      ignoreExportsUsedInFile: true,
+    });
   });
 
   it('merges overrides: arrays join without repeats, other values replace', async () => {
@@ -88,6 +100,7 @@ describe('createKnipConfig', () => {
         },
       }),
     ).toEqual({
+      ignoreExportsUsedInFile: true,
       entry: ['src/index.{ts,tsx}', 'scripts/*.ts'],
       project: 'src/**',
       ignore: ['gen/**'],
