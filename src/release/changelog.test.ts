@@ -18,6 +18,8 @@ afterEach(() => {
 describe('writeChangelog', { timeout: 60_000 }, () => {
   it('covers one workspace package, a section per regular release with its prereleases folded in', async () => {
     const root = await gitRepoOf(tempRepo, {
+      // On Windows, git would add everything behind the link made below.
+      '.gitignore': 'node_modules\n',
       'package.json': { private: true, workspaces: ['packages/*'] },
       'packages/core/package.json': { name: '@acme/core', repository },
     });
