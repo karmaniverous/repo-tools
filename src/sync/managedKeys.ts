@@ -1,55 +1,91 @@
 /**
  * Managed keys in `package.json`: a template names canonical `scripts`,
  * replaced when they differ, and `scriptDefaults`, added only when missing.
- * Every other key and script is the repo's. Pure.
+ * A later layer may replace or drop a script it says it replaces. Every
+ * other key and script is the repo's. Pure.
  *
  * @module
  */
 import { z } from 'zod';
 
 import { parseOrThrow } from '../util/parseOrThrow.ts';
+import type { Template } from './discover.ts';
 import { parseJson } from './json.ts';
 
 const scriptMapSchema = z.record(z.string(), z.string());
 
 /** A `package.json` template: only `scripts` and `scriptDefaults`. */
 const packageTemplateSchema = z.strictObject({
-  /** Canonical scripts: added when missing, replaced when different. */
-  scripts: scriptMapSchema.default({}),
+  /** Canonical scripts: added when missing, replaced when different; `null` drops one an earlier layer names, leaving it to the repo. */
+  scripts: z.record(z.string(), z.string().nullable()).default({}),
   /** The repo's defaults: added when missing, never compared. */
   scriptDefaults: scriptMapSchema.default({}),
 });
 
-/** A parsed `package.json` template. */
-export type PackageTemplate = z.output<typeof packageTemplateSchema>;
+/** The joined `package.json` templates. */
+export type PackageTemplate = Record<
+  'scripts' | 'scriptDefaults',
+  Record<string, string>
+>;
+
+/** What joining needs of a contributing template. */
+export type PackagePart = Pick<
+  Template,
+  'layer' | 'source' | 'content' | 'replacesScripts'
+>;
+
+const parsePart = ({ source, content }: PackagePart) =>
+  parseOrThrow(packageTemplateSchema, parseJson(content, source), source);
+
+/**
+ * The scripts a `package.json` template names, dropped ones included.
+ *
+ * @param part - The template.
+ * @returns The names.
+ * @throws Error naming the source when it is invalid.
+ */
+export const scriptNamesOf = (part: PackagePart): string[] =>
+  Object.values(parsePart(part)).flatMap((map) => Object.keys(map));
+
+const without = (
+  map: Readonly<Record<string, string>>,
+  name: string,
+): Record<string, string> =>
+  Object.fromEntries(Object.entries(map).filter(([key]) => key !== name));
 
 /**
  * Parse each part of a `package.json` template and join them.
  *
- * @param parts - Each contributing template's source and text, in order.
+ * @param parts - The contributing templates, in composition order.
  * @returns The joined template.
- * @throws Error naming the source when a part is invalid or names a script another part (or the same part) already names.
+ * @throws Error naming the source when a part is invalid, names a script twice, or replaces or drops one its layer doesn't list.
  */
 export const composePackageTemplate = (
-  parts: readonly { source: string; content: string }[],
+  parts: readonly PackagePart[],
 ): PackageTemplate => {
   const joined: PackageTemplate = { scripts: {}, scriptDefaults: {} };
-  for (const { source, content } of parts) {
-    const parsed = parseOrThrow(
-      packageTemplateSchema,
-      parseJson(content, source),
-      source,
-    );
+  const namedBy = new Map<string, number>();
+  for (const part of parts) {
+    const { layer, replacesScripts, source } = part;
+    const parsed = parsePart(part);
     for (const key of ['scripts', 'scriptDefaults'] as const)
       for (const [name, value] of Object.entries(parsed[key])) {
-        if (
-          Object.hasOwn(joined.scripts, name) ||
-          Object.hasOwn(joined.scriptDefaults, name)
-        )
+        const earlier = namedBy.get(name);
+        const listed = replacesScripts.includes(name);
+        if (value === null && !listed)
           throw new Error(
-            `${source}: script "${name}" is already named by another template`,
+            `${source}: script "${name}" is null; list it in replacesScripts to drop it`,
           );
-        joined[key][name] = value;
+        if (earlier !== undefined) {
+          if (earlier === layer || !listed)
+            throw new Error(
+              `${source}: script "${name}" is already named by another template${earlier === layer ? '' : '; list it in replacesScripts to replace it'}`,
+            );
+          joined.scripts = without(joined.scripts, name);
+          joined.scriptDefaults = without(joined.scriptDefaults, name);
+        }
+        namedBy.set(name, layer);
+        if (value !== null) joined[key][name] = value;
       }
   }
   return joined;

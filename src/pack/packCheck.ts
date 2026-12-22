@@ -1,11 +1,12 @@
 /**
  * The pack check for a repo's publishable packages: packs each, checks its
  * file list, then proves it from a scratch consumer. Reads `package.json`
- * files, writes only to a temp directory (removed after) and spawns npm,
- * Node and `tsc`.
+ * files and the repo's `.npmrc`, writes only to a temp directory (removed
+ * after) and spawns npm, Node and `tsc`.
  *
  * @module
  */
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ import { detectRepo } from '../detect/detectRepo.ts';
 import { isPublished } from '../detect/kinds.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 import { proveConsumer } from './consumer.ts';
+import { registryConfig } from './registryConfig.ts';
 import {
   checkTarballFiles,
   packPackage,
@@ -102,6 +104,10 @@ export const packCheck = async ({
   dirs,
   log,
 }: PackCheckOptions): Promise<PackResult[]> => {
+  const rc = join(root, '.npmrc');
+  const npmrc = existsSync(rc)
+    ? registryConfig(await readFile(rc, 'utf8'), process.env)
+    : '';
   const scratch = await mkdtemp(join(tmpdir(), 'repo-tools-pack-'));
   try {
     const packed: Packed[] = [];
@@ -132,6 +138,7 @@ export const packCheck = async ({
           : await proveConsumer({
               dir: join(scratch, `consumer-${String(i)}`),
               manifest: p.manifest,
+              npmrc,
               targets,
               tarballs: [p.tarball.path, ...siblingTarballs(p, packed)],
               packageDir: join(root, p.dir),

@@ -1,7 +1,7 @@
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   library,
@@ -9,10 +9,17 @@ import {
   usePackFixtures,
   zod,
 } from '../testing/packFixture.ts';
+import { registryToken, usePrivateRegistry } from '../testing/registry.ts';
 import type { RepoFiles } from '../testing/tempRepo.ts';
 import { packCheckRepo } from './packCheck.ts';
+import { packPackage } from './tarball.ts';
 
-const { fixture, problems } = usePackFixtures();
+const { repo, fixture, problems } = usePackFixtures();
+const serve = usePrivateRegistry();
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('packCheck', { timeout: 120_000 }, () => {
   it('passes a sound library, with a types-only entry, and reports it', async () => {
@@ -28,6 +35,22 @@ describe('packCheck', { timeout: 120_000 }, () => {
       problems: [],
       lines: ['pack check: fixture-lib: ok'],
     });
+  });
+
+  it('installs a private dependency the way the repo’s .npmrc says', async () => {
+    const dep = await repo({
+      'package.json': { name: '@acme/dep', version: '1.0.0' },
+    });
+    const host = await serve(packPackage(dep, dep).path, '@acme/dep');
+    const root = await fixture({
+      ...library({ dependencies: { '@acme/dep': '^1.0.0' } }),
+      '.npmrc': `@acme:registry=http://${host}\n//${host}/:_authToken=\${ACME_TOKEN}\n`,
+    });
+    expect((await problems(root)).problems).toEqual([
+      expect.stringMatching(/^the tarball does not install/),
+    ]);
+    vi.stubEnv('ACME_TOKEN', registryToken);
+    expect((await problems(root)).problems).toEqual([]);
   });
 
   it("typechecks with Node's types when the package brings them", async () => {

@@ -18,6 +18,7 @@ const destination = (
   ownership,
   templates: contents.map((content, i) => ({
     layer: 0,
+    replacesScripts: [],
     folder: 'base',
     source: `t${String(i)}`,
     dest,

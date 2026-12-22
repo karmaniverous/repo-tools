@@ -6,11 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { version } from '../../../package.json';
 import { gitRepoOf } from '../../testing/gitRepo.ts';
 import { useTempRepos } from '../../testing/tempRepo.ts';
-import { createProgram } from './program.ts';
+import { createProgram, type ProgramOptions } from './program.ts';
 
 const repo = useTempRepos();
 
-const run = async (args: string[], cwd?: string) => {
+const run = async (args: string[], cwd?: string, options?: ProgramOptions) => {
   let out = '';
   let err = '';
   if (cwd !== undefined) vi.spyOn(process, 'cwd').mockReturnValue(cwd);
@@ -18,7 +18,7 @@ const run = async (args: string[], cwd?: string) => {
     out += String(s);
     return true;
   });
-  const program = createProgram()
+  const program = createProgram(options)
     .exitOverride()
     .configureOutput({
       writeOut: (s) => {
@@ -48,6 +48,16 @@ describe('repo-tools program', () => {
 
   it('prints the package version', async () => {
     expect((await run(['--version'])).out.trim()).toBe(version);
+  });
+
+  it('goes by the name and version an extender gives it', async () => {
+    const acme = { name: 'acme-tools', version: '4.5.6' };
+    expect((await run([], undefined, acme)).out).toMatch(/^Usage: acme-tools/);
+    expect((await run(['--version'], undefined, acme)).out).toBe('4.5.6\n');
+    const root = await repo({ 'package.json': { name: 'lib' } });
+    expect((await run(['sync', '--check'], root, acme)).out).toContain(
+      'differ; run acme-tools sync\n',
+    );
   });
 
   it('syncs the repo in the current directory, printing detection and results', async () => {

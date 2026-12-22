@@ -8,11 +8,13 @@ import { defineExtension, layersOf, repoToolsLayer } from './extension.ts';
 const templates = join(process.cwd(), 'fixtures');
 
 describe('defineExtension', () => {
-  it('fills in empty replaces and tokens', () => {
+  it('fills in everything it leaves out', () => {
     expect(defineExtension({ name: 'x', templates })).toEqual({
       name: 'x',
       templates,
       replaces: [],
+      replacesScripts: [],
+      seeds: [],
       tokens: {},
     });
   });

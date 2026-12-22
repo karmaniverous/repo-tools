@@ -8,7 +8,7 @@
  */
 import { Command } from '@commander-js/extra-typings';
 
-import { version } from '../../../package.json';
+import { version as ownVersion } from '../../../package.json';
 import { packCheckRepo } from '../../pack/packCheck.ts';
 import { writeChangelog } from '../../release/changelog.ts';
 import { writePluginVersion } from '../../release/pluginVersion.ts';
@@ -22,18 +22,26 @@ import { messageOf } from '../../util/messageOf.ts';
 export interface ProgramOptions {
   /** Extensions layered after `repo-tools`' own templates, in order. */
   extensions?: readonly ExtensionInput[];
+  /** The command's name, in its help and messages; `repo-tools` by default. */
+  name?: string;
+  /** What `--version` prints; `repo-tools`' own version by default. */
+  version?: string;
 }
 
 /**
  * Create the `repo-tools` program. Run with no command, it prints its help.
- * An extender's CLI is this program created with its extensions.
+ * An extender's CLI is this program created with its extensions, name and version.
  *
- * @param options - The extensions to layer.
+ * @param options - The extensions to layer, and the command's name and version.
  * @returns The program, ready to parse.
  */
-export const createProgram = ({ extensions = [] }: ProgramOptions = {}) => {
+export const createProgram = ({
+  extensions = [],
+  name = 'repo-tools',
+  version = ownVersion,
+}: ProgramOptions = {}) => {
   const program = new Command()
-    .name('repo-tools')
+    .name(name)
     .description(
       'Shared tooling for karmaniverous repos: presets, synced files and scripts, the pack check and the release process.',
     )
@@ -58,7 +66,7 @@ export const createProgram = ({ extensions = [] }: ProgramOptions = {}) => {
     .action(({ check = false }) =>
       guarded(async () => {
         const report = await syncRepo({ check, extensions });
-        process.stdout.write(`${formatSync(report, check)}\n`);
+        process.stdout.write(`${formatSync(report, check, name)}\n`);
         return report.ok;
       }),
     );

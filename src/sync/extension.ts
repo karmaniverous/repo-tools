@@ -1,7 +1,7 @@
 /**
  * The extension API: an extender (a package that builds on repo-tools) adds a
  * templates folder layered after `repo-tools`' own, may replace named whole
- * files at the same path, and supplies its own tokens.
+ * files and scripts, may seed files of its own, and supplies its own tokens.
  *
  * @module
  */
@@ -22,6 +22,10 @@ export const extensionSchema = z.object({
     .refine((path) => isAbsolute(path), 'must be an absolute path'),
   /** Destinations of `repo-tools` whole files that its own templates replace; any other duplicate is an error. */
   replaces: z.array(z.string().min(1)).default([]),
+  /** Scripts of `repo-tools`' `package.json` templates that its own templates replace, or drop with `null`; any other script named twice is an error. */
+  replacesScripts: z.array(z.string().min(1)).default([]),
+  /** Destinations of its own whole files that `sync` writes once and then leaves to the repo. */
+  seeds: z.array(z.string().min(1)).default([]),
   /** Its own tokens; a name `repo-tools` already defines is an error. */
   tokens: z.record(z.string().regex(tokenNamePattern), z.string()).default({}),
 });
@@ -47,6 +51,8 @@ export const repoToolsLayer = (): Extension => ({
   name: '@karmaniverous/repo-tools',
   templates: join(findPackageRoot(), 'templates'),
   replaces: [],
+  replacesScripts: [],
+  seeds: [],
   tokens: { ...builtInTokens },
 });
 

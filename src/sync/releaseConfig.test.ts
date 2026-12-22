@@ -39,8 +39,8 @@ describe('releaseConfigProblems', () => {
       'package.json': { name: 'lib', scripts: { changelog } },
       '.release-it.ts': 'export default createReleaseItConfig();\n',
     });
-    expect(await releaseConfigProblems(await detectRepo(root))).toEqual(
-      problems,
-    );
+    const detection = await detectRepo(root);
+    expect(await releaseConfigProblems(detection)).toEqual(problems);
+    expect(await releaseConfigProblems(detection, true)).toEqual([]);
   });
 });

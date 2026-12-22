@@ -62,7 +62,7 @@ const locate = (
   const [e] = ends;
   if (starts.length !== 1 || ends.length !== 1 || e < s)
     throw new Error(
-      `${dest}: the managed block's markers are broken (expected one start marker, then one end marker); fix them by hand, then run repo-tools sync`,
+      `${dest}: the managed block's markers are broken (expected one start marker, then one end marker); fix them by hand, then sync again`,
     );
   return {
     before: lines
