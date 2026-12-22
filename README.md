@@ -2,6 +2,8 @@
 
 Shared tooling for karmaniverous repos: one dev dependency that gives a repo its shared configs, the files it must carry, one set of `package.json` scripts and one release process. CI comes from [`karmaniverous/ci`](https://github.com/karmaniverous/ci), whose first caller `repo-tools` writes.
 
+An organization with rules of its own can put a package of its own on top: see [Extending repo-tools](https://github.com/karmaniverous/repo-tools/blob/main/guides/extending.md).
+
 ## Adopting
 
 1. Install `repo-tools` and the tools the repo uses (see [Presets](#presets)). Every repo needs the first line, and one that publishes a package needs both. The versions given are the newest that `repo-tools` accepts:
@@ -16,6 +18,15 @@ Shared tooling for karmaniverous repos: one dev dependency that gives a repo its
 4. Run `npx repo-tools sync` and read the diff: it replaces [whole files](#synced-files), and adds its own lines to the rest. It prints every `package.json` script it replaces, so check that nothing the old one ran is lost. Then run `git add --renormalize .`, since `.gitattributes` now sets every file's line endings.
 5. Run `npm run verify` until it passes. Fix what it finds; an override goes in the repo's own config file. Expect new lint errors: what the old config only warned about, such as bad TSDoc syntax, now fails. A repo with workspaces needs [a little more](#a-repo-with-workspaces).
 6. In `.github/workflows/ci.yml`, list the commands CI runs (the first version runs `verify`, and builds the docs of a repo that publishes a package). Open a pull request, and follow [`ci`'s adoption steps](https://github.com/karmaniverous/ci#adopting) for its settings, the first secret scan and the required check.
+
+What `sync` adds sits beside what the repo had, so look for these in steps 4 and 5:
+
+- **`.gitignore` and `.prettierignore`**: delete the old lines that the managed block repeats. To track a file the block ignores, add a `!` line for it below the block.
+- **`typedoc.json`**: put back the settings that are the repo's own, such as `highlightLanguages`, `navigationLinks` and `projectDocuments`. The shared base makes every TypeDoc warning an error. One of those warnings is a clone with no `origin` remote.
+- **`knip.config.ts`**: `src/index.ts`, `src/main.tsx` and `src/cli/*/index.ts` are the entries it knows, and `src/` and the TypeScript files beside `package.json` are the project. Name anything else under `overrides`, whose keys are package folders (`.` is the root): `entry` for another entry point, `project` for source in another folder, `ignoreBinaries` for a program that npm doesn't install, such as `plantuml`.
+- **Git hooks**: `lefthook.yml` now reads hook scripts from `repo-tools`, so a script in the repo's own `.lefthook/` no longer runs. Add the repo's hooks to `lefthook.yml` as `commands`.
+- **Tests**: Vitest's globals are off, so a test imports `describe`, `it` and `expect` from `vitest`.
+- **JavaScript**: `tsc` leaves it alone, since `allowJs` and `checkJs` are off.
 
 To take a new version later, install it, run `npx repo-tools sync` and commit both together: `sync --check` fails until the synced files match the installed version.
 
@@ -118,13 +129,21 @@ npm run changelog            # rewrite CHANGELOG.md without releasing
 
 1. checks the package: its own `verify` and, in a repo with workspaces, that it accepts the version each package it depends on has in the repo (`repo-tools check-siblings`), so it can't ship with a range that leaves out the code it was built against;
 2. bumps the version, runs the package's [own commands](#after-the-bump), builds a published package again so that the build carries the new version, and writes `CHANGELOG.md`;
-3. commits (`chore: release v1.2.3`, or `chore: release @scope/core v1.2.3` in a workspace package), tags and pushes;
-4. publishes a `library` to npm, and makes a GitHub release named after the package, such as `core@1.2.3`;
+3. publishes a `library` to npm;
+4. commits (`chore: release v1.2.3`, or `chore: release @scope/core v1.2.3` in a workspace package), tags and pushes, and makes a GitHub release named after the package, such as `core@1.2.3`;
 5. pushes a branch at the release, `release/1.2.3` or `release/core/1.2.3`, and returns to the one you were on.
 
 A release's notes cover everything since the last regular release, so a regular release includes what its prereleases brought, and `CHANGELOG.md` then has one section for all of it. A release of a workspace package lists only the commits that touched the package; with none, it says so.
 
 `sync` writes these scripts, and `.release-it.ts`, in every published package. `sync --check` fails when a published package's `.release-it.ts` doesn't use `createReleaseItConfig()`, or its `changelog` script doesn't run `repo-tools changelog`.
+
+### Before the first release
+
+- **Older tags.** The changelog and the notes know only tags written `x.y.z`, or `<folder>/x.y.z` in a workspace package. Tags in another form, such as `v1.2.3` or `core-v1.2.3`, are not seen, so the first release's notes would cover the whole history. Add a tag in the new form to the commit of the last release first: `git tag core/1.2.3 core-v1.2.3^{} && git push origin core/1.2.3`. A pushed tag starts CI, and a regular release tag publishes the docs of a repo that has them.
+- **A branch other than `main`.** Pass `branch: 'dev'` to `createReleaseItConfig()`. The shared branch-name hook refuses a commit on any long-lived branch but `main`, and the release commits on the branch, so the repo also needs [a branch policy of its own](https://github.com/karmaniverous/repo-tools/blob/main/guides/extending.md#git-hooks). Add the branch to the caller's `push` branches as well.
+- **Another registry.** Set `publishConfig.registry` in the package, such as `https://npm.pkg.github.com`. `release` puts `GITHUB_TOKEN` from `.env.local` in the environment, so the repo's `.npmrc` can sign in with it: `//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}`. The token then needs the right to write packages.
+- **A package that isn't published.** `sync` gives it nothing to release with. Add `.release-it.ts` and the scripts `release`, `release:pre` and `changelog`, copied from a published package or from [`templates/package-library`](https://github.com/karmaniverous/repo-tools/tree/main/templates/package-library) (`{{packageRoot}}` is the way up to the repo root). A repo that publishes nothing also needs the `.env.local.template`, from `templates/library`.
+- **Options** that the preset has none for go in `overrides`, by section (`git`, `github`, `npm`, `hooks`), as release-it documents them. A hook you give replaces the generated one, so repeat what it ran.
 
 ### After the bump
 
@@ -167,25 +186,25 @@ How a file is owned depends on its path:
 | seeded | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …) and `.github/workflows/ci.yml` | everything, once written |
 | whole file | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, `tsdoc.json`, `.env.local.template`, copilot instructions, …) | nothing |
 
-A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. `.github/workflows/ci.yml` calls [`karmaniverous/ci`](https://github.com/karmaniverous/ci) with the commands the repo lists. A repo whose own workflow it calls, by its `repository` field, keeps that workflow. Two folders shipping the same whole file is an error; of a seeded file, a repo gets the one from the last of its folders. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`), and `{{packageRoot}}`, in a package's folders, is the way from the package up to the repo root (`../..`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them; merged JSON is edited in place, value by value, and a key it adds goes first in its object, so the repo's comments survive, beside the keys they annotate, everywhere except inside an array (or a value of another type) that `repo-tools` changes. One exception: a comment at the end of an object's opening-brace line moves onto the last key added to that object.
+A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. `.github/workflows/ci.yml` calls [`karmaniverous/ci`](https://github.com/karmaniverous/ci) with the commands the repo lists. A repo whose own workflow it calls, by its `repository` field, keeps that workflow. Two folders shipping the same whole file is an error; of a seeded file, a repo gets the one from the last of `repo-tools`' folders it has. An [extension](#extensions) can't ship a seeded file that `repo-tools` ships. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`), and `{{packageRoot}}`, in a package's folders, is the way from the package up to the repo root (`../..`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them; merged JSON is edited in place, value by value, and a key it adds goes first in its object, so the repo's comments survive, beside the keys they annotate, everywhere except inside an array (or a value of another type) that `repo-tools` changes. One exception: a comment at the end of an object's opening-brace line moves onto the last key added to that object.
 
 A file with no managed block gets one at the top, or at the end in Markdown, below the repo's own title. Broken markers (one without the other, two blocks, the end before the start) stop `sync` with an error naming the file, rather than leave stale lines behind. A `scriptDefaults` script or a seeded file that is missing is written again: to opt out, give it a value of your own rather than deleting it.
 
 ### Extensions
 
-A package that builds on `repo-tools` layers its own templates after `repo-tools`' and runs the same command:
+A package that builds on `repo-tools` layers its own templates after `repo-tools`' and runs the same command. [Extending repo-tools](https://github.com/karmaniverous/repo-tools/blob/main/guides/extending.md) builds one from scratch and says what a layer can and can't change. In short:
 
 ```ts
-#!/usr/bin/env node
 import { fileURLToPath } from 'node:url';
 
 import { createProgram, defineExtension } from '@karmaniverous/repo-tools';
 
 const extension = defineExtension({
   name: '@scope/my-tools',
-  // this bin is bundled at dist/cli/my-tools/index.js; templates/ sits at the package root
+  // This bin is src/cli/my-tools/index.ts, built to dist/cli/my-tools/index.js
+  // by createRollupConfig, which adds the #! line; templates/ is at the root.
   templates: fileURLToPath(new URL('../../../templates', import.meta.url)),
-  // whole files of repo-tools this layer replaces; any other duplicate fails
+  // Whole files of repo-tools this layer replaces; any other duplicate fails.
   replaces: ['.github/copilot-instructions.md'],
   tokens: { myMajor: '2' },
 });
@@ -210,6 +229,8 @@ An extension's `templates` folder has the same layout as `repo-tools`' own, and 
 An entry point is loaded once for each file a consumer can reach: the one its `import` conditions reach, through `import()`, and a different one its `require` conditions reach, through `require()`. So both builds of a dual entry are proved, and a failure names the entry, the loader and the file.
 
 `packCheckRepo(root)` does the same from code.
+
+The scratch consumer is outside the repo, so npm doesn't read the repo's `.npmrc` there. A package that depends on a private one, or on one from another registry, installs only when your user-level npm config (`~/.npmrc`) has the registry and the token; otherwise the check fails with a 404. [`ci`'s guide](https://github.com/karmaniverous/ci/blob/main/guides/actions.md#private-packages) shows how to set that in a workflow of your own.
 
 ## Development
 
