@@ -31,6 +31,11 @@ body = """
             {% if commit.remote.pr_number %} \
                 ([#{{ commit.remote.pr_number }}](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/pull/{{ commit.remote.pr_number }}))\
             {% endif %}\
+            {% if commit.breaking and commit.breaking_description and commit.breaking_description != commit.message %}
+
+{{ commit.breaking_description }}
+
+            {% endif %}\
     {% endfor %}
 {% endif %}\
 {% endfor %}

@@ -123,7 +123,7 @@ npm run changelog            # rewrite CHANGELOG.md without releasing
 4. commits (`chore: release v1.2.3`, or `chore: release @scope/core v1.2.3` in a workspace package), tags and pushes, and makes a GitHub release named after the package, such as `core@1.2.3`;
 5. pushes a branch at the release, `release/1.2.3` or `release/core/1.2.3`, and returns to the one you were on.
 
-A release's notes cover everything since the last regular release, so a regular release includes what its prereleases brought, and `CHANGELOG.md` then has one section for all of it. A release of a workspace package lists only the commits that touched the package; with none, it says so. Dependency updates (`chore(deps): …`) are listed under their own heading, Dependencies.
+A release's notes cover everything since the last regular release, so a regular release includes what its prereleases brought, and `CHANGELOG.md` then has one section for all of it. A release of a workspace package lists only the commits that touched the package; with none, it says so. Dependency updates (`chore(deps): …`) are listed under their own heading, Dependencies, and a breaking change shows the text of its `BREAKING CHANGE:` footer.
 
 `sync` writes these scripts, and `.release-it.ts`, in every published package. `sync --check` fails when a published package's `.release-it.ts` doesn't use `createReleaseItConfig()`, or its `changelog` script doesn't run `repo-tools changelog`.
 
