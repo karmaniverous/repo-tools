@@ -74,10 +74,11 @@ describe('writeChangelog', { timeout: 60_000 }, () => {
     );
     await commit('fix: three', 'packages/core/c');
     await commit('chore: release-it config moved', 'packages/core/d');
+    await commit('chore(deps): bump zod', 'packages/core/e');
     await writeChangelog({ cwd, tag: 'core/1.0.2', githubRepo: 'o/r' });
     expect(await readFile(join(cwd, 'CHANGELOG.md'), 'utf8')).toMatch(
       new RegExp(
-        String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\n[^]*Three[^]*Release-it config moved[^]*## \[1\.0\.1\]`,
+        String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\n[^]*Three[^]*Release-it config moved\n\n?### 📦 Dependencies\n\n- \*\(deps\)\* Bump zod\n+## \[1\.0\.1\]`,
       ),
     );
   });
