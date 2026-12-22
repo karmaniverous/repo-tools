@@ -161,7 +161,7 @@ templates/
 
 - Store `.gitignore`, `.npmrc` and `.npmignore` without the dot: npm leaves the dotted ones out of the tarball. `sync` puts it back.
 - Paths in `package` and `package-library` start at the package, and paths in every other folder at the repo root. There is no per-package folder for a service, so spell the path out, as above. Don't ship a config file that way, such as `packages/service/vitest.config.ts`: there it isn't seeded but a whole file, and `sync` overwrites the repo's own.
-- Prettier reads only the root's `.prettierignore`, so a line for the packages goes in `base/.prettierignore`, such as `packages/*/generated/`.
+- `format` reads only the root's `.prettierignore`, so a line for the packages goes in `base/.prettierignore`, such as `packages/*/generated/`. ESLint checks formatting too: for generated TypeScript, a repo also adds that pattern to the `ignores` in its `eslint.config.ts`.
 - How a file is owned follows from its path, as [the README's table](https://github.com/karmaniverous/repo-tools#synced-files) says, whoever ships it. A file that no row names is a whole file: `sync` overwrites it and `sync --check` fails when it differs.
 
 What happens where both layers have the same file depends on that ownership:
@@ -183,7 +183,7 @@ A template's `package.json` has two keys: `scripts`, which `sync` keeps equal to
 }
 ```
 
-Name a script in one place only. `service/packages/service/package.json` isn't checked against the package folders, `repo-tools`' own included: a script there that every package gets, such as `lint`, isn't reported, and with another value `sync --check` never passes.
+Name a script in one place only. `service/packages/service/package.json` isn't checked against the package folders, `repo-tools`' own included: a script there that every package gets isn't reported. If it is one that `repo-tools` fixes, such as `lint`, and has another value, `sync --check` never passes.
 
 ### Tests
 
