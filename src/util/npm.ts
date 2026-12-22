@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
@@ -46,7 +46,7 @@ export const npmCli = (): string => {
   ).find((c) => existsSync(c));
   if (found === undefined)
     throw new Error(
-      'Cannot find npm: run repo-tools through npm (npm run verify, or npx repo-tools)',
+      'Cannot find npm: run repo-tools through npm (npx repo-tools)',
     );
   return found;
 };
@@ -74,24 +74,3 @@ export const npmOutput = (args: readonly string[], cwd: string): string =>
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],
   });
-
-/**
- * Run npm with its output passing straight through.
- *
- * @param args - npm's arguments.
- * @param cwd - The directory to run in.
- * @returns Whether npm exited zero.
- */
-export const npmInherit = (args: readonly string[], cwd: string): boolean =>
-  spawnSync(process.execPath, [npmCli(), ...args], { cwd, stdio: 'inherit' })
-    .status === 0;
-
-/**
- * Run one npm script in a directory, its output passing straight through.
- *
- * @param dir - The package directory.
- * @param script - The script's name.
- * @returns Whether it exited zero.
- */
-export const npmRunScript = (dir: string, script: string): boolean =>
-  npmInherit(['run', script], dir);

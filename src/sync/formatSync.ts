@@ -1,6 +1,7 @@
 /**
  * Formats a sync report as the lines every `sync` and `--check` run
- * prints: the detection, a result per file, then a summary. Pure.
+ * prints: the detection, a result per file, what else a release needs, then
+ * a summary. Pure.
  *
  * @module
  */
@@ -15,7 +16,7 @@ import type { SyncReport } from './syncRepo.ts';
  * @returns The text to print.
  */
 export const formatSync = (
-  { detection, results, ok }: SyncReport,
+  { detection, results, problems, ok }: SyncReport,
   check: boolean,
 ): string => {
   const width = Math.max(0, ...results.map((r) => r.status.length));
@@ -29,13 +30,27 @@ export const formatSync = (
   const summary = check
     ? ok
       ? 'sync --check: every synced file is current'
-      : `sync --check: ${String(failed)} file(s) differ; run repo-tools sync`
+      : [
+          ...(failed > 0
+            ? [
+                `sync --check: ${String(failed)} file(s) differ; run repo-tools sync`,
+              ]
+            : []),
+          ...(problems.length > 0
+            ? [
+                `sync --check: ${String(problems.length)} release config problem(s) to fix by hand`,
+              ]
+            : []),
+        ].join('\n')
     : 'sync: done';
   return [
     formatDetection(detection),
     '',
     'files:',
     ...(lines.length > 0 ? lines : ['  none']),
+    ...(problems.length > 0
+      ? ['', 'release config:', ...problems.map((p) => `  ${p}`)]
+      : []),
     '',
     summary,
   ].join('\n');

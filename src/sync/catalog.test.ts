@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Detection } from '../detect/schema.ts';
 import { buildCatalog, selectFor } from './catalog.ts';
 import type { Template } from './discover.ts';
 import type { Extension } from './extension.ts';
@@ -58,13 +59,21 @@ describe('buildCatalog', () => {
     );
   });
 
-  it('fails when two folders ship the same seeded file', () => {
+  it('lets several folders of a layer ship the same seeded file', () => {
+    const [found] = buildCatalog(
+      [t(0, 'library', 'tsconfig.json'), t(0, 'base', 'tsconfig.json')],
+      one,
+    );
+    expect(found.templates.map((x) => x.folder)).toEqual(['base', 'library']);
+  });
+
+  it('fails when a later layer ships a seeded file an earlier one ships', () => {
     expect(() =>
       buildCatalog(
-        [t(0, 'base', 'tsconfig.json'), t(0, 'library', 'tsconfig.json')],
-        one,
+        [t(0, 'base', 'tsconfig.json'), t(1, 'library', 'tsconfig.json')],
+        two(),
       ),
-    ).toThrow('tsconfig.json is shipped twice');
+    ).toThrow('list it in replaces');
   });
 
   it('fails when a later layer ships a whole file it does not list in replaces', () => {
@@ -139,6 +148,34 @@ describe('buildCatalog', () => {
     ).toThrow('script "a" is already named by another template');
   });
 
+  it.each<[Folder, Folder, boolean]>([
+    ['root', 'workspaces', true],
+    ['root-library', 'workspaces', true],
+    ['root', 'root-library', false],
+    ['workspaces', 'workspaces-library', false],
+    ['base', 'workspaces', false],
+  ])('a script named in both %s and %s: allowed is %s', (a, b, allowed) => {
+    const build = () =>
+      buildCatalog(
+        [
+          t(0, a, 'package.json', '{"scripts":{"a":"x"}}'),
+          t(0, b, 'package.json', '{"scripts":{"a":"y"}}'),
+        ],
+        one,
+      );
+    const outcome = (() => {
+      try {
+        build();
+        return 'built';
+      } catch (error) {
+        return String(error);
+      }
+    })();
+    expect(outcome).toMatch(
+      allowed ? /^built$/ : /already named by another template$/,
+    );
+  });
+
   it('fails on a merged JSON template that does not parse', () => {
     expect(() =>
       buildCatalog([t(0, 'base', '.vscode/x.json', '{')], one),
@@ -147,21 +184,34 @@ describe('buildCatalog', () => {
 });
 
 describe('selectFor', () => {
-  const catalog = buildCatalog(
-    [
-      t(0, 'base', 'CLAUDE.md', 'theirs'),
-      t(1, 'service', 'CLAUDE.md', 'mine'),
-      t(0, 'base', '.gitignore', 'a'),
-      t(0, 'app', '.gitignore', 'b'),
-      t(0, 'workspaces', 'only-workspaces'),
-    ],
-    two(['CLAUDE.md']),
-  );
+  const pkg = (
+    dir: string,
+    kinds: Detection['packages'][number]['kinds'],
+    template = false,
+  ) => ({ dir, kinds, bin: false, template });
+  const repoOf = (
+    shape: Detection['shape'],
+    ...packages: Detection['packages']
+  ): Detection => ({ root: '/r', shape, packages });
+  const picked = (templates: Template[], detection: Detection, layers = one) =>
+    selectFor(buildCatalog(templates, layers), detection).map((d) => [
+      d.dest,
+      d.templates.map((x) => x.content),
+    ]);
 
   it('keeps the templates in the repo’s folders and drops empty destinations', () => {
-    const selected = selectFor(catalog, ['base', 'root', 'app']);
     expect(
-      selected.map((d) => [d.dest, d.templates.map((x) => x.content)]),
+      picked(
+        [
+          t(0, 'base', 'CLAUDE.md', 'theirs'),
+          t(1, 'service', 'CLAUDE.md', 'mine'),
+          t(0, 'base', '.gitignore', 'a'),
+          t(0, 'app', '.gitignore', 'b'),
+          t(0, 'workspaces', 'only-workspaces'),
+        ],
+        repoOf('root', pkg('.', ['app'])),
+        two(['CLAUDE.md']),
+      ),
     ).toEqual([
       ['.gitignore', ['a', 'b']],
       ['CLAUDE.md', ['theirs']],
@@ -169,9 +219,55 @@ describe('selectFor', () => {
   });
 
   it('uses the replacement where it applies', () => {
-    const selected = selectFor(catalog, ['base', 'service']);
-    expect(selected.find((d) => d.dest === 'CLAUDE.md')?.templates).toEqual([
-      t(1, 'service', 'CLAUDE.md', 'mine'),
+    expect(
+      picked(
+        [
+          t(0, 'base', 'CLAUDE.md', 'theirs'),
+          t(1, 'service', 'CLAUDE.md', 'mine'),
+        ],
+        repoOf('root', pkg('.', ['service'])),
+        two(['CLAUDE.md']),
+      ),
+    ).toEqual([['CLAUDE.md', ['mine']]]);
+  });
+
+  it('gives a repo the last seeded file among its folders', () => {
+    const templates = [
+      t(0, 'base', 'tsconfig.json', 'base'),
+      t(0, 'library', 'tsconfig.json', 'library'),
+    ];
+    expect(picked(templates, repoOf('root', pkg('.', ['library'])))).toEqual([
+      ['tsconfig.json', ['library']],
+    ]);
+    expect(picked(templates, repoOf('root', pkg('.', ['app'])))).toEqual([
+      ['tsconfig.json', ['base']],
+    ]);
+  });
+
+  it('places the package folders in each workspace package, and nowhere else', () => {
+    const templates = [
+      t(0, 'base', 'x.md', 'root'),
+      t(0, 'package', '<package>/p.md', 'up {{packageRoot}}'),
+      t(0, 'package-library', '<package>/l.md', 'lib'),
+    ];
+    expect(
+      picked(
+        templates,
+        repoOf(
+          'workspaces',
+          pkg('packages/core', ['library']),
+          pkg('packages/service/client', ['app']),
+          pkg('packages/template', ['library'], true),
+        ),
+      ),
+    ).toEqual([
+      ['x.md', ['root']],
+      ['packages/core/l.md', ['lib']],
+      ['packages/core/p.md', ['up ../..']],
+      ['packages/service/client/p.md', ['up ../../..']],
+    ]);
+    expect(picked(templates, repoOf('root', pkg('.', ['library'])))).toEqual([
+      ['x.md', ['root']],
     ]);
   });
 });

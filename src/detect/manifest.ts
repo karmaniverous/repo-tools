@@ -1,7 +1,7 @@
 /**
- * Reads and validates the `package.json` fields detection and `verify` rely
- * on (`name`, `private`, `workspaces`, `bin`, `scripts`, dependencies);
- * reads the file system.
+ * Reads and validates the `package.json` fields `repo-tools` relies on
+ * (`name`, `version`, `private`, `workspaces`, `bin`, `scripts`,
+ * dependencies); reads the file system.
  *
  * @module
  */
@@ -12,9 +12,10 @@ import { z } from 'zod';
 
 const dependencyMapSchema = z.record(z.string(), z.string());
 
-/** The `package.json` fields detection and `verify` read; other fields pass through untouched. */
+/** The `package.json` fields `repo-tools` reads; other fields pass through untouched. */
 const packageManifestSchema = z.looseObject({
   name: z.string().optional(),
+  version: z.string().optional(),
   private: z.boolean().optional(),
   workspaces: z
     .union([
@@ -30,7 +31,7 @@ const packageManifestSchema = z.looseObject({
   peerDependencies: dependencyMapSchema.optional(),
 });
 
-/** The `package.json` fields detection and `verify` read. */
+/** The `package.json` fields `repo-tools` reads. */
 export type PackageManifest = z.infer<typeof packageManifestSchema>;
 
 /**

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { version } from '../../../package.json';
+import { gitRepoOf } from '../../testing/gitRepo.ts';
 import { useTempRepos } from '../../testing/tempRepo.ts';
 import { createProgram } from './program.ts';
 
@@ -63,7 +64,7 @@ describe('repo-tools program', () => {
     const root = await repo({ 'package.json': { name: 'lib' } });
     const { out } = await run(['sync', '--check'], root);
     expect(out).toMatch(/\n {2}missing +CLAUDE\.md\n/);
-    expect(out).toMatch(/file\(s\) differ; run repo-tools sync\n$/);
+    expect(out).toMatch(/file\(s\) differ; run repo-tools sync\n/);
     expect(process.exitCode).toBe(1);
   });
 
@@ -89,27 +90,41 @@ describe('repo-tools program', () => {
     expect(err).toMatch(/^Cannot read .*package\.json\n$/);
   });
 
-  it('verify stops at a failing sync --check and fails; --ci names the jobs it leaves out', async () => {
+  it('plugin-version writes the package’s version into its plugin manifest', async () => {
     const root = await repo({
-      'package.json': { name: 'lib', scripts: { lint: 'eslint .' } },
+      'package.json': { name: 'plugin', version: '1.2.3' },
+      'openclaw.plugin.json': { version: '1.0.0' },
     });
-    const { out } = await run(['verify', '--ci'], root);
-    expect(out).toMatch(
-      /^verify: skipped in root \(no script\): format:check, typecheck, knip, test, build, verify:repo\nverify: skipped in root \(CI's Docs job runs it\): docs\n/,
+    await run(['plugin-version'], root);
+    expect(await readFile(join(root, 'openclaw.plugin.json'), 'utf8')).toBe(
+      '{"version":"1.2.3"}',
     );
-    expect(out).toContain(
-      "verify: skipped in root (CI's Pack job runs it): pack check\n",
-    );
-    expect(out).toMatch(
-      /verify: failed at repo-tools sync --check \(0 steps passed before it\)\n$/,
-    );
-    expect(process.exitCode).toBe(1);
+    expect(process.exitCode).toBeUndefined();
   });
 
-  it('verify reports a planning error as a command error', async () => {
-    const root = await repo({ 'package.json': { name: 'lib' } });
-    const { err } = await run(['verify'], root);
-    expect(err).toMatch(/^No gate scripts to run in this root repo: /);
+  it.each([
+    ['^1.0.0', undefined, ''],
+    ['^2.0.0', 1, 'dependencies has core ^2.0.0, which excludes 1.4.0'],
+  ])('check-siblings on a range of %s', async (range, code, message) => {
+    const root = await gitRepoOf(repo, {
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/core/package.json': { name: 'core', version: '1.4.0' },
+      'packages/sdk/package.json': {
+        name: 'sdk',
+        version: '1.0.0',
+        dependencies: { core: range },
+      },
+    });
+    vi.spyOn(process, 'cwd').mockReturnValue(join(root, 'packages/sdk'));
+    let printed = '';
+    vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+      printed += String(s);
+      return true;
+    });
+    await run(['check-siblings']);
+    expect(printed.startsWith(message)).toBe(true);
+    expect(printed === '').toBe(message === '');
+    expect(process.exitCode).toBe(code);
   });
 
   it('pack-check passes with nothing published, and fails a package with an empty dist', async () => {

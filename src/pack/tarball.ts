@@ -13,8 +13,8 @@ import { z } from 'zod';
 import { npmOutput } from '../util/npm.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 
-/** Files no tarball may hold, before a repo's own list: local overrides such as `.env.local`. */
-export const defaultForbidden = ['**/*.local'];
+/** Files no tarball may hold: local overrides such as `.env.local`. */
+const forbidden = '**/*.local';
 
 const packOutputSchema = z.tuple([
   z.object({
@@ -65,9 +65,6 @@ export const packPackage = (dir: string, destination: string): Tarball => {
 
 const inDist = (path: string) => path.startsWith('dist/');
 
-const matches = (file: string, pattern: string) =>
-  minimatch(file, pattern, { dot: true });
-
 /** An `exports` wildcard as Node reads it: `*` matches any string, `/` included. */
 const wildcard = (pattern: string) =>
   new RegExp(
@@ -82,14 +79,12 @@ const wildcard = (pattern: string) =>
  *
  * @param files - The files in the tarball.
  * @param named - Every file the manifest names; a `*` matches any string.
- * @param forbidden - Glob patterns no packed file may match.
  * @param expectsDist - Whether the manifest's `files` lists `dist`, so the tarball must hold a built `dist` even when no entry names it.
  * @returns One message per problem; empty when the list is sound.
  */
 export const checkTarballFiles = (
   files: readonly string[],
   named: readonly string[],
-  forbidden: readonly string[],
   expectsDist: boolean,
 ): string[] => {
   const emptyDist = (expectsDist || named.some(inDist)) && !files.some(inDist);
@@ -100,7 +95,7 @@ export const checkTarballFiles = (
         ? !files.some((f) => wildcard(n).test(f))
         : !files.includes(n)),
   );
-  const banned = files.filter((f) => forbidden.some((p) => matches(f, p)));
+  const banned = files.filter((f) => minimatch(f, forbidden, { dot: true }));
   return [
     ...(emptyDist ? ['dist is empty: build before the pack check'] : []),
     ...missing.map((m) => `the manifest names ${m}, which is not packed`),

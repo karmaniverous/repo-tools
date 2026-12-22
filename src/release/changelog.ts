@@ -1,17 +1,21 @@
 /**
  * One package's changelog: the git-cliff command that covers its tags and
  * commits, shared by the release-it preset and `repo-tools changelog`, which
- * rewrites `CHANGELOG.md` outside a release. Reads `package.json` and runs
- * `git rev-parse` in the package directory; `writeChangelog` runs git-cliff.
+ * rewrites `CHANGELOG.md` outside a release. A prerelease has no section of
+ * its own once a regular release follows it: that release covers it. Reads
+ * `package.json` and runs git in the package directory; `writeChangelog`
+ * runs git-cliff.
  *
  * @module
  */
-import { execFileSync, execSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
 import { basename, join, resolve } from 'node:path';
 
 import { readManifest } from '../detect/manifest.ts';
 import { findPackageRoot } from '../sync/packageRoot.ts';
 import { githubRepoOf } from '../util/githubRepo.ts';
+import { gitPlace } from '../util/gitPlace.ts';
+import { prereleaseTags, previousRegularTag } from './previousTag.ts';
 
 /** Where a package sits in its repo, and the git-cliff command for it. */
 export interface ChangelogPlan {
@@ -21,6 +25,8 @@ export interface ChangelogPlan {
   prefix: string;
   /** The git-cliff command, without a mode or an output. */
   cliff: string;
+  /** What the next release's notes cover, as a git-cliff argument: everything since the previous regular release, prereleases included; empty before the first. */
+  range: string;
   /** Whether the package has a `build` script. */
   builds: boolean;
 }
@@ -47,16 +53,8 @@ export const planChangelog = async (
     throw new Error(
       `${manifestPath}: no GitHub repository; set "repository" or pass githubRepo`,
     );
-  // Ask git for the way up and the way down, rather than comparing paths
-  // that can differ in spelling (Windows short names, symlinked temp dirs).
-  const [cdup = '', below = ''] = execFileSync(
-    'git',
-    ['rev-parse', '--show-cdup', '--show-prefix'],
-    { cwd: dir, encoding: 'utf8' },
-  ).split(/\r?\n/);
-  const root = cdup.replace(/\/$/, '') || '.';
+  const { root, path: packagePath } = gitPlace(dir);
   const workspace = root !== '.';
-  const packagePath = below.replace(/\/$/, '');
   const prefix = workspace ? `${basename(packagePath)}/` : '';
   const config = posix(join(findPackageRoot(import.meta.url), 'cliff.toml'));
   // A folder's own characters match only themselves.
@@ -66,14 +64,17 @@ export const planChangelog = async (
     `--config "${config}"`,
     `--github-repo ${repo}`,
     `--tag-pattern "${tags}"`,
+    `--ignore-tags "${prereleaseTags}"`,
     ...(workspace
       ? [`--repository "${root}"`, `--include-path "${packagePath}/**"`]
       : []),
   ].join(' ');
+  const previous = previousRegularTag(dir, prefix);
   return {
     root,
     prefix,
     cliff,
+    range: previous === undefined ? '' : `"${previous}..HEAD"`,
     builds: manifest.scripts?.build !== undefined,
   };
 };

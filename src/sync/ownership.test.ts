@@ -18,10 +18,15 @@ describe('ownershipOf', () => {
     ['tsconfig.json', 'seeded'],
     ['.release-it.ts', 'seeded'],
     ['packages/core/tsconfig.json', 'whole'],
+    ['<package>/tsconfig.json', 'seeded'],
+    ['<package>/.release-it.ts', 'seeded'],
+    ['<package>/package.json', 'managed-keys'],
+    ['<package>/tsdoc.json', 'whole'],
     ['.gitattributes', 'whole'],
     ['.nvmrc', 'whole'],
     ['CLAUDE.md', 'whole'],
-    ['.github/workflows/ci.yml', 'whole'],
+    ['.github/workflows/ci.yml', 'seeded'],
+    ['.github/workflows/other.yml', 'whole'],
   ])('%s is %s', (dest, ownership) => {
     expect(ownershipOf(dest)).toBe(ownership);
   });

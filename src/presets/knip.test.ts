@@ -44,6 +44,28 @@ describe('createKnipConfig', () => {
     });
   });
 
+  it('accepts the Rollup config plugin a workspace package’s build gets from repo-tools', async () => {
+    const build = 'rollup --config rollup.config.ts --configPlugin typescript';
+    const root = await tempRepo({
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/a/package.json': { name: 'a', scripts: { build } },
+      'packages/b/package.json': { name: 'b', scripts: { build: 'tsc' } },
+      'packages/c/package.json': { name: 'c', scripts: {} },
+    });
+    expect(await createKnipConfig({ root })).toEqual({
+      workspaces: {
+        '.': {},
+        'packages/a': { ignoreDependencies: ['@rollup/plugin-typescript'] },
+        'packages/b': {},
+        'packages/c': {},
+      },
+    });
+    const alone = await tempRepo({
+      'package.json': { name: 'one', scripts: { build } },
+    });
+    expect(await createKnipConfig({ root: alone })).toEqual({});
+  });
+
   it('gives a package with no TypeScript an empty workspace', async () => {
     const root = await tempRepo({ 'package.json': { name: 'one' } });
     expect(await createKnipConfig({ root })).toEqual({});

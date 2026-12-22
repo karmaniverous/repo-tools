@@ -10,15 +10,12 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { z } from 'zod';
-
 import { detectRepo } from '../detect/detectRepo.ts';
 import { isPublished } from '../detect/kinds.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 import { proveConsumer } from './consumer.ts';
 import {
   checkTarballFiles,
-  defaultForbidden,
   packPackage,
   shipsDist,
   type Tarball,
@@ -29,33 +26,8 @@ import {
   packTargets,
 } from './targets.ts';
 
-/** The root `package.json`'s pack settings: `ci.pack.forbidden`, globs no tarball may hold. */
-const packConfigSchema = z.looseObject({
-  ci: z
-    .looseObject({
-      pack: z
-        .strictObject({ forbidden: z.array(z.string()).default([]) })
-        .optional(),
-    })
-    .optional(),
-});
-
 const readJson = async (path: string): Promise<unknown> =>
   JSON.parse(await readFile(path, 'utf8'));
-
-/**
- * The globs no tarball in the repo may hold: `*.local` files, then the
- * repo's `ci.pack.forbidden`.
- *
- * @param root - The repo root.
- * @returns The patterns.
- * @throws Error naming the file when `ci.pack` is invalid.
- */
-export const forbiddenPatterns = async (root: string): Promise<string[]> => {
-  const path = join(root, 'package.json');
-  const { ci } = parseOrThrow(packConfigSchema, await readJson(path), path);
-  return [...defaultForbidden, ...(ci?.pack?.forbidden ?? [])];
-};
 
 /** The pack check's verdict on one package. */
 export interface PackResult {
@@ -130,7 +102,6 @@ export const packCheck = async ({
   dirs,
   log,
 }: PackCheckOptions): Promise<PackResult[]> => {
-  const forbidden = await forbiddenPatterns(root);
   const scratch = await mkdtemp(join(tmpdir(), 'repo-tools-pack-'));
   try {
     const packed: Packed[] = [];
@@ -153,7 +124,6 @@ export const packCheck = async ({
       const listed = checkTarballFiles(
         p.tarball.files,
         targets.files,
-        forbidden,
         shipsDist(p.manifest.files),
       );
       const problems =

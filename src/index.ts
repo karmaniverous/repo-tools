@@ -2,8 +2,8 @@
  * `@karmaniverous/repo-tools`: shared tooling for karmaniverous repos. It
  * detects a repo's shape and each package's kinds, `bin` and template
  * status, syncs the shared files (`sync`, `sync --check`), with an extension
- * API for packages that layer their own templates, and runs every gate
- * (`verify`, the pack check).
+ * API for packages that layer their own templates, and proves what a package
+ * publishes (the pack check).
  *
  * @packageDocumentation
  */
@@ -51,9 +51,3 @@ export {
   type SyncStatus,
 } from './sync/syncRepo.ts';
 export { builtInTokens } from './sync/tokens.ts';
-export type { VerifyStep } from './verify/plan.ts';
-export {
-  type VerifyOptions,
-  verifyRepo,
-  type VerifyReport,
-} from './verify/verifyRepo.ts';

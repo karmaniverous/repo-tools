@@ -2,7 +2,7 @@
  * JSON helpers for synced files: parsing with errors that name the file,
  * a key-order-blind view for comparison, and printing (or editing in
  * place, keeping comments) through the repo's own Prettier config so a
- * written file passes `format:check`.
+ * written file passes `format`.
  *
  * @module
  */

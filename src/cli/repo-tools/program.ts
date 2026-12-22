@@ -1,7 +1,8 @@
 /**
  * Builds the `repo-tools` command-line program: `sync [--check]`,
- * `verify [--ci]`, `pack-check` and `changelog`, with any extensions an extender passes
- * layered after `repo-tools`' own templates.
+ * `pack-check`, and the release commands `changelog`, `check-siblings` and
+ * `plugin-version`, with any extensions an extender passes layered after
+ * `repo-tools`' own templates.
  *
  * @module
  */
@@ -10,11 +11,12 @@ import { Command } from '@commander-js/extra-typings';
 import { version } from '../../../package.json';
 import { packCheckRepo } from '../../pack/packCheck.ts';
 import { writeChangelog } from '../../release/changelog.ts';
+import { writePluginVersion } from '../../release/pluginVersion.ts';
+import { checkSiblings } from '../../release/siblings.ts';
 import type { ExtensionInput } from '../../sync/extension.ts';
 import { formatSync } from '../../sync/formatSync.ts';
 import { syncRepo } from '../../sync/syncRepo.ts';
 import { messageOf } from '../../util/messageOf.ts';
-import { verifyRepo } from '../../verify/verifyRepo.ts';
 
 /** Options for {@link createProgram}. */
 export interface ProgramOptions {
@@ -33,7 +35,7 @@ export const createProgram = ({ extensions = [] }: ProgramOptions = {}) => {
   const program = new Command()
     .name('repo-tools')
     .description(
-      'Shared tooling for karmaniverous repos: presets, synced files, sync --check and verify.',
+      'Shared tooling for karmaniverous repos: presets, synced files and scripts, the pack check and the release process.',
     )
     .version(version);
   /** Run a command, failing the process when it reports failure and reporting a thrown error as a command error. */
@@ -61,18 +63,6 @@ export const createProgram = ({ extensions = [] }: ProgramOptions = {}) => {
       }),
     );
   program
-    .command('verify')
-    .description(
-      'Run every gate in order (sync --check, the root gates, each package in build order, the pack check, verify:repo), stopping at the first failure.',
-    )
-    .option(
-      '--ci',
-      'skip the pack check and the root docs, which CI runs in jobs of their own',
-    )
-    .action(({ ci = false }) =>
-      guarded(async () => (await verifyRepo({ ci, extensions })).ok),
-    );
-  program
     .command('pack-check')
     .description(
       'Pack each publishable package and prove the tarball from a scratch consumer; run after the build.',
@@ -92,6 +82,29 @@ export const createProgram = ({ extensions = [] }: ProgramOptions = {}) => {
     .action(() =>
       guarded(async () => {
         await writeChangelog();
+        return true;
+      }),
+    );
+  program
+    .command('check-siblings')
+    .description(
+      'Check that the package in the current directory accepts the version each workspace package it depends on has in this repo.',
+    )
+    .action(() =>
+      guarded(async () => {
+        const problems = await checkSiblings();
+        for (const problem of problems) process.stderr.write(`${problem}\n`);
+        return problems.length === 0;
+      }),
+    );
+  program
+    .command('plugin-version')
+    .description(
+      'Write the version of the package in the current directory into its openclaw.plugin.json.',
+    )
+    .action(() =>
+      guarded(async () => {
+        await writePluginVersion();
         return true;
       }),
     );

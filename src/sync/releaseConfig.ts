@@ -1,0 +1,50 @@
+/**
+ * Checks that every published package releases through the shared preset:
+ * without it a release would skip the package's gates, its build or its
+ * changelog, and nothing else would fail. Reads each package's
+ * `.release-it.ts` and `package.json`.
+ *
+ * @module
+ */
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { isPublished } from '../detect/kinds.ts';
+import { readManifest } from '../detect/manifest.ts';
+import type { Detection } from '../detect/schema.ts';
+
+const configName = '.release-it.ts';
+const factory = 'createReleaseItConfig';
+
+/**
+ * Find the published packages whose release config isn't the shared one.
+ *
+ * @param detection - The repo's detection.
+ * @returns A message per problem; empty when there is none.
+ */
+export const releaseConfigProblems = async ({
+  root,
+  packages,
+}: Detection): Promise<string[]> => {
+  const problems = await Promise.all(
+    packages.filter(isPublished).map(async ({ dir }) => {
+      const at = dir === '.' ? '' : `${dir}/`;
+      const path = join(root, dir, configName);
+      const shared =
+        existsSync(path) && (await readFile(path, 'utf8')).includes(factory);
+      const manifest = await readManifest(join(root, dir));
+      return [
+        ...(shared
+          ? []
+          : [`${at}${configName} must export the shared ${factory}()`]),
+        ...(Object.hasOwn(manifest, 'release-it')
+          ? [
+              `${at}package.json still has a release-it key; move what it adds to ${configName}`,
+            ]
+          : []),
+      ];
+    }),
+  );
+  return problems.flat();
+};

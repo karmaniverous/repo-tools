@@ -17,6 +17,7 @@ describe('formatSync', () => {
       {
         detection,
         ok: false,
+        problems: ['.release-it.ts is wrong'],
         results: [
           { dest: 'CLAUDE.md', ownership: 'whole', status: 'unchanged' },
           {
@@ -46,9 +47,24 @@ describe('formatSync', () => {
         '--- a\n+++ b',
         '  skipped    p/package.json (no file to manage)',
         '',
+        'release config:',
+        '  .release-it.ts is wrong',
+        '',
         'sync --check: 1 file(s) differ; run repo-tools sync',
+        'sync --check: 1 release config problem(s) to fix by hand',
       ].join('\n'),
     );
+  });
+
+  it('counts only what failed', () => {
+    const text = formatSync(
+      { detection, ok: false, problems: ['a', 'b'], results: [] },
+      true,
+    );
+    expect(text).toMatch(
+      /\n {2}a\n {2}b\n\nsync --check: 2 release config problem\(s\) to fix by hand$/,
+    );
+    expect(text).not.toContain('differ');
   });
 
   it.each([
@@ -57,9 +73,9 @@ describe('formatSync', () => {
   ])(
     'summarises a clean run (check %s) and says when there are no files',
     (check, summary) => {
-      expect(formatSync({ detection, ok: true, results: [] }, check)).toMatch(
-        new RegExp(`files:\\n  none\\n\\n${summary}$`),
-      );
+      expect(
+        formatSync({ detection, ok: true, problems: [], results: [] }, check),
+      ).toMatch(new RegExp(`files:\\n  none\\n\\n${summary}$`));
     },
   );
 });

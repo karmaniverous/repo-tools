@@ -1,7 +1,8 @@
 name: CI
 
-# Written by repo-tools sync: don't edit it. This repo's settings are in the
-# ci key of package.json; https://github.com/karmaniverous/ci has them all.
+# Every repo's caller has this shape; only the with: block is the repo's own:
+# the commands CI runs, and any setting it changes. The inputs are listed at
+# https://github.com/karmaniverous/ci#inputs.
 
 on:
   pull_request:
@@ -26,3 +27,5 @@ jobs:
   ci:
     uses: karmaniverous/ci/.github/workflows/ci.yml@v{{ciMajor}}
     secrets: inherit
+    with:
+      package-commands: '["npm run verify"]'

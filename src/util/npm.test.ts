@@ -2,16 +2,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useTempRepos } from '../testing/tempRepo.ts';
-import {
-  npmCli,
-  npmCliCandidates,
-  npmInherit,
-  npmOutput,
-  npmRunScript,
-} from './npm.ts';
-
-const repo = useTempRepos();
+import { npmCli, npmCliCandidates, npmOutput } from './npm.ts';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -71,23 +62,7 @@ describe('npm', () => {
     spy.mockRestore();
   });
 
-  it('runs npm, returning its output or its exit status', () => {
+  it('runs npm, returning its output', () => {
     expect(npmOutput(['--version'], process.cwd()).trim()).toMatch(/^\d+\.\d+/);
-    expect(
-      npmInherit(['run', 'no-such-script', '--silent'], process.cwd()),
-    ).toBe(false);
-  });
-
-  it('runs a script in a package directory, reporting whether it passed', async () => {
-    const root = await repo({
-      'package.json': {
-        scripts: {
-          pass: 'node -e "process.exit(0)"',
-          fail: 'node -e "process.exit(3)"',
-        },
-      },
-    });
-    expect(npmRunScript(root, 'pass')).toBe(true);
-    expect(npmRunScript(root, 'fail')).toBe(false);
   });
 });

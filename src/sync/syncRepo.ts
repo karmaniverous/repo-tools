@@ -19,10 +19,10 @@ import { callsItself } from './caller.ts';
 import { type Destination, selectFor } from './catalog.ts';
 import { toLf } from './discover.ts';
 import { type Extension, type ExtensionInput, layersOf } from './extension.ts';
-import { foldersFor } from './folders.ts';
 import { loadCatalog } from './loadCatalog.ts';
 import type { Ownership } from './ownership.ts';
 import { planDestination } from './plan.ts';
+import { releaseConfigProblems } from './releaseConfig.ts';
 
 /**
  * What happened to one destination. `created` and `updated` are written;
@@ -50,9 +50,11 @@ export interface SyncResult {
 export interface SyncReport {
   /** The repo's detection. */
   detection: Detection;
-  /** One result per destination the repo gets, sorted by destination. */
+  /** One result per destination the repo gets: the root's, then each package's. */
   results: SyncResult[];
-  /** `false` when `--check` found a destination missing or different. */
+  /** What a release needs that no template can write; reported with and without `--check`. */
+  problems: string[];
+  /** `false` when `--check` found a destination missing or different, or any problem. */
   ok: boolean;
 }
 
@@ -131,7 +133,7 @@ export const syncWithLayers = async (
       : undefined;
   };
   const results: SyncResult[] = [];
-  for (const destination of selectFor(catalog, foldersFor(detection))) {
+  for (const destination of selectFor(catalog, detection)) {
     const note = skipNote(destination);
     results.push(
       note === undefined
@@ -144,10 +146,14 @@ export const syncWithLayers = async (
           },
     );
   }
+  const problems = await releaseConfigProblems(detection);
   return {
     detection,
     results,
-    ok: results.every((r) => r.status !== 'missing' && r.status !== 'differs'),
+    problems,
+    ok:
+      results.every((r) => r.status !== 'missing' && r.status !== 'differs') &&
+      (!check || problems.length === 0),
   };
 };
 

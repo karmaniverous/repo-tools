@@ -41,6 +41,25 @@ describe('discoverTemplates', () => {
     ]);
   });
 
+  it('puts a package folder’s files in every package, its root still to be placed', async () => {
+    const root = await repo({
+      'templates/package/gitignore': '{{packageRoot}} {{ciMajor}}\n',
+    });
+    expect(
+      (await discoverTemplates([testLayer(root)])).map((t) => [
+        t.dest,
+        t.content,
+      ]),
+    ).toEqual([['<package>/.gitignore', '{{packageRoot}} 1\n']]);
+  });
+
+  it('knows no package root outside a package folder', async () => {
+    const root = await repo({ 'templates/base/x': '{{packageRoot}}' });
+    await expect(discoverTemplates([testLayer(root)])).rejects.toThrow(
+      'unknown token {{packageRoot}}',
+    );
+  });
+
   it('numbers layers and gives every layer every layer’s tokens', async () => {
     const a = await repo({ 'templates/base/a': '{{fromB}}' });
     const b = await repo({ 'templates/base/b': '{{ciMajor}}' });
@@ -77,7 +96,7 @@ describe('discoverTemplates', () => {
   ])('fails on %s', async (_name, path) => {
     const root = await repo({ [path]: '' });
     await expect(discoverTemplates([testLayer(root)])).rejects.toThrow(
-      /a template must sit in one of the folders base, root, workspaces, library, root-library, service, app$/,
+      /a template must sit in one of the folders base, root, workspaces, library, service, app, root-library, workspaces-library, package, package-library$/,
     );
   });
 

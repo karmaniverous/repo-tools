@@ -3,18 +3,21 @@
  * tags `x.y.z`; a workspace package tags `<folder>/x.y.z` and its changelog
  * covers only its own folder. git-cliff writes `CHANGELOG.md` and the
  * GitHub release notes with the shared `cliff.toml`; `after:init` runs the
- * repo's `verify`; a `library` publishes to npm; `after:release` pushes a
- * `release/<tag>` branch. Reads `package.json` and runs `git rev-parse` in
- * the package directory.
+ * package's own `verify`, after checking a workspace package's ranges for its
+ * siblings; a `library` publishes to npm; `after:release` pushes a
+ * `release/<tag>` branch. Reads `package.json` and runs git in the package
+ * directory.
  *
  * @module
  */
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 import type { Config } from 'release-it';
 import { z } from 'zod';
 
 import { planChangelog } from '../release/changelog.ts';
+import { pluginManifest } from '../release/pluginVersion.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 import { kindsSchema, resolveKinds } from './kinds.ts';
 
@@ -26,6 +29,8 @@ export const releaseItOptionsSchema = z.strictObject({
   kinds: kindsSchema,
   /** The branch a release must run from. */
   branch: z.string().min(1).default('main'),
+  /** Commands run once the version is bumped, before the build and the changelog, in the package directory: whatever writes a file that carries the version. What they change in tracked files goes into the release commit. */
+  afterBump: z.array(z.string().trim().min(1)).default([]),
   /** GitHub `owner/repo`, for git-cliff's links; from the package's `repository` by default. */
   githubRepo: z
     .string()
@@ -50,19 +55,22 @@ export type ReleaseItOptions = z.input<typeof releaseItOptionsSchema>;
 /**
  * Build a package's release-it config.
  *
- * @param options - Kinds, release branch, GitHub repo, package directory and overrides.
+ * @param options - Kinds, release branch, commands after the bump, GitHub repo, package directory and overrides.
  * @returns The release-it config.
  * @throws Error on an unknown option, no `package.json`, or no GitHub repository to link to.
  *
  * @example
  * ```ts
- * export default createReleaseItConfig({ branch: 'dev' });
+ * export default createReleaseItConfig({
+ *   cwd: import.meta.dirname,
+ *   afterBump: ['npm run openapi'],
+ * });
  * ```
  */
 export const createReleaseItConfig = async (
   options: ReleaseItOptions = {},
 ): Promise<Config> => {
-  const { branch, cwd, overrides, ...given } = parseOrThrow(
+  const { afterBump, branch, cwd, overrides, ...given } = parseOrThrow(
     releaseItOptionsSchema,
     options,
     'createReleaseItConfig',
@@ -70,17 +78,18 @@ export const createReleaseItConfig = async (
   const dir = resolve(cwd ?? process.cwd());
   const kinds = await resolveKinds(given.kinds, 'createReleaseItConfig', dir);
   const publish = kinds.includes('library');
-  const { root, prefix, cliff, builds } = await planChangelog(
+  const { root, prefix, cliff, range, builds } = await planChangelog(
     dir,
     given.githubRepo,
   );
   const workspace = root !== '.';
   const tag = `${prefix}\${version}`;
   const releaseBranch = `release/${tag}`;
+  const notes = [cliff, range, '--strip header'].filter((s) => s !== '');
 
   const generated = {
     git: {
-      changelog: `${cliff} --unreleased --strip header`,
+      changelog: notes.join(' '),
       commitMessage: workspace
         ? 'chore: release ${name} v${version}'
         : 'chore: release v${version}',
@@ -91,13 +100,18 @@ export const createReleaseItConfig = async (
     github: {
       release: true,
       releaseName: "${name.split('/').pop()}@${version}",
-      releaseNotes: `${cliff} --unreleased --tag ${tag} --strip header`,
+      releaseNotes: [...notes, `--tag ${tag}`].join(' '),
     },
     hooks: {
       'after:init': [
-        workspace ? `npm run verify --prefix "${root}"` : 'npm run verify',
+        ...(workspace ? ['npx repo-tools check-siblings'] : []),
+        'npm run verify',
       ],
       'after:bump': [
+        ...(existsSync(join(dir, pluginManifest))
+          ? ['npx repo-tools plugin-version']
+          : []),
+        ...afterBump,
         // The build verify made carries the old version, if it carries one.
         ...(publish && builds ? ['npm run build'] : []),
         `${cliff} --tag ${tag} -o CHANGELOG.md`,

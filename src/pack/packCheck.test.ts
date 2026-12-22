@@ -10,9 +10,9 @@ import {
   zod,
 } from '../testing/packFixture.ts';
 import type { RepoFiles } from '../testing/tempRepo.ts';
-import { forbiddenPatterns, packCheckRepo } from './packCheck.ts';
+import { packCheckRepo } from './packCheck.ts';
 
-const { repo, fixture, problems } = usePackFixtures();
+const { fixture, problems } = usePackFixtures();
 
 describe('packCheck', { timeout: 120_000 }, () => {
   it('passes a sound library, with a types-only entry, and reports it', async () => {
@@ -122,19 +122,15 @@ describe('packCheck', { timeout: 120_000 }, () => {
     ]);
   });
 
-  it('fails a packed *.local file and a file matching ci.pack.forbidden', async () => {
+  it('fails a packed *.local file', async () => {
     const root = await fixture({
-      ...library({ ci: { pack: { forbidden: ['**/*.map'] } } }),
+      ...library(),
       'dist/.env.local': 'SECRET=1\n',
-      'dist/index.js.map': '{}\n',
     });
     const { problems: found, lines } = await problems(root);
-    expect(found).toEqual([
-      'dist/.env.local is packed but forbidden',
-      'dist/index.js.map is packed but forbidden',
-    ]);
+    expect(found).toEqual(['dist/.env.local is packed but forbidden']);
     expect(lines).toEqual([
-      'pack check: fixture-lib: failed\n  dist/.env.local is packed but forbidden\n  dist/index.js.map is packed but forbidden',
+      'pack check: fixture-lib: failed\n  dist/.env.local is packed but forbidden',
     ]);
   });
 
@@ -200,23 +196,5 @@ describe('packCheck', { timeout: 120_000 }, () => {
       { dir: 'packages/b', name: 'b', problems: [] },
     ]);
     expect(lines).toEqual(['pack check: a: ok', 'pack check: b: ok']);
-  });
-});
-
-describe('forbiddenPatterns', () => {
-  it('adds the repo patterns after *.local, and rejects an unknown ci.pack key', async () => {
-    expect(
-      await forbiddenPatterns(
-        await repo({ 'package.json': { ci: { pack: { forbidden: ['a'] } } } }),
-      ),
-    ).toEqual(['**/*.local', 'a']);
-    expect(await forbiddenPatterns(await repo({ 'package.json': {} }))).toEqual(
-      ['**/*.local'],
-    );
-    await expect(
-      forbiddenPatterns(
-        await repo({ 'package.json': { ci: { pack: { forbid: ['a'] } } } }),
-      ),
-    ).rejects.toThrow(/package\.json/);
   });
 });

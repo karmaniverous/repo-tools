@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { git, gitRepoOf } from '../testing/gitRepo.ts';
 import { useTempRepos } from '../testing/tempRepo.ts';
-import { writeChangelog } from './changelog.ts';
+import { planChangelog, writeChangelog } from './changelog.ts';
 
 const tempRepo = useTempRepos();
 const repository = 'https://github.com/acme/widget';
@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe('writeChangelog', () => {
-  it('covers one workspace package, a section per tag, prereleases included', async () => {
+  it('covers one workspace package, a section per regular release with its prereleases folded in', async () => {
     const root = await gitRepoOf(tempRepo, {
       'package.json': { private: true, workspaces: ['packages/*'] },
       'packages/core/package.json': { name: '@acme/core', repository },
@@ -25,12 +25,20 @@ describe('writeChangelog', () => {
       git(root, 'add', '-A');
       git(root, 'commit', '--quiet', '-m', subject);
     };
+    const release = async (version: string) => {
+      await commit(
+        `chore: release @acme/core v${version}`,
+        'packages/core/version',
+      );
+      git(root, 'tag', `core/${version}`);
+    };
     await commit('feat(api): one', 'packages/core/a');
-    git(root, 'tag', 'core/1.0.0-0');
+    await release('1.0.0-0');
     await commit('feat: elsewhere', 'other');
     await commit('[227] fix(api): two', 'packages/core/b');
-    git(root, 'tag', 'core/1.0.0');
+    await release('1.0.0');
     git(root, 'tag', 'other/9.0.0');
+    await release('1.0.1');
 
     // npx runs this repo's git-cliff, kept off the network.
     await symlink(
@@ -46,12 +54,18 @@ describe('writeChangelog', () => {
       'utf8',
     );
     const date = String.raw`\d{4}-\d\d-\d\d`;
-    expect(text).toMatch(
+    expect(text.slice(text.indexOf('## '))).toMatch(
       new RegExp(
-        String.raw`## \[1\.0\.0\] - ${date}\n\n### 🐛 Bug Fixes\n\n- \*\(api\)\* Two\n\n?## \[1\.0\.0-0\] - ${date}\n\n### 🚀 Features\n\n- \*\(api\)\* One`,
+        String.raw`^## \[1\.0\.1\] - ${date}\n\nNo changes to this package\.\n+## \[1\.0\.0\] - ${date}\n\n### 🚀 Features\n\n- \*\(api\)\* One\n\n?### 🐛 Bug Fixes\n\n- \*\(api\)\* Two\s*$`,
       ),
     );
-    expect(text).not.toMatch(/elsewhere|227|9\.0\.0/i);
+  });
+
+  it('finds no previous release in a repo with no commit yet', async () => {
+    const root = await gitRepoOf(tempRepo, {
+      'package.json': { name: 'w', repository },
+    });
+    expect((await planChangelog(root)).range).toBe('');
   });
 
   it('needs a GitHub repository to link to', async () => {

@@ -1,0 +1,10 @@
+{
+  "scripts": {
+    "changelog": "repo-tools changelog",
+    "release": "dotenvx run -f {{packageRoot}}/.env.local -- release-it",
+    "release:pre": "dotenvx run -f {{packageRoot}}/.env.local -- release-it --github.preRelease --preRelease --no-git.requireBranch"
+  },
+  "scriptDefaults": {
+    "build": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\""
+  }
+}

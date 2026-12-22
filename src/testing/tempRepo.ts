@@ -4,14 +4,15 @@
  *
  * @module
  */
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { afterEach } from 'vitest';
 
-/** File contents by repo-relative path; objects are written as JSON. */
-export type RepoFiles = Record<string, string | object>;
+import { type RepoFiles, writeFiles } from './repoFiles.ts';
+
+export type { RepoFiles };
 
 /**
  * Register cleanup for the calling test file and return a function that
@@ -29,14 +30,7 @@ export const useTempRepos = (): ((files: RepoFiles) => Promise<string>) => {
   return async (files) => {
     const root = await mkdtemp(join(tmpdir(), 'repo-tools-'));
     roots.push(root);
-    for (const [path, content] of Object.entries(files)) {
-      const target = join(root, path);
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(
-        target,
-        typeof content === 'string' ? content : JSON.stringify(content),
-      );
-    }
+    await writeFiles(root, files);
     return root;
   };
 };
