@@ -2,7 +2,22 @@
 
 Shared tooling for karmaniverous repos: one dev dependency that gives a repo its shared configs, the files it must carry, its release config and one `verify`. CI comes from [`karmaniverous/ci`](https://github.com/karmaniverous/ci), whose caller `repo-tools` writes.
 
-> **Status: under construction.** This release detects a repo's shape and its packages' kinds, syncs the shared files, ships the presets and runs `verify`. The adoption guide follows before 0.1.0.
+## Adopting
+
+1. Install `repo-tools` and the tools the repo uses (see [Presets](#presets)). Every repo needs the first line, and one that publishes a package needs both. The versions given are the newest that `repo-tools` accepts:
+
+   ```bash
+   npm install --save-dev @karmaniverous/repo-tools @types/node@24 @vitest/coverage-v8 eslint knip lefthook prettier typescript@6 vitest
+   npm install --save-dev git-cliff release-it rollup@4 typedoc typedoc-plugin-mdn-links
+   ```
+
+2. In `package.json`, set `"prettier": "@karmaniverous/repo-tools/prettier"`, and `engines.node` in every package that is published. Move the repo's own checks from `verify`, if it has one, to `verify:repo`.
+3. Delete what the presets and [`ci`](https://github.com/karmaniverous/ci) replace: the old ESLint, Prettier, Vitest, Rollup, knip, TypeDoc, release-it and Lefthook configs (installing Lefthook writes an example `lefthook.yml`; delete that too), the plugins only they used, and the workflows that ran the tests or published the docs. A config `sync` finds in place it leaves as it is, so delete one to get the seeded version, then add back what is the repo's own.
+4. Run `npx repo-tools sync` and read the diff: it replaces [whole files](#synced-files), and adds its own lines to the rest. Then run `git add --renormalize .`, since `.gitattributes` now sets every file's line endings.
+5. Add the scripts `sync` doesn't: `build`, and in a workspaces repo each package's own `lint`, `typecheck` and `test`. Then run `npm run verify` until it passes. Fix what it finds; an override goes in the repo's own config file.
+6. Open a pull request, and follow [`ci`'s adoption steps](https://github.com/karmaniverous/ci#adopting) for its settings, the first secret scan and the required check.
+
+To take a new version later, install it, run `npx repo-tools sync` and commit both together: `sync --check` fails until the synced files match the installed version.
 
 ## Detection
 
@@ -53,7 +68,7 @@ import { createEslintConfig } from '@karmaniverous/repo-tools/eslint';
 export default createEslintConfig({ tsconfigRootDir: import.meta.dirname });
 ```
 
-The ESLint, Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's: every repo gets `eslint.config.ts`, `knip.config.ts`, `lefthook.yml` and `tsconfig.json`; a `root`-shape repo gets `vitest.config.ts`; a repo with a `library` gets `rollup.config.ts`, `.release-it.ts` and `typedoc.json`. `sync` also writes `tsdoc.json`, which takes TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them. The seeded `tsconfig.json` extends `base.json` only: add the kind bases your packages need.
+The ESLint, Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's: every repo gets `eslint.config.ts`, `knip.config.ts`, `lefthook.yml` and `tsconfig.json`; a `root`-shape repo gets `vitest.config.ts`; a repo with a `library` gets `rollup.config.ts`, `.release-it.ts` and `typedoc.json`. `sync` also writes `tsdoc.json`, which defines TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them, whether or not the repo has TypeDoc. The seeded `tsconfig.json` extends `base.json` only: add the kind bases your packages need.
 
 ## Synced files
 
@@ -71,15 +86,15 @@ The tree is the manifest: a file added there is synced with no code change. Path
 
 How a file is owned depends on its path:
 
-| Ownership     | Files                                                                                                             | What stays the repo's                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| managed block | `.gitignore`, `.prettierignore`, `AGENTS.md`                                                                      | lines outside the `repo-tools: managed block` markers                                                                 |
-| managed keys  | `package.json`                                                                                                    | every key, scripts the template doesn't name, and the value of a canonical script that runs the package's own command |
-| merged JSON   | `.vscode/*.json`                                                                                                  | extra keys and array items; the template wins where they meet, and key order is never a difference                    |
-| seeded        | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …)                                                | everything, once written                                                                                              |
-| whole file    | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, `tsdoc.json`, copilot instructions, …) | nothing                                                                                                               |
+| Ownership     | Files                                                                                                                                         | What stays the repo's                                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| managed block | `.gitignore`, `.prettierignore`, `AGENTS.md`                                                                                                  | lines outside the `repo-tools: managed block` markers                                                                 |
+| managed keys  | `package.json`                                                                                                                                | every key, scripts the template doesn't name, and the value of a canonical script that runs the package's own command |
+| merged JSON   | `.vscode/*.json`                                                                                                                              | extra keys and array items; the template wins where they meet, and key order is never a difference                    |
+| seeded        | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …)                                                                            | everything, once written                                                                                              |
+| whole file    | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, `tsdoc.json`, `.github/workflows/ci.yml`, copilot instructions, …) | nothing                                                                                                               |
 
-A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. Two folders shipping the same whole or seeded file is an error. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them; merged JSON is edited in place, value by value, and a key it adds goes first in its object, so the repo's comments survive, beside the keys they annotate, everywhere except inside an array (or a value of another type) that `repo-tools` changes. One exception: a comment at the end of an object's opening-brace line moves onto the last key added to that object.
+A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. `.github/workflows/ci.yml` calls [`karmaniverous/ci`](https://github.com/karmaniverous/ci), the same in every repo; what differs between repos is in `package.json`'s [`ci` key](https://github.com/karmaniverous/ci#the-ci-key). A repo whose own workflow it calls, by its `repository` field, keeps that workflow. Two folders shipping the same whole or seeded file is an error. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them; merged JSON is edited in place, value by value, and a key it adds goes first in its object, so the repo's comments survive, beside the keys they annotate, everywhere except inside an array (or a value of another type) that `repo-tools` changes. One exception: a comment at the end of an object's opening-brace line moves onto the last key added to that object.
 
 A file with no managed block gets one at the top, or at the end in Markdown, below the repo's own title. Broken markers (one without the other, two blocks, the end before the start) stop `sync` with an error naming the file, rather than leave stale lines behind. A `scriptDefaults` script or a seeded file that is missing is written again: to opt out, give it a value of your own rather than deleting it. A canonical script that runs the package's own command with arguments (the script's first word is one of its `bin` names, as `repo-tools verify` is for `repo-tools`) keeps the repo's value when that runs something and ends with the same arguments, because npm can't run a package's own `bin` by name: `repo-tools` itself runs `tsx src/cli/repo-tools/index.ts verify`. `sync --check` checks only that ending, since the package that provides a command is trusted to run it from source. In practice only `repo-tools` itself meets this; see [verify](#verify).
 
@@ -109,7 +124,7 @@ An extension's `templates` folder has the same layout as `repo-tools`' own, and 
 
 ## verify
 
-`repo-tools verify` (`npm run verify`, a canonical script at the root, which `sync --check` fails if it is anything else; the package that provides the command is the [one exception](#synced-files)) is the one definition of green: run it before every push; release-it runs it before a release, and CI runs it on Linux and Windows. It runs, in order, stopping at the first gate that fails:
+`repo-tools verify` (`npm run verify`, a canonical script at the root, which `sync --check` fails if it is anything else; the package that provides the command is the [one exception](#synced-files)) is the one definition of green: run it before every push; release-it runs it before a release, and [`karmaniverous/ci`](https://github.com/karmaniverous/ci) runs it on Linux and Windows. It runs, in order, stopping at the first gate that fails:
 
 1. `repo-tools sync --check`;
 2. at the root: `format:check`, `lint`, `typecheck`, `knip`, `docs`;
@@ -150,7 +165,7 @@ npm ci
 npm run verify
 ```
 
-This repo runs its own `verify` from source. Its `verify:repo` packs the package again and proves what only `repo-tools` promises: every template is in the tarball, the installed bin reports this version and syncs a fresh repo to a clean `sync --check`, and the runtime entry detects a repo. Then it syncs a small library repo from the tarball, installs the peer tools at the versions this repo uses, and runs `tsc`, ESLint, Prettier, Vitest, TypeDoc, knip, `lefthook validate`, a Rollup build and release-it's config loader on it, through the seeded configs. CI runs `npm run verify` on Linux and Windows, on the `engines.node` floor and the `.nvmrc` version.
+This repo runs its own `verify` from source. Its `verify:repo` packs the package again and proves what only `repo-tools` promises: every template is in the tarball, the installed bin reports this version and syncs a fresh repo to a clean `sync --check`, and the runtime entry detects a repo. Then it syncs a small library repo from the tarball, installs the peer tools at the versions this repo uses, and runs `tsc`, ESLint, Prettier, Vitest, TypeDoc, knip, `lefthook validate`, a Rollup build and release-it's config loader on it, through the seeded configs. CI is [`karmaniverous/ci`](https://github.com/karmaniverous/ci), through the same caller every repo gets.
 
 ## License
 
