@@ -11,13 +11,30 @@ Shared tooling for karmaniverous repos: one dev dependency that gives a repo its
    npm install --save-dev git-cliff release-it rollup@4 typedoc typedoc-plugin-mdn-links
    ```
 
-2. In `package.json`, set `"prettier": "@karmaniverous/repo-tools/prettier"`, and `engines.node` in every package that is published. Move the repo's own checks from `verify`, if it has one, to `verify:repo`.
+2. In `package.json`, set `"prettier": "@karmaniverous/repo-tools/prettier"`, `repository`, and `engines.node`. Every package that is published needs the last two as well. Move the repo's own checks from `verify`, if it has one, to `verify:repo`.
 3. Delete what the presets and [`ci`](https://github.com/karmaniverous/ci) replace: the old ESLint, Prettier, Vitest, Rollup, knip, TypeDoc, release-it and Lefthook configs (installing Lefthook writes an example `lefthook.yml`; delete that too), the plugins only they used, and the workflows that ran the tests or published the docs. A config `sync` finds in place it leaves as it is, so delete one to get the seeded version, then add back what is the repo's own.
 4. Run `npx repo-tools sync` and read the diff: it replaces [whole files](#synced-files), and adds its own lines to the rest. Then run `git add --renormalize .`, since `.gitattributes` now sets every file's line endings.
-5. Add the scripts `sync` doesn't: `build`, and in a workspaces repo each package's own `lint`, `typecheck` and `test`. Then run `npm run verify` until it passes. Fix what it finds; an override goes in the repo's own config file.
+5. Add the `build` script, which `sync` doesn't write. For the Rollup preset:
+
+   ```json
+   "build": "rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\""
+   ```
+
+   A repo with workspaces needs [a little more](#a-repo-with-workspaces). Then run `npm run verify` until it passes. Fix what it finds; an override goes in the repo's own config file.
+
 6. Open a pull request, and follow [`ci`'s adoption steps](https://github.com/karmaniverous/ci#adopting) for its settings, the first secret scan and the required check.
 
 To take a new version later, install it, run `npx repo-tools sync` and commit both together: `sync --check` fails until the synced files match the installed version.
+
+### A repo with workspaces
+
+`sync` writes only at the root. In step 5, also:
+
+- Give each package its own `typecheck`, `test` and, if it is published, `build` script, with a copy of the root's `tsconfig.json` and the Vitest and Rollup configs they read. Leave out `lint`: the root's covers every package, and the TSDoc rule finds `tsdoc.json` only when ESLint runs from the root.
+- Add a `build` script at the root that builds the packages, each after those it depends on: `ci` runs it before the pack check. If they use the Rollup script above, install `@rollup/plugin-typescript` at the root too, or knip reports it.
+- If a package imports another, map that package's name to its source in `compilerOptions.paths`, both in the importing package's `tsconfig.json` and in the root's. `lint` and `docs` run before anything is built.
+- List each package's entry file in `typedoc.json`'s `entryPoints`: docs are only built from the root.
+- Copy the root's `.release-it.ts` into each package you release, for tags like `<folder>/1.2.3`. Keep the root's, and its `rollup.config.ts`: `sync --check` fails without them.
 
 ## Detection
 
