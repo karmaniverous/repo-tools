@@ -121,19 +121,12 @@ const checkReplacedScripts = (
   });
 };
 
-const checkContent = (
-  { dest, ownership, templates }: Destination,
-  inEveryPackage: readonly Template[],
-): void => {
+const checkContent = ({ ownership, templates }: Destination): void => {
   // A repo has one shape, so only the templates it can get together compose.
   if (ownership === 'managed-keys')
     for (const shape of shapeSchema.options)
       composePackageTemplate(
-        // A package's file spelled out in a root folder also gets the package folders' parts.
-        (dest === 'package.json' || dest.startsWith(packagePlaceholder)
-          ? templates
-          : [...templates, ...inEveryPackage].sort(byComposition)
-        ).filter((t) => isFolderOf(t.folder, shape)),
+        templates.filter((t) => isFolderOf(t.folder, shape)),
       );
   if (ownership === 'merged-json')
     for (const t of templates) parseJson(t.content, t.source, true);
@@ -163,10 +156,9 @@ export const buildCatalog = (
       ownership: seeds.has(dest) ? 'seeded' : ownershipOf(dest),
       templates: [...ts].sort(byComposition),
     }));
-  const inEveryPackage = grouped.get(`${packagePlaceholder}package.json`) ?? [];
   for (const d of catalog) {
     if (d.ownership === 'whole') checkWhole(d, layers);
-    checkContent(d, inEveryPackage);
+    checkContent(d);
   }
   checkReplaces(catalog, layers);
   checkReplacedScripts(catalog, layers);
@@ -205,13 +197,17 @@ const join = (fromRoot: Destination, fromPackage: Destination): Destination => {
       return fromRoot.ownership === 'seeded' && b.layer > a.layer
         ? fromPackage
         : fromRoot;
-    default:
-      return {
+    default: {
+      const joined = {
         ...fromRoot,
         templates: [...fromRoot.templates, ...fromPackage.templates].sort(
           byComposition,
         ),
       };
+      // Which package folders apply is known only now, and nothing is written yet.
+      checkContent(joined);
+      return joined;
+    }
   }
 };
 
@@ -232,7 +228,7 @@ const joinShared = (destinations: readonly Destination[]): Destination[] => {
  * @param catalog - The checked catalog.
  * @param detection - The repo's detection.
  * @returns The repo's destinations: the root's, then each package's.
- * @throws Error when a root folder and a package folder give a package the same whole file.
+ * @throws Error when a root folder and a package folder give a package the same whole file, or scripts that don't compose.
  */
 export const selectFor = (
   catalog: readonly Destination[],

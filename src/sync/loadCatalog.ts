@@ -23,7 +23,8 @@ export const loadCatalog = async (
 
 /**
  * Check extensions layered on `repo-tools`' own templates: folders, tokens,
- * duplicate whole files, `replaces` and template content. An extender's
+ * duplicates, what `replaces`, `replacesScripts` and `seeds` list, and
+ * template content. An extender's
  * tests call it to prove its layering.
  *
  * @param extensions - The extensions, in the order they layer.

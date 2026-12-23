@@ -1,5 +1,6 @@
 /**
- * How `repo-tools sync` owns a destination, decided by its path alone. Pure.
+ * How `repo-tools sync` owns a destination, decided by its path; an
+ * extension's `seeds` can make a whole file seeded. Pure.
  *
  * - **managed block:** `.gitignore`, `.prettierignore` and `AGENTS.md`;
  *   the repo's lines outside the markers are its own.
@@ -49,7 +50,7 @@ const seededPaths: ReadonlySet<string> = new Set([
 const mergedJsonPattern = /^\.vscode\/[^/]+\.json$/;
 
 /**
- * How a destination is owned.
+ * How a destination is owned, going by its path.
  *
  * @param dest - The destination, relative to the repo root (or to a workspace package, under `<package>/`), with `/` separators.
  * @returns Its ownership.

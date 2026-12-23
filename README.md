@@ -179,7 +179,7 @@ The templates are real files under [`templates/`](https://github.com/karmanivero
 
 The tree is the manifest: a file added there is synced with no code change. Paths are relative to the repo root or, in the last two folders, to the package. npm never packs a file named `.gitignore`, `.npmrc` or `.npmignore`, so those templates are stored undotted (`templates/base/gitignore`) and written dotted.
 
-How a file is owned depends on its path:
+How a file is owned depends on its path (an [extension](#extensions) can also list whole files of its own to seed):
 
 | Ownership | Files | What stays the repo's |
 | --- | --- | --- |

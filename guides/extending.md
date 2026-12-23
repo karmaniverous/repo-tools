@@ -108,7 +108,7 @@ export const extensionAt = (root: URL) =>
     name: '@acme/my-tools',
     templates: fileURLToPath(new URL('templates', root)),
     replaces: ['.github/copilot-instructions.md'],
-    replacesScripts: ['release'],
+    replacesScripts: ['release', 'release:pre'],
     seeds: ['deploy.config.json'],
     tokens: { acmeMajor: '2' },
   });
@@ -164,8 +164,11 @@ templates/
     package.json                          more scripts
     eslint.config.ts                      its version of a seeded file
     deploy.config.json                    a starter file of its own, in seeds
+  root-library/                           repos that are one published package
+    package.json                          its version of the release scripts
   package-library/                        every published workspace package
     LICENSE
+    package.json                          the same
   service/                                repos with a packages/service
     packages/service/gitignore            written to packages/service/.gitignore
 ```
@@ -204,7 +207,7 @@ To change a script that `repo-tools` names, list it in `replacesScripts` and giv
 
 Put it in the folders where `repo-tools` names the script. These two are in `root-library` and `package-library`; in `base`, repos that publish nothing would get `release` too. If you change `changelog`, `sync --check` no longer checks that a release's changelog comes from `repo-tools changelog`. Keep it writing `CHANGELOG.md`, because the release runs it.
 
-Within a layer, name a script once for any one repo or package. `service/packages/service/package.json` counts with the package folders, since the service gets the scripts of both.
+Within a layer, name a script once for any one repo or package. `service/packages/service/package.json` counts with the package folders, since the service gets the scripts of both. Which of those folders a package gets depends on the repo, so `sync` checks this, before it writes anything, and `checkExtensions` doesn't.
 
 ### Tests
 

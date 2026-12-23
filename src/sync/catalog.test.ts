@@ -111,25 +111,6 @@ describe('buildCatalog', () => {
     );
   });
 
-  it('checks a package’s spelled-out package.json with the package folders’', () => {
-    const replacing = (names: string[]) => () =>
-      buildCatalog(
-        [
-          t(0, 'package', '<package>/package.json', '{"scripts":{"a":"x"}}'),
-          t(
-            1,
-            'service',
-            'packages/service/package.json',
-            '{"scripts":{"a":"y"}}',
-            names,
-          ),
-        ],
-        [layer('L0'), { ...layer('L1'), replacesScripts: names }],
-      );
-    expect(replacing(['a'])).not.toThrow();
-    expect(replacing([])).toThrow('list it in replacesScripts');
-  });
-
   it('fails when a later layer ships a whole file it does not list in replaces', () => {
     expect(() =>
       buildCatalog(

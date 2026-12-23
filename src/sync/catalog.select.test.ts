@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Detection } from '../detect/schema.ts';
-import { one, t, two } from '../testing/catalog.ts';
+import { layer, one, t, two } from '../testing/catalog.ts';
 import { buildCatalog, selectFor } from './catalog.ts';
 import type { Template } from './discover.ts';
 
@@ -118,6 +118,47 @@ describe('selectFor', () => {
       ).toEqual([[spelledOut, [winner]]]);
     },
   );
+
+  it('checks a spelled-out package.json against the package folders the package gets', () => {
+    const select =
+      (names: string[], ...kinds: Detection['packages'][number]['kinds']) =>
+      () =>
+        picked(
+          [
+            t(
+              0,
+              'package-library',
+              '<package>/package.json',
+              '{"scripts":{"a":"x"}}',
+            ),
+            t(
+              1,
+              'package-library',
+              '<package>/package.json',
+              '{"scripts":{"a":"y"}}',
+              ['a'],
+            ),
+            t(
+              2,
+              'service',
+              'packages/service/package.json',
+              '{"scripts":{"a":"z"}}',
+              names,
+            ),
+          ],
+          repoOf('workspaces', pkg('packages/service', kinds)),
+          [
+            layer('L0'),
+            { ...layer('L1'), replacesScripts: ['a'] },
+            { ...layer('L2'), replacesScripts: names },
+          ],
+        );
+    expect(select([], 'service')).not.toThrow();
+    expect(select(['a'], 'library', 'service')).not.toThrow();
+    expect(select([], 'library', 'service')).toThrow(
+      'list it in replacesScripts',
+    );
+  });
 
   it('fails when a root folder and a package folder write one whole file', () => {
     expect(() =>
