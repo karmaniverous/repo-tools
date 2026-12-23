@@ -66,7 +66,7 @@ const runNode = (args: readonly string[], cwd: string) => {
   };
 };
 
-const consumerTsconfig = (nodeTypes: boolean, file: string) => ({
+const consumerTsconfig = (nodeTypes: boolean) => ({
   compilerOptions: {
     module: 'nodenext',
     moduleResolution: 'nodenext',
@@ -76,7 +76,7 @@ const consumerTsconfig = (nodeTypes: boolean, file: string) => ({
     skipLibCheck: false,
     types: nodeTypes ? ['node'] : [],
   },
-  files: [file],
+  files: ['index.ts'],
 });
 
 const checkTypes = async (
@@ -89,39 +89,39 @@ const checkTypes = async (
       'typescript is not installed, so the typed entry points cannot be checked',
     ];
   const nodeTypes = existsSync(join(dir, 'node_modules', '@types', 'node'));
-  const check = async (name: string, lines: readonly string[]) => {
-    if (lines.length === 0) return [];
-    const project = `tsconfig.${name}.json`;
-    await writeFile(join(dir, `${name}.ts`), lines.join(''));
-    await writeFile(
-      join(dir, project),
-      JSON.stringify(consumerTsconfig(nodeTypes, `${name}.ts`)),
-    );
+  const importing = typed.filter(({ loads }) => loads.length > 0);
+  const sources = [
+    ...(importing.length === 0
+      ? []
+      : [
+          importing
+            .map(
+              ({ specifier }, i) =>
+                `export type * as e${String(i)} from '${specifier}';\n`,
+            )
+            .join(''),
+        ]),
+    // An entry with no code may only declare globals, or modules such as
+    // '*.md': a consumer references it, since there is nothing to import. Each
+    // is checked alone, so that what it declares hides no error in another.
+    ...typed
+      .filter(({ loads }) => loads.length === 0)
+      .map(({ specifier }) => `/// <reference types="${specifier}" />\n`),
+  ];
+  await writeFile(
+    join(dir, 'tsconfig.json'),
+    JSON.stringify(consumerTsconfig(nodeTypes)),
+  );
+  const problems: string[] = [];
+  for (const source of sources) {
+    await writeFile(join(dir, 'index.ts'), source);
     const { ok, output } = runNode(
-      [join(typescript, 'bin', 'tsc'), '-p', project],
+      [join(typescript, 'bin', 'tsc'), '-p', '.'],
       dir,
     );
-    return ok ? [] : [`a strict consumer's tsc fails:\n${output}`];
-  };
-  const [code, bare] = [true, false].map((loaded) =>
-    typed.filter(({ loads }) => loads.length > 0 === loaded),
-  );
-  return [
-    ...(await check(
-      'index',
-      code.map(
-        ({ specifier }, i) =>
-          `export type * as e${String(i)} from '${specifier}';\n`,
-      ),
-    )),
-    // An entry with no code may only declare globals, or modules such as
-    // '*.md': a consumer references it, since there is nothing to import. It
-    // is checked apart, so that what it declares hides no error in the rest.
-    ...(await check(
-      'types',
-      bare.map(({ specifier }) => `/// <reference types="${specifier}" />\n`),
-    )),
-  ];
+    if (!ok) problems.push(`a strict consumer's tsc fails:\n${output}`);
+  }
+  return problems;
 };
 
 /**

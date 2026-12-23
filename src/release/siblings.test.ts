@@ -46,7 +46,7 @@ describe('siblingProblems', () => {
       expect(
         siblingProblems({ name: 'sdk', dependencies: { core: range } }, [core]),
       ).toEqual([
-        `dependencies has core ${range}, which is not a version range: whoever installs the package would get another core, or none; use a range (such as ^0.4.0)`,
+        `dependencies has core ${range}, which is not a version range, so it may not give the core in this repo; use a range (such as ^0.4.0)`,
       ]);
     },
   );
@@ -64,11 +64,14 @@ describe('siblingProblems', () => {
       { dependencies: { bare: 'file:../bare' } },
       1,
     ],
-  ])('with a path or a tag in %s, reports %i', (_name, manifest, count) => {
-    expect(
-      siblingProblems({ name: 'sdk', ...manifest }, [core, { name: 'bare' }]),
-    ).toHaveLength(count);
-  });
+  ])(
+    'finds what is wrong with a path or a tag in %s',
+    (_name, manifest, count) => {
+      expect(
+        siblingProblems({ name: 'sdk', ...manifest }, [core, { name: 'bare' }]),
+      ).toHaveLength(count);
+    },
+  );
 });
 
 describe('missingSiblings', () => {

@@ -34,7 +34,7 @@ const rangeProblem = (
     // In this repo, the folder holds the version here.
     return !installed && range.startsWith('file:')
       ? undefined
-      : `has ${name} ${range}, which is not a version range: whoever installs the package would get another ${name}, or none; use a range${version === undefined ? '' : ` (such as ^${version})`}`;
+      : `has ${name} ${range}, which is not a version range, so it may not give the ${name} in this repo; use a range${version === undefined ? '' : ` (such as ^${version})`}`;
   return version === undefined || satisfies(version, range)
     ? undefined
     : `has ${name} ${range}, which excludes ${version}, the version in this repo: release ${name} first if it isn't out, then raise the range (such as ^${version})`;
