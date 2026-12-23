@@ -38,7 +38,9 @@ body = """
             {% endif %}\
     {% endfor %}
 {% endif %}\
-{% endfor %}
+{% endfor %}\
+{% if previous.version %}
+{% endif %}
 """
 trim = true
 render_always = true

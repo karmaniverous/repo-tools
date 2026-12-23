@@ -23,6 +23,10 @@ const fields = [
   'devDependencies',
 ] as const;
 
+/** Whether npm takes `version` for `range`: `*`, or nothing, is any version, prereleases too, which semver leaves out. */
+const accepts = (range: string, version: string): boolean =>
+  ['', '*'].includes(range.trim()) || satisfies(version, range);
+
 /** What is wrong with one range for a sibling, if anything; `installed` says whether whoever installs the package gets the sibling too. */
 const rangeProblem = (
   range: string,
@@ -40,7 +44,7 @@ const rangeProblem = (
     const such = version === undefined ? '' : ` (such as ^${version})`;
     return `has ${name} ${range}, which is ${why}; use a range${such}`;
   }
-  return version === undefined || satisfies(version, range)
+  return version === undefined || accepts(range, version)
     ? undefined
     : `has ${name} ${range}, which excludes ${version}, the version in this repo: release ${name} first if it isn't out, then raise the range (such as ^${version})`;
 };

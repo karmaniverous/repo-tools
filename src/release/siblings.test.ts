@@ -24,6 +24,22 @@ describe('siblingProblems', () => {
     ]);
   });
 
+  // npm installs a prerelease for `*`; for any other range it asks semver.
+  it.each([
+    ['*', 0],
+    [' * ', 0],
+    ['', 0],
+    ['^0.5.0-0', 0],
+    ['>=0.0.0', 1],
+    ['^0.5.0', 1],
+  ])('with %j for a prerelease, finds %i problems', (range, count) => {
+    expect(
+      siblingProblems({ name: 'sdk', dependencies: { core: range } }, [
+        { name: 'core', version: '0.5.0-1' },
+      ]),
+    ).toHaveLength(count);
+  });
+
   it.each([
     ['a range that includes the version', { core: '^0.4.0' }],
     ['a package from elsewhere', { other: '^9.0.0' }],

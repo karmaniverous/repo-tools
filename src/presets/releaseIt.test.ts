@@ -271,6 +271,7 @@ describe('createReleaseItConfig', () => {
     [{ repository: 7 }, {}, /repository/],
     [{ repository }, { githubRepo: 'nope' }, /owner\/repo/],
     [{ repository }, { other: 1 }, /other/],
+    [{ repository }, { overrides: { git: {}, gihub: {} } }, /gihub/],
     [{ repository }, { afterBump: [' '] }, /afterBump/],
     [{ repository }, { siblings: ['a" b'] }, /a package name/],
   ])('refuses %j with %j', async (manifest, options, message) => {

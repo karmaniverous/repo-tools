@@ -2,8 +2,9 @@
  * `createKnipConfig`: a knip config for every package Detection finds, so a
  * workspaces repo needs no entry per package. Each workspace's entry and
  * project globs are kept only when they match a file (knip hints at any
- * that don't), and an export used only in its own file isn't reported; the
- * repo's overrides then merge in, workspace by workspace.
+ * that don't), an export used only in its own file isn't reported, and a file
+ * isn't taken for a test because of its folder; the repo's overrides then
+ * merge in, workspace by workspace.
  * Reads the file system.
  *
  * @module
@@ -39,8 +40,18 @@ const entryGlobs = ['src/index.{ts,tsx}', 'src/cli/*/index.ts', 'src/main.tsx'];
 /** Project candidates: every source file, the package's scripts, and root config files. */
 const projectGlobs = [
   'src/**/*.{ts,tsx}',
-  'scripts/**/*.{ts,mts,cts}',
+  'scripts/**/*.{ts,mts,cts,js,mjs,cjs}',
   '*.{ts,mts,cts}',
+];
+
+/**
+ * What knip's Node.js plugin takes for an entry. When a script runs
+ * `node --test`, it adds every file in a `test/` folder, as Node does when it
+ * is given no files; the second glob takes out those that aren't tests by name.
+ */
+const nodeEntries = [
+  'server.js',
+  '!**/test/**/!(*{.,-,_}test|test-*|test).{cjs,mjs,js,cts,mts,ts}',
 ];
 
 /** The globs that match at least one file under `cwd`. */
@@ -90,7 +101,8 @@ const merge = (base: Workspace, override: Workspace = {}): Workspace => {
 
 /**
  * Build a repo's knip config from what Detection finds. An export used only
- * in its own file isn't reported.
+ * in its own file isn't reported, and a file in a `test/` folder is an entry
+ * only when it is a test.
  *
  * @param options - The repo root and per-workspace overrides.
  * @returns The knip config: one workspace in the `root` shape, the root and every package in the `workspaces` shape.
@@ -135,6 +147,7 @@ export const createKnipConfig = async (
     );
   return {
     ignoreExportsUsedInFile: true,
+    node: { entry: nodeEntries },
     ...(detection.shape === 'root' ? workspaces['.'] : { workspaces }),
   };
 };
