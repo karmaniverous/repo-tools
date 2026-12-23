@@ -45,9 +45,9 @@ export const releaseItOptionsSchema = z.strictObject({
     .optional(),
   /** The package directory, which must be the one release-it runs in: the hooks' paths and git-cliff's `--repository` are relative to it. The current directory by default. */
   cwd: z.string().optional(),
-  /** Merged over the generated config, section by section (`git`, `github`, `npm`, `hooks`); a hook given here replaces the generated one. */
+  /** Merged over the generated config, section by section (`git`, `github`, `npm`, `hooks`), and no other; a hook given here replaces the generated one. */
   overrides: z
-    .object({
+    .strictObject({
       git: sectionSchema.optional(),
       github: sectionSchema.optional(),
       npm: sectionSchema.optional(),
@@ -64,7 +64,7 @@ export type ReleaseItOptions = z.input<typeof releaseItOptionsSchema>;
  *
  * @param options - Kinds, release branch, commands after the bump, changelog config, required siblings, GitHub repo, package directory and overrides.
  * @returns The release-it config.
- * @throws Error on an unknown option, no `package.json`, no GitHub repository to link to, or no file at `changelogConfig`.
+ * @throws Error on an unknown option or section of `overrides`, no `package.json`, no GitHub repository to link to, or no file at `changelogConfig`.
  *
  * @example
  * ```ts

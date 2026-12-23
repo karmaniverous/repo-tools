@@ -44,6 +44,16 @@ const projectGlobs = [
   '*.{ts,mts,cts}',
 ];
 
+/**
+ * What knip's Node.js plugin takes for an entry. When a script runs
+ * `node --test`, it adds every file in a `test/` folder, as Node does when it
+ * is given no files; the second glob takes out those that aren't tests by name.
+ */
+const nodeEntries = [
+  'server.js',
+  '!**/test/**/!(*{.,-,_}test|test-*|test).{cjs,mjs,js,cts,mts,ts}',
+];
+
 /** The globs that match at least one file under `cwd`. */
 const matching = async (globs: string[], cwd: string): Promise<string[]> => {
   const found = await Promise.all(
@@ -91,10 +101,8 @@ const merge = (base: Workspace, override: Workspace = {}): Workspace => {
 
 /**
  * Build a repo's knip config from what Detection finds. An export used only
- * in its own file isn't reported. knip's Node.js plugin is off: when a
- * script runs `node --test`, it takes every file in a `test/` folder for an
- * entry, so none of them is ever unused. The test files the script names are
- * entries without it.
+ * in its own file isn't reported, and a file in a `test/` folder is an entry
+ * only when it is a test.
  *
  * @param options - The repo root and per-workspace overrides.
  * @returns The knip config: one workspace in the `root` shape, the root and every package in the `workspaces` shape.
@@ -139,7 +147,7 @@ export const createKnipConfig = async (
     );
   return {
     ignoreExportsUsedInFile: true,
-    node: false,
+    node: { entry: nodeEntries },
     ...(detection.shape === 'root' ? workspaces['.'] : { workspaces }),
   };
 };

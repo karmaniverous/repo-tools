@@ -6,14 +6,17 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { useTempRepos } from '../testing/tempRepo.ts';
-import { createKnipConfig, type KnipOptions } from './knip.ts';
+import { createKnipConfig } from './knip.ts';
 
 const tempRepo = useTempRepos();
-const always = { ignoreExportsUsedInFile: true, node: false };
+const always = {
+  ignoreExportsUsedInFile: true,
+  node: { entry: ['server.js', expect.stringMatching(/^!\*\*\/test\//)] },
+};
 
 /** The files knip itself calls unused, with the config `createKnipConfig` gives. */
-const unusedFiles = async (root: string, options: KnipOptions = {}) => {
-  const config = await createKnipConfig({ root, ...options });
+const unusedFiles = async (root: string) => {
+  const config = await createKnipConfig({ root });
   await writeFile(join(root, 'knip.json'), JSON.stringify(config));
   const { stdout } = spawnSync(
     process.execPath,
@@ -132,37 +135,43 @@ describe('createKnipConfig', () => {
     });
   });
 
-  it('has knip find unused scripts and test helpers, beside a script that runs node --test', async () => {
-    const root = await tempRepo({
-      'package.json': {
-        private: true,
-        workspaces: ['packages/*'],
-        scripts: {
-          'test:root': 'node --test scripts/*.test.mjs',
-          gen: 'node scripts/gen.mjs',
-        },
-      },
-      'scripts/gen.mjs': "import './used.mjs';",
-      'scripts/used.mjs': '',
-      'scripts/unused.mjs': '',
-      'scripts/one.test.mjs': "import './tested.mjs';",
-      'scripts/tested.mjs': '',
-      'packages/a/package.json': { name: 'a' },
-      'packages/a/src/index.ts': '',
-      'packages/a/src/test/unused.ts': '',
-      'packages/a/scripts/unused.cjs': '',
-    });
-    const scripts = ['packages/a/scripts/unused.cjs', 'scripts/unused.mjs'];
-    expect(await unusedFiles(root)).toEqual([
-      scripts[0],
-      'packages/a/src/test/unused.ts',
-      scripts[1],
-    ]);
-    // A repo can turn the plugin on again for a package.
-    expect(
-      await unusedFiles(root, { overrides: { 'packages/a': { node: true } } }),
-    ).toEqual(scripts);
-  });
+  const shapes = {
+    'every package of a workspaces repo': ['packages/a/', 'scripts/*.test.mjs'],
+    'a single package, whose script names no test files': ['', ''],
+  };
+  it.each(Object.entries(shapes))(
+    'has knip find unused scripts and test helpers in %s',
+    async (_name, [dir, tests]) => {
+      const scripts = {
+        'test:root': `node --test ${tests}`,
+        gen: 'node scripts/gen.mjs',
+      };
+      const root = await tempRepo({
+        'package.json':
+          dir === ''
+            ? { name: 'a', scripts }
+            : { private: true, workspaces: ['packages/*'], scripts },
+        'scripts/gen.mjs': "import './used.mjs';",
+        'scripts/used.mjs': '',
+        'scripts/unused.mjs': '',
+        'scripts/one.test.mjs': "import './tested.mjs';",
+        'scripts/tested.mjs': '',
+        ...(dir === '' ? {} : { [`${dir}package.json`]: { name: 'a' } }),
+        [`${dir}src/index.ts`]: '',
+        [`${dir}src/test/unused.ts`]: '',
+        [`${dir}src/test/helper.ts`]: '',
+        [`${dir}src/test/one.test.ts`]: "import './helper.ts';",
+        [`${dir}scripts/gone.cjs`]: '',
+      });
+      expect(await unusedFiles(root)).toEqual(
+        [
+          `${dir}scripts/gone.cjs`,
+          `${dir}src/test/unused.ts`,
+          'scripts/unused.mjs',
+        ].sort(),
+      );
+    },
+  );
 
   it('refuses an override for a workspace that does not exist', async () => {
     const root = await tempRepo({ 'package.json': { name: 'one' } });
