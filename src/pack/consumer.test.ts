@@ -18,7 +18,7 @@ const dual = (cjs: string): Parameters<typeof fixture>[0] => ({
   'dist/index.cjs': cjs,
 });
 
-describe('proveConsumer', { timeout: 120_000 }, () => {
+describe('proveConsumer', () => {
   it('loads an entry only require reaches with require', async () => {
     const root = await fixture({
       'package.json': {

@@ -31,7 +31,7 @@ const cliffRepo = async (files: RepoFiles) => {
   return root;
 };
 
-describe('writeChangelog', { timeout: 60_000 }, () => {
+describe('writeChangelog', () => {
   it('covers one workspace package, a section per regular release with its prereleases folded in', async () => {
     const root = await cliffRepo({
       'package.json': { private: true, workspaces: ['packages/*'] },

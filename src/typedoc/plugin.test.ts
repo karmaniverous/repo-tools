@@ -39,7 +39,7 @@ const homePage = async (files: RepoFiles, options: object) => {
   return readFile(join(root, 'docs/index.html'), 'utf8');
 };
 
-describe('the TypeDoc plugin', { timeout: 60_000 }, () => {
+describe('the TypeDoc plugin', () => {
   it('shows a single package’s release under the title', async () => {
     const page = await homePage(
       { 'package.json': { name: 'w', version: '1.2.0' }, ...source },
