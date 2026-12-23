@@ -9,7 +9,14 @@ const calls = (content: string, repo: string | undefined) =>
       dest,
       ownership: 'whole',
       templates: [
-        { layer: 0, folder: 'base', dest, content, source: 'templates/ci.yml' },
+        {
+          layer: 0,
+          replacesScripts: [],
+          folder: 'base',
+          dest,
+          content,
+          source: 'templates/ci.yml',
+        },
       ],
     },
     repo,

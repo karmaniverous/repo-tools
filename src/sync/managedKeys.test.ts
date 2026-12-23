@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { composePackageTemplate, planManagedKeys } from './managedKeys.ts';
 
-const part = (source: string, value: unknown) => ({
-  source,
-  content: JSON.stringify(value),
-});
+const part = (
+  source: string,
+  value: unknown,
+  layer = 0,
+  replacesScripts: string[] = [],
+) => ({ source, content: JSON.stringify(value), layer, replacesScripts });
 
 describe('composePackageTemplate', () => {
   it('joins the parts, filling in empty maps', () => {
@@ -18,6 +20,63 @@ describe('composePackageTemplate', () => {
       scripts: { lint: 'eslint .' },
       scriptDefaults: { test: 'vitest run' },
     });
+  });
+
+  const base = part('a', {
+    scripts: { lint: 'x', release: 'theirs' },
+    scriptDefaults: { test: 'vitest run' },
+  });
+
+  it('lets a later layer replace, move and drop the scripts it lists', () => {
+    expect(
+      composePackageTemplate([
+        base,
+        part(
+          'b',
+          {
+            scripts: { release: 'mine', lint: null, test: 'jest' },
+          },
+          1,
+          ['release', 'lint', 'test'],
+        ),
+      ]),
+    ).toEqual({
+      scripts: { release: 'mine', test: 'jest' },
+      scriptDefaults: {},
+    });
+    expect(
+      composePackageTemplate([
+        base,
+        part('b', { scriptDefaults: { release: 'mine' } }, 1, ['release']),
+      ]),
+    ).toEqual({
+      scripts: { lint: 'x' },
+      scriptDefaults: { test: 'vitest run', release: 'mine' },
+    });
+  });
+
+  it.each([
+    [
+      'a later layer names without listing it',
+      [base, part('b', { scripts: { lint: 'y' } }, 1)],
+      'b: script "lint" is already named by another template; list it in replacesScripts to replace it',
+    ],
+    [
+      'one layer replaces twice',
+      [
+        base,
+        part('b', { scripts: { lint: 'y' } }, 1, ['lint']),
+        part('c', { scripts: { lint: 'z' } }, 1, ['lint']),
+      ],
+      /^c: script "lint" is already named by another template$/,
+    ],
+    [
+      'is dropped without being listed',
+      [part('b', { scripts: { other: null } }, 1)],
+      'b: script "other" is null; list it in replacesScripts to drop it',
+    ],
+  ])('fails on a script %s', (_name, parts, message) => {
+    expect(() => composePackageTemplate(parts)).toThrow(message);
   });
 
   it.each([
@@ -49,7 +108,7 @@ describe('composePackageTemplate', () => {
 
   it('fails on invalid JSON, naming the template', () => {
     expect(() =>
-      composePackageTemplate([{ source: 't', content: '{' }]),
+      composePackageTemplate([{ ...part('t', {}), content: '{' }]),
     ).toThrow(/^t: invalid JSON/);
   });
 });

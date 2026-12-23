@@ -179,7 +179,7 @@ The templates are real files under [`templates/`](https://github.com/karmanivero
 
 The tree is the manifest: a file added there is synced with no code change. Paths are relative to the repo root or, in the last two folders, to the package. npm never packs a file named `.gitignore`, `.npmrc` or `.npmignore`, so those templates are stored undotted (`templates/base/gitignore`) and written dotted.
 
-How a file is owned depends on its path:
+How a file is owned depends on its path (an [extension](#extensions) can also list whole files of its own to seed):
 
 | Ownership | Files | What stays the repo's |
 | --- | --- | --- |
@@ -189,7 +189,7 @@ How a file is owned depends on its path:
 | seeded | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …) and `.github/workflows/ci.yml` | everything, once written |
 | whole file | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, `tsdoc.json`, `.env.local.template`, copilot instructions, …) | nothing |
 
-A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. `.github/workflows/ci.yml` calls [`karmaniverous/ci`](https://github.com/karmaniverous/ci) with the commands the repo lists. A repo whose own workflow it calls, by its `repository` field, keeps that workflow. Two folders shipping the same whole file is an error; of a seeded file, a repo gets the one from the last of `repo-tools`' folders it has. An [extension](#extensions) can't ship a seeded file that `repo-tools` ships. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`), and `{{packageRoot}}`, in a package's folders, is the way from the package up to the repo root (`../..`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them; merged JSON is edited in place, value by value, and a key it adds goes first in its object, so the repo's comments survive, beside the keys they annotate, everywhere except inside an array (or a value of another type) that `repo-tools` changes. One exception: a comment at the end of an object's opening-brace line moves onto the last key added to that object.
+A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. `.github/workflows/ci.yml` calls [`karmaniverous/ci`](https://github.com/karmaniverous/ci) with the commands the repo lists. A repo whose own workflow it calls, by its `repository` field, keeps that workflow. Two folders shipping the same whole file is an error; of a seeded file, a repo gets the one from the last of `repo-tools`' folders it has. An [extension](#extensions)'s version of a seeded file wins over `repo-tools`' own. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`), and `{{packageRoot}}`, in a package's folders, is the way from the package up to the repo root (`../..`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them; merged JSON is edited in place, value by value, and a key it adds goes first in its object, so the repo's comments survive, beside the keys they annotate, everywhere except inside an array (or a value of another type) that `repo-tools` changes. One exception: a comment at the end of an object's opening-brace line moves onto the last key added to that object.
 
 A file with no managed block gets one at the top, or at the end in Markdown, below the repo's own title. Broken markers (one without the other, two blocks, the end before the start) stop `sync` with an error naming the file, rather than leave stale lines behind. A `scriptDefaults` script or a seeded file that is missing is written again: to opt out, give it a value of your own rather than deleting it.
 
@@ -209,13 +209,21 @@ const extension = defineExtension({
   templates: fileURLToPath(new URL('../../../templates', import.meta.url)),
   // Whole files of repo-tools this layer replaces; any other duplicate fails.
   replaces: ['.github/copilot-instructions.md'],
+  // Scripts of repo-tools its package.json templates replace, or drop with null.
+  replacesScripts: ['release'],
+  // Whole files of its own that sync writes once and leaves to the repo.
+  seeds: ['deploy.config.json'],
   tokens: { myMajor: '2' },
 });
 
-await createProgram({ extensions: [extension] }).parseAsync();
+await createProgram({
+  extensions: [extension],
+  name: 'my-tools',
+  version: '1.0.0',
+}).parseAsync();
 ```
 
-An extension's `templates` folder has the same layout as `repo-tools`' own, and must exist. It may not redefine a token an earlier layer defines. `syncRepo({ root, check, extensions })` does the same from code, and `checkExtensions(extensions)` checks an extension's layering (folders, tokens, duplicates, `replaces`) for its own tests, returning every destination the layers write.
+An extension's `templates` folder has the same layout as `repo-tools`' own, and must exist. It may not redefine a token an earlier layer defines. `syncRepo({ root, check, extensions })` does the same from code, and `checkExtensions(extensions)` checks an extension's layering (folders, tokens, duplicates, and what `replaces`, `replacesScripts` and `seeds` list) for its own tests, returning every destination the layers write.
 
 ## Pack check
 
@@ -233,7 +241,7 @@ An entry point is loaded once for each file a consumer can reach: the one its `i
 
 `packCheckRepo(root)` does the same from code.
 
-The scratch consumer is outside the repo, so npm doesn't read the repo's `.npmrc` there. A package that depends on a private one, or on one from another registry, installs only when your user-level npm config (`~/.npmrc`) has the registry and the token; otherwise the check fails with a 404. [`ci`'s guide](https://github.com/karmaniverous/ci/blob/main/guides/actions.md#private-packages) shows how to set that in a workflow of your own.
+The scratch consumer gets the registries and sign-in settings of the root `.npmrc`, so a package can depend on a private one, or on one from another registry. A line that names an environment variable you haven't set is left out, and your user-level npm config (`~/.npmrc`) then applies; if that has no token either, the check fails with a 401 or 404. For a token in `.env.local`, run `npx dotenvx run -f .env.local -- npx repo-tools pack-check`. [`ci`'s guide](https://github.com/karmaniverous/ci/blob/main/guides/actions.md#private-packages) covers workflows.
 
 ## Development
 

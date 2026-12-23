@@ -13,11 +13,13 @@ import type { SyncReport } from './syncRepo.ts';
  *
  * @param report - The report.
  * @param check - Whether it was a `--check` run, which words the summary.
+ * @param command - The command that syncs, which a failed `--check` says to run.
  * @returns The text to print.
  */
 export const formatSync = (
   { detection, results, problems, ok }: SyncReport,
   check: boolean,
+  command = 'repo-tools',
 ): string => {
   const width = Math.max(0, ...results.map((r) => r.status.length));
   const lines = results.flatMap((r) => [
@@ -33,7 +35,7 @@ export const formatSync = (
       : [
           ...(failed > 0
             ? [
-                `sync --check: ${String(failed)} file(s) differ; run repo-tools sync`,
+                `sync --check: ${String(failed)} file(s) differ; run ${command} sync`,
               ]
             : []),
           ...(problems.length > 0

@@ -25,6 +25,8 @@ export interface Template {
   layer: number;
   /** The folder it sits in. */
   folder: Folder;
+  /** The scripts of earlier layers its layer replaces. */
+  replacesScripts: readonly string[];
   /** Where it comes from, for messages: the layer's name and the file's path under `templates/`. */
   source: string;
   /** Where it is written, relative to the repo root, with `/` separators; `<package>/…` in a package folder. */
@@ -68,6 +70,7 @@ const readLayer = async (
       const text = await readFile(join(layer.templates, file), 'utf8');
       return {
         layer: index,
+        replacesScripts: layer.replacesScripts,
         folder: folder.data,
         source,
         dest: `${inPackage ? packagePlaceholder : ''}${destinationOf(file.slice(slash + 1))}`,

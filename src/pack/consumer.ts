@@ -32,6 +32,8 @@ export interface ConsumerInput {
   targets: PackTargets;
   /** Its tarball first, then those of the workspace packages it depends on. */
   tarballs: readonly string[];
+  /** The consumer's `.npmrc`: the repo's registries and how to sign in to them; empty for none. */
+  npmrc: string;
   /** The package's own directory, where its peers and TypeScript are installed. */
   packageDir: string;
 }
@@ -114,7 +116,7 @@ const checkTypes = async (
 export const proveConsumer = async (
   input: ConsumerInput,
 ): Promise<string[]> => {
-  const { dir, manifest, targets, tarballs, packageDir } = input;
+  const { dir, manifest, npmrc, targets, tarballs, packageDir } = input;
   await mkdir(dir, { recursive: true });
   await writeFile(
     join(dir, 'package.json'),
@@ -124,6 +126,7 @@ export const proveConsumer = async (
       type: 'module',
     }),
   );
+  if (npmrc !== '') await writeFile(join(dir, '.npmrc'), npmrc);
   const { required, optional } = await installedCompanions(
     manifest,
     packageDir,

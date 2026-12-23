@@ -22,6 +22,8 @@ export const testLayer = (
   name: 'test',
   templates: join(root, 'templates'),
   replaces: [],
+  replacesScripts: [],
+  seeds: [],
   tokens: { ciMajor: '1' },
   ...overrides,
 });

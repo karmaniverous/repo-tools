@@ -19,6 +19,7 @@ describe('discoverTemplates', () => {
     expect(await discoverTemplates([testLayer(root)])).toEqual([
       {
         layer: 0,
+        replacesScripts: [],
         folder: 'base',
         source: 'test: templates/base/.github/workflows/ci.yml',
         dest: '.github/workflows/ci.yml',
@@ -26,6 +27,7 @@ describe('discoverTemplates', () => {
       },
       {
         layer: 0,
+        replacesScripts: [],
         folder: 'base',
         source: 'test: templates/base/gitignore',
         dest: '.gitignore',
@@ -33,6 +35,7 @@ describe('discoverTemplates', () => {
       },
       {
         layer: 0,
+        replacesScripts: [],
         folder: 'library',
         source: 'test: templates/library/.prettierignore',
         dest: '.prettierignore',

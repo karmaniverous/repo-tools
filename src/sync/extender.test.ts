@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -15,6 +15,8 @@ const extender = defineExtension({
   name: 'fixture-extender',
   templates: join(import.meta.dirname, '__fixtures__', 'extender', 'templates'),
   replaces: ['.github/copilot-instructions.md'],
+  replacesScripts: ['release', 'changelog'],
+  seeds: ['extender.config.json'],
   tokens: { extenderMajor: '3' },
 });
 
@@ -70,6 +72,36 @@ describe('a fixture extender', () => {
       checked.results.find((r) => r.dest === '.github/copilot-instructions.md')
         ?.status,
     ).toBe('differs');
+  });
+
+  it('replaces and drops the scripts it lists', async () => {
+    const root = await repo({
+      'package.json': { name: 'lib', scripts: { changelog: 'mine' } },
+      '.release-it.ts': 'export default createReleaseItConfig();\n',
+    });
+    const options = { root, extensions: [extender] };
+    await syncRepo(options);
+    const { scripts } = JSON.parse(
+      await readFile(join(root, 'package.json'), 'utf8'),
+    ) as { scripts: Record<string, string> };
+    expect(scripts).toMatchObject({
+      release: 'release-it',
+      changelog: 'mine',
+      'release:pre': expect.stringMatching(/^dotenvx /) as string,
+    });
+    expect((await syncRepo({ ...options, check: true })).ok).toBe(true);
+  });
+
+  it('seeds its own starter files and its version of repo-tools’, once', async () => {
+    const root = await repo({ 'package.json': { name: 'lib' } });
+    const options = { root, extensions: [extender] };
+    await syncRepo(options);
+    const read = (path: string) => readFile(join(root, path), 'utf8');
+    expect(await read('extender.config.json')).toBe('{ "extender": true }\n');
+    expect(await read('lefthook.yml')).toContain('extender');
+    await writeFile(join(root, 'extender.config.json'), '{}\n');
+    await writeFile(join(root, 'lefthook.yml'), '# mine\n');
+    expect((await syncRepo({ ...options, check: true })).ok).toBe(true);
   });
 
   it('adds its kind folders where the repo has that kind', async () => {

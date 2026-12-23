@@ -24,12 +24,13 @@ const changelogCommand = /\brepo-tools\b.* changelog(\s|$)/;
  * Find the published packages whose release config isn't the shared one.
  *
  * @param detection - The repo's detection.
+ * @param ownChangelog - Whether an extension replaces the `changelog` script, which is then not checked.
  * @returns A message per problem; empty when there is none.
  */
-export const releaseConfigProblems = async ({
-  root,
-  packages,
-}: Detection): Promise<string[]> => {
+export const releaseConfigProblems = async (
+  { root, packages }: Detection,
+  ownChangelog = false,
+): Promise<string[]> => {
   const problems = await Promise.all(
     packages.filter(isPublished).map(async ({ dir }) => {
       const at = dir === '.' ? '' : `${dir}/`;
@@ -42,7 +43,8 @@ export const releaseConfigProblems = async ({
           ? []
           : [`${at}${configName} must export the shared ${factory}()`]),
         // The release writes CHANGELOG.md with this script. A missing one is sync's to write.
-        ...(changelogCommand.test(
+        ...(ownChangelog ||
+        changelogCommand.test(
           manifest.scripts?.changelog ?? 'repo-tools changelog',
         )
           ? []

@@ -79,7 +79,7 @@ describe('readBlock', () => {
     'fails on %s, naming the file, when reading or writing',
     (_name, content) => {
       const message =
-        ".gitignore: the managed block's markers are broken (expected one start marker, then one end marker); fix them by hand, then run repo-tools sync";
+        ".gitignore: the managed block's markers are broken (expected one start marker, then one end marker); fix them by hand, then sync again";
       expect(() => readBlock('.gitignore', content)).toThrow(message);
       expect(() => writeBlock('.gitignore', content, 'x')).toThrow(message);
     },

@@ -150,7 +150,10 @@ export const syncWithLayers = async (
           },
     );
   }
-  const problems = await releaseConfigProblems(detection);
+  const problems = await releaseConfigProblems(
+    detection,
+    layers.some((l) => l.replacesScripts.includes('changelog')),
+  );
   return {
     detection,
     results,

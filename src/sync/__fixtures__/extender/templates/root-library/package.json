@@ -1,0 +1,6 @@
+{
+  "scripts": {
+    "release": "release-it",
+    "changelog": null
+  }
+}
