@@ -57,6 +57,20 @@ export const detectKinds = ({
 export const hasBin = ({ bin }: PackageManifest): boolean =>
   typeof bin === 'string' ? bin.length > 0 : Object.keys(bin ?? {}).length > 0;
 
+/**
+ * Whether a package has something to import, and so an API to document. One
+ * that ships a command and names no entry point is only that command; any
+ * other counts, since npm needs no field to load an `index.js`.
+ *
+ * @param manifest - The package's manifest.
+ * @returns `false` when all it ships is its commands.
+ */
+export const hasApi = (manifest: PackageManifest): boolean =>
+  !hasBin(manifest) ||
+  ['exports', 'main', 'module', 'types', 'typings'].some(
+    (field) => manifest[field] !== undefined,
+  );
+
 /** The undotted files that mark a template package: npm will not publish their dotted names. */
 const templateMarkers: ReadonlySet<string> = new Set([
   'gitignore',

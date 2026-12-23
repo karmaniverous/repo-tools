@@ -29,6 +29,8 @@ export const detectedPackageSchema = z.object({
   kinds: z.array(kindSchema),
   /** Whether the package declares a `bin`, which adds the CLI checks. */
   bin: z.boolean(),
+  /** Whether it has an API to document: `false` when it declares a `bin` and no entry point to import. */
+  api: z.boolean(),
   /** Whether it is a template package: undotted `gitignore`, `npmrc` or `nvmrc` beside its `package.json`; it gets no synced files. */
   template: z.boolean(),
 });

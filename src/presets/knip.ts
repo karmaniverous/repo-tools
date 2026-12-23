@@ -36,8 +36,12 @@ type Workspace = z.infer<typeof workspaceSchema>;
 /** Entry candidates: the package entry, each CLI, and an app's `main`. */
 const entryGlobs = ['src/index.{ts,tsx}', 'src/cli/*/index.ts', 'src/main.tsx'];
 
-/** Project candidates: every source file, and root config files. */
-const projectGlobs = ['src/**/*.{ts,tsx}', '*.{ts,mts,cts}'];
+/** Project candidates: every source file, the package's scripts, and root config files. */
+const projectGlobs = [
+  'src/**/*.{ts,tsx}',
+  'scripts/**/*.{ts,mts,cts}',
+  '*.{ts,mts,cts}',
+];
 
 /** The globs that match at least one file under `cwd`. */
 const matching = async (globs: string[], cwd: string): Promise<string[]> => {
@@ -119,6 +123,7 @@ export const createKnipConfig = async (
         dir: '.',
         kinds: [],
         bin: false,
+        api: false,
         template: false,
       }),
       overrides['.'],

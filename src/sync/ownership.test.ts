@@ -22,7 +22,7 @@ describe('ownershipOf', () => {
     ['<package>/.release-it.ts', 'seeded'],
     ['<package>/package.json', 'managed-keys'],
     ['<package>/tsdoc.json', 'whole'],
-    ['.gitattributes', 'whole'],
+    ['.gitattributes', 'managed-block'],
     ['.nvmrc', 'whole'],
     ['CLAUDE.md', 'whole'],
     ['.github/workflows/ci.yml', 'seeded'],

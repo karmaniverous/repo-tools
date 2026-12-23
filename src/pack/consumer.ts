@@ -81,7 +81,7 @@ const consumerTsconfig = (nodeTypes: boolean) => ({
 
 const checkTypes = async (
   { dir, packageDir }: ConsumerInput,
-  typed: readonly string[],
+  typed: readonly PackEntry[],
 ): Promise<string[]> => {
   const typescript = installedDir('typescript', packageDir);
   if (typescript === undefined)
@@ -91,7 +91,14 @@ const checkTypes = async (
   await writeFile(
     join(dir, 'index.ts'),
     typed
-      .map((s, i) => `export type * as e${String(i)} from '${s}';\n`)
+      // An entry with no code may only declare globals, or modules such as
+      // '*.md': a consumer references that, since there is nothing to import.
+      .map(({ specifier, loads }, i) =>
+        loads.length === 0
+          ? `/// <reference types="${specifier}" />\n`
+          : `export type * as e${String(i)} from '${specifier}';\n`,
+      )
+      .sort()
       .join(''),
   );
   await writeFile(
@@ -174,7 +181,7 @@ export const proveConsumer = async (
       '',
     ),
   );
-  const typed = targets.entries.filter((e) => e.types).map((e) => e.specifier);
+  const typed = targets.entries.filter((e) => e.types);
   if (typed.length > 0) problems.push(...(await checkTypes(input, typed)));
   return problems;
 };

@@ -21,9 +21,9 @@ An organization with rules of its own can put a package of its own on top: see [
 
 What `sync` adds sits beside what the repo had, so look for these in steps 4 and 5:
 
-- **`.gitignore` and `.prettierignore`**: delete the old lines that the managed block repeats. To track a file the block ignores, add a `!` line for it below the block.
+- **`.gitignore`, `.prettierignore` and `.gitattributes`**: delete the old lines that the managed block repeats. To track a file the block ignores, add a `!` line for it below the block, such as `!/src/coverage/`: the block ignores `coverage/`, `dist/` and `docs/` in every folder, and `context/`, `esm/` and `local/` only at the root. In `.gitattributes` too, a line below the block wins over one in it.
 - **`typedoc.json`**: put back the settings that are the repo's own, such as `highlightLanguages`, `navigationLinks` and `projectDocuments`. The shared base makes every TypeDoc warning an error. One of those warnings is a clone with no `origin` remote.
-- **`knip.config.ts`**: `src/index.ts`, `src/main.tsx` and `src/cli/*/index.ts` are the entries it knows, and `src/` and the TypeScript files beside `package.json` are the project. Name anything else under `overrides`, whose keys are package folders (`.` is the root): `entry` for another entry point, `project` for source in another folder, `ignoreBinaries` for a program that npm doesn't install, such as `plantuml`.
+- **`knip.config.ts`**: `src/index.ts`, `src/main.tsx` and `src/cli/*/index.ts` are the entries it knows, and `src/`, `scripts/` and the TypeScript files beside `package.json` are the project. A script that a `package.json` script runs is an entry as well. Name anything else under `overrides`, whose keys are package folders (`.` is the root): `entry` for another entry point, such as a script run by hand, `project` for source in another folder, `ignoreBinaries` for a program that npm doesn't install, such as `plantuml`.
 - **Git hooks**: `lefthook.yml` now reads hook scripts from `repo-tools`, so a script in the repo's own `.lefthook/` no longer runs. Add the repo's hooks to `lefthook.yml` as `commands`.
 - **Tests**: Vitest's globals are off, so a test imports `describe`, `it` and `expect` from `vitest`.
 - **JavaScript**: `tsc` leaves it alone, since `allowJs` and `checkJs` are off.
@@ -35,9 +35,10 @@ To take a new version later, install it, run `npx repo-tools sync` and commit bo
 `sync` writes the root's files and, in every package, the [scripts](#scripts) and configs the package needs. In step 5, also:
 
 - In the root's `workspaces`, name the packages others depend on first, such as `["packages/core", "packages/*"]`: npm runs a script in the packages in that order, and a package's checks need the ones it imports to be built.
-- `docs` is a root script only: docs are built once, from the root. The seeded `typedoc.json` documents every package in `packages/`; if one is private, name the others instead.
+- `docs` is a root script only: docs are built once, from the root. The seeded `typedoc.json` documents every package in `packages/`; if one is private, or only a command, name the others instead.
 - Give a package that isn't published but makes releases the `.release-it.ts` and [release scripts](#releasing) a published one gets.
-- A package with a command and no `src/index.ts` leaves `entries` out of its `rollup.config.ts`, and names the command's source in its `typedoc.json`.
+- In a package that can't work without another package of the repo, name that one in [`siblings`](#packages-that-need-each-other).
+- A package with a command and no `src/index.ts` leaves `entries` out of its `rollup.config.ts`.
 - Repo-wide scripts, such as an end-to-end test, stay at the root. Run them from `verify:repo`, or add them to CI's commands.
 
 A package's script that `sync` seeds (`typecheck`, `test`, `build`) is the package's to change, and so is every config file.
@@ -52,6 +53,7 @@ Nothing is declared. `repo-tools` reads the facts a repo already states:
   - `service`: the package at `packages/service`;
   - `app`: private and built with Vite (a `vite.config.*` file or a `vite` dependency).
 - **`bin`**: a package that declares one gets the CLI checks, without a kind of its own.
+- **API**: a package has one to document unless it declares a `bin` and nothing to import (no `exports`, `main`, `module` or `types`). A repo gets a docs build when it publishes a package with an API.
 
 A published service is both `library` and `service`; a private package with no Vite has no kinds.
 
@@ -79,7 +81,7 @@ The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/
 | Vitest | `createVitestConfig({ root })`: V8 coverage over `src/`, reported and not gated; no tests from `dist/` or `.rollup.cache/`; jsdom for an `app`; any Vitest config merges over it | `vitest.config.ts` |
 | Rollup | `createRollupConfig({ entries, bin, plugins })`: ESM and `.d.ts` per entry, a CLI with a shebang per `bin` (`dist/cli/<name>/index.js`), dependencies and peers external; `plugins`, a function, adds the package's own to each JavaScript build | `rollup.config.ts` |
 | knip | `createKnipConfig({ root, overrides })`: a workspace per package, entries and project files found by layout, an export used only in its own file accepted; `overrides` merge per workspace directory | `knip.config.ts` |
-| release-it + git-cliff | `createReleaseItConfig({ cwd, branch, afterBump })`: tag `x.y.z` (or `<folder>/x.y.z` in a workspace package), release only from `branch` (`main` by default), git-cliff changelog and release notes, the package's own `npm run verify` first, npm publish for a `library`, then a `release/<tag>` branch; see [Releasing](#releasing) | `.release-it.ts` |
+| release-it + git-cliff | `createReleaseItConfig({ cwd, branch, afterBump, siblings, changelogConfig })`: tag `x.y.z` (or `<folder>/x.y.z` in a workspace package), release only from `branch` (`main` by default), git-cliff changelog and release notes, the package's own `npm run verify` first, npm publish for a `library`, then a `release/<tag>` branch; see [Releasing](#releasing) | `.release-it.ts` |
 | Lefthook | `lefthook/base.yml` and its hook scripts: the GitHub-flow branch-name policy and the `[ISSUE]` commit prefix | `lefthook.yml`: `source_dir`, `extends` |
 
 Every factory that cares about kinds (Vitest, release-it) takes an optional `kinds`. Without it, the factory runs Detection as it loads, for the package in the directory it is given (`root` or `cwd`, the current directory by default); a workspaces root gets every package's kinds. Pass the config file's own folder, as the seeded configs do, so detection follows the file wherever the tool runs from:
@@ -108,7 +110,7 @@ The Vitest, knip and release-it factories return promises, which each tool accep
 | `test` | Vitest | each package's, after `test:root` if there is one (**fixed**) | Vitest |
 | `build` | Rollup, if published | each package's | Rollup, if published |
 | `knip`, `sync` | over the repo | over the repo |  |
-| **`docs`** | TypeDoc, if published | TypeDoc, if a package is published |  |
+| **`docs`** | TypeDoc, if published with [an API](#detection) | TypeDoc, if a package is |  |
 | **`release`**, **`release:pre`**, `changelog` | if published |  | if published; `changelog` is **fixed** |
 
 In a repo with workspaces, `X:root` covers what is outside the packages, and `X` is `X:root` and then every package's `X`.
@@ -128,7 +130,7 @@ npm run changelog            # rewrite CHANGELOG.md without releasing
 
 `release` loads the token with `dotenvx` and runs `release-it`, which:
 
-1. checks the package: its own `verify` and, in a repo with workspaces, that it accepts the version each package it depends on has in the repo (`repo-tools check-siblings`), so it can't ship with a range that leaves out the code it was built against;
+1. checks the package: its own `verify` and, in a repo with workspaces, that it accepts the version each package it depends on has in the repo (`repo-tools check-siblings`), so it can't ship with a range that leaves out the code it was built against, or with one only this repo can resolve, such as `file:../core`;
 2. bumps the version, runs the package's [own commands](#after-the-bump), builds a published package again so that the build carries the new version, and writes `CHANGELOG.md`;
 3. publishes a `library` to npm;
 4. commits (`chore: release v1.2.3`, or `chore: release @scope/core v1.2.3` in a workspace package), tags and pushes, and makes a GitHub release named after the package, such as `core@1.2.3`;
@@ -136,7 +138,7 @@ npm run changelog            # rewrite CHANGELOG.md without releasing
 
 A release's notes cover everything since the last regular release, so a regular release includes what its prereleases brought, and `CHANGELOG.md` then has one section for all of it. A release of a workspace package lists only the commits that touched the package; with none, it says so. Dependency updates (`chore(deps): …`) are listed under their own heading, Dependencies, and a breaking change shows the text of its `BREAKING CHANGE:` footer.
 
-`sync` writes these scripts, and `.release-it.ts`, in every published package. `sync --check` fails when a published package's `.release-it.ts` doesn't use `createReleaseItConfig()`, or its `changelog` script doesn't run `repo-tools changelog`.
+`sync` writes these scripts, and `.release-it.ts`, in every published package. `sync --check` fails when the `.release-it.ts` of a package that is published, or has a `release` script, doesn't use `createReleaseItConfig()`, or when its `changelog` script doesn't run `repo-tools changelog`.
 
 ### Before the first release
 
@@ -161,6 +163,32 @@ export default createReleaseItConfig({
 
 A package with an `openclaw.plugin.json` needs nothing: the version is written into it (`repo-tools plugin-version`).
 
+### Packages that need each other
+
+`check-siblings` checks the ranges a package has. To stop a release of a package that doesn't list another package of the repo at all, name that one in `siblings`:
+
+```ts
+export default createReleaseItConfig({
+  cwd: import.meta.dirname,
+  siblings: ['@scope/core'],
+});
+```
+
+Listing it in any of the four dependency fields is enough. A `devDependencies` entry may also be a `file:` path, since nobody who installs the package gets it.
+
+### Another changelog format
+
+`changelogConfig` names a [git-cliff config](https://git-cliff.org/docs/configuration) of your own, relative to the package, for `CHANGELOG.md` and the GitHub release notes:
+
+```ts
+export default createReleaseItConfig({
+  cwd: import.meta.dirname,
+  changelogConfig: '../../cliff.toml',
+});
+```
+
+`repo-tools changelog --config ../../cliff.toml` uses it outside a release: `npm run changelog -- --config ../../cliff.toml`. Which tags and commits a release covers, and the GitHub repo it links to, still come from `repo-tools`; the config decides how they are sorted and printed. Start from [the shared one](https://github.com/karmaniverous/repo-tools/blob/main/cliff.toml).
+
 ## Synced files
 
 Some files a tool, git or GitHub reads only from the repo. `repo-tools sync` writes them; `repo-tools sync --check` writes nothing and exits non-zero when one differs from what the installed `repo-tools` would write, printing a diff. Every run prints the detection and a result per file.
@@ -172,26 +200,29 @@ The templates are real files under [`templates/`](https://github.com/karmanivero
 | `base` | every repo |
 | `root`, `workspaces` | repos of that shape |
 | `library`, `service`, `app` | repos where some package has that kind |
+| `api` | repos that publish a package with [an API](#detection) |
 | `root-library` | repos that are one published package |
 | `workspaces-library` | repos with workspaces that publish a package |
+| `root-api`, `workspaces-api` | the same two, when a published package has an API |
 | `package` | every package of a repo with workspaces |
 | `package-library` | every published package of a repo with workspaces |
+| `package-api` | those of them with an API |
 
-The tree is the manifest: a file added there is synced with no code change. Paths are relative to the repo root or, in the last two folders, to the package. npm never packs a file named `.gitignore`, `.npmrc` or `.npmignore`, so those templates are stored undotted (`templates/base/gitignore`) and written dotted.
+The tree is the manifest: a file added there is synced with no code change. Paths are relative to the repo root or, in the last three folders, to the package. npm never packs a file named `.gitignore`, `.npmrc` or `.npmignore`, so those templates are stored undotted (`templates/base/gitignore`) and written dotted.
 
 How a file is owned depends on its path (an [extension](#extensions) can also list whole files of its own to seed):
 
 | Ownership | Files | What stays the repo's |
 | --- | --- | --- |
-| managed block | `.gitignore`, `.prettierignore`, `AGENTS.md` | lines outside the `repo-tools: managed block` markers |
+| managed block | `.gitattributes`, `.gitignore`, `.prettierignore`, `AGENTS.md` | lines outside the `repo-tools: managed block` markers |
 | managed keys | `package.json` | every key, scripts the template doesn't name, and the value of one it names under `scriptDefaults` |
 | merged JSON | `.vscode/*.json` | extra keys and array items; the template wins where they meet, and key order is never a difference |
 | seeded | each preset's config file (`eslint.config.ts`, `tsconfig.json`, …) and `.github/workflows/ci.yml` | everything, once written |
-| whole file | everything else (`.gitattributes`, `.editorconfig`, `.nvmrc`, `CLAUDE.md`, `tsdoc.json`, `.env.local.template`, copilot instructions, …) | nothing |
+| whole file | everything else (`.editorconfig`, `.nvmrc`, `CLAUDE.md`, `tsdoc.json`, `.env.local.template`, copilot instructions, …) | nothing |
 
 A managed block, `package.json` scripts and merged JSON compose from every folder the repo gets, in the table's order. `.github/workflows/ci.yml` calls [`karmaniverous/ci`](https://github.com/karmaniverous/ci) with the commands the repo lists. A repo whose own workflow it calls, by its `repository` field, keeps that workflow. Two folders shipping the same whole file is an error; of a seeded file, a repo gets the one from the last of `repo-tools`' folders it has. An [extension](#extensions)'s version of a seeded file wins over `repo-tools`' own. A template may hold only documented tokens: `{{ciMajor}}` is the `karmaniverous/ci` major the caller pins (`1`), and `{{packageRoot}}`, in a package's folders, is the way from the package up to the repo root (`../..`). `${{ … }}` GitHub expressions are not tokens and are copied as they are; any other `{{…}}` is an error. JSON files are written as the repo's Prettier config formats them; merged JSON is edited in place, value by value, and a key it adds goes first in its object, so the repo's comments survive, beside the keys they annotate, everywhere except inside an array (or a value of another type) that `repo-tools` changes. One exception: a comment at the end of an object's opening-brace line moves onto the last key added to that object.
 
-A file with no managed block gets one at the top, or at the end in Markdown, below the repo's own title. Broken markers (one without the other, two blocks, the end before the start) stop `sync` with an error naming the file, rather than leave stale lines behind. A `scriptDefaults` script or a seeded file that is missing is written again: to opt out, give it a value of your own rather than deleting it.
+A file with no managed block gets one at the top, or at the end in Markdown, below the repo's own title. Lines the file already has that repeat a whole template are dropped, so a file that an earlier version synced whole becomes the block. Broken markers (one without the other, two blocks, the end before the start) stop `sync` with an error naming the file, rather than leave stale lines behind. A `scriptDefaults` script or a seeded file that is missing is written again: to opt out, give it a value of your own rather than deleting it.
 
 ### Extensions
 
@@ -235,7 +266,7 @@ An extension's `templates` folder has the same layout as `repo-tools`' own, and 
 - the main entry won't load, or a `bin` fails `--help`, without the package's optional peers (`peerDependenciesMeta`);
 - the optional peers won't install (no other entry point is then loaded and no types are checked);
 - with the optional peers installed too, any other entry point won't load;
-- a strict consumer `tsc` (`nodenext`, `skipLibCheck: false`) rejects the types of any typed entry point.
+- a strict consumer `tsc` (`nodenext`, `skipLibCheck: false`) rejects the types of any typed entry point (one with types and no code is referenced, not imported, so it may hold only `declare module` blocks).
 
 An entry point is loaded once for each file a consumer can reach: the one its `import` conditions reach, through `import()`, and a different one its `require` conditions reach, through `require()`. So both builds of a dual entry are proved, and a failure names the entry, the loader and the file.
 

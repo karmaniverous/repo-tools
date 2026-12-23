@@ -9,8 +9,10 @@
  * @module
  */
 import { execSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+
+import { z } from 'zod';
 
 import { readManifest } from '../detect/manifest.ts';
 import { findPackageRoot } from '../sync/packageRoot.ts';
@@ -26,11 +28,30 @@ export interface ChangelogPlan {
   prefix: string;
   /** The git-cliff command, without a mode or an output. */
   cliff: string;
+  /** The absolute path of the git-cliff config, with `/` separators. */
+  config: string;
   /** What the next release's notes cover, as a git-cliff argument: everything since the previous regular release, prereleases included; empty before the first. */
   range: string;
   /** Whether the package has a `build` script. */
   builds: boolean;
 }
+
+/** What a package's changelog can set for itself. */
+export interface ChangelogSettings {
+  /** GitHub `owner/repo` to link to; from the package's `repository` by default. */
+  githubRepo?: string;
+  /** A git-cliff config file, relative to the package directory; the shared `cliff.toml` by default. */
+  config?: string;
+}
+
+/** The absolute path of the git-cliff config; git-cliff itself only warns when there is none, and uses another. */
+const configPath = (dir: string, config?: string): string => {
+  if (config === undefined)
+    return join(findPackageRoot(import.meta.url), 'cliff.toml');
+  const path = resolve(dir, config);
+  if (!existsSync(path)) throw new Error(`No git-cliff config at ${path}`);
+  return path;
+};
 
 /** POSIX form of a path, for shell commands on every OS. */
 const posix = (path: string): string => path.split('\\').join('/');
@@ -39,13 +60,13 @@ const posix = (path: string): string => path.split('\\').join('/');
  * Plan a package's changelog.
  *
  * @param dir - The package directory.
- * @param githubRepo - GitHub `owner/repo`; from the package's `repository` when absent.
+ * @param settings - The GitHub repo and the git-cliff config.
  * @returns The plan.
- * @throws Error when there is no `package.json`, or no GitHub repository to link to.
+ * @throws Error when there is no `package.json`, no GitHub repository to link to, or no config file at the path given.
  */
 export const planChangelog = async (
   dir: string,
-  githubRepo?: string,
+  { githubRepo, config: given }: ChangelogSettings = {},
 ): Promise<ChangelogPlan> => {
   const manifest = await readManifest(dir);
   const manifestPath = join(dir, 'package.json');
@@ -57,7 +78,7 @@ export const planChangelog = async (
   const { root, path: packagePath } = gitPlace(dir);
   const workspace = root !== '.';
   const prefix = workspace ? `${basename(packagePath)}/` : '';
-  const config = posix(join(findPackageRoot(import.meta.url), 'cliff.toml'));
+  const config = posix(configPath(dir, given));
   // A folder's own characters match only themselves.
   const tags = `^${prefix.replace(/[^\w/-]/g, '[$&]')}[0-9]`;
   const cliff = [
@@ -75,55 +96,83 @@ export const planChangelog = async (
     root,
     prefix,
     cliff,
+    config,
     range: previous === undefined ? '' : `"${previous}..HEAD"`,
     builds: manifest.scripts?.build !== undefined,
   };
 };
 
 /** Options for {@link writeChangelog}. */
-export interface ChangelogOptions {
+export interface ChangelogOptions extends ChangelogSettings {
   /** The package directory; the current directory by default. */
   cwd?: string;
   /** The tag about to be made: what is not in a release yet is listed under it. */
   tag?: string;
-  /** GitHub `owner/repo` to link to; from the package's `repository` by default. */
-  githubRepo?: string;
 }
 
-const isoDate = (date: Date): string => date.toISOString().slice(0, 10);
+/** What a git host adds to a release, under a key per host (`github`, …). */
+const hostSchema = z.looseObject({ contributors: z.array(z.unknown()) });
+
+/** What git-cliff renders, newest release first. */
+const contextSchema = z.array(
+  z.looseObject({ version: z.string().nullable() }),
+);
+
+/**
+ * git-cliff's context with the release `tag` in it. git-cliff leaves out a
+ * release with no commit, and this one's own commit isn't made yet, so it is
+ * added, empty, for the config to print as it prints any other.
+ */
+const withRelease = (context: string, tag: string): string => {
+  const releases = contextSchema.parse(JSON.parse(context));
+  if (releases.length === 0 || releases.some((r) => r.version === tag))
+    return context;
+  const [previous] = releases;
+  const hosts = Object.entries(previous)
+    .filter(([, value]) => hostSchema.safeParse(value).success)
+    .map(([key]) => [key, { contributors: [] }] as const);
+  const release = {
+    ...previous,
+    ...Object.fromEntries(hosts),
+    version: tag,
+    message: null,
+    commit_id: null,
+    commit_range: null,
+    commits: [],
+    statistics: null,
+    submodule_commits: {},
+    timestamp: Math.floor(Date.now() / 1000),
+    previous,
+  };
+  return JSON.stringify([release, ...releases]);
+};
 
 /**
  * Rewrite a package's `CHANGELOG.md` from its git history.
  *
- * @param options - The package directory, the tag of a release in progress and the GitHub repo.
+ * @param options - The package directory, the tag of a release in progress, the GitHub repo and the git-cliff config.
  * @throws Error when the changelog can't be planned, or git-cliff fails.
  */
 export const writeChangelog = async ({
   cwd = '.',
   tag,
-  githubRepo,
+  ...settings
 }: ChangelogOptions = {}): Promise<void> => {
   const dir = resolve(cwd);
-  const { cliff, prefix } = await planChangelog(dir, githubRepo);
-  const path = join(dir, 'CHANGELOG.md');
-  const write = (...args: string[]) => {
-    execSync([cliff, ...args, '-o CHANGELOG.md'].join(' '), {
+  const { cliff } = await planChangelog(dir, settings);
+  const run = (args: string, input = '') =>
+    execSync(`${cliff} ${args}`, {
       cwd: dir,
-      stdio: 'inherit',
+      encoding: 'utf8',
+      input,
+      // The context holds every commit of the package's history.
+      maxBuffer: Infinity,
+      stdio: ['pipe', 'pipe', 'inherit'],
     });
-    return readFile(path, 'utf8');
-  };
-  if (tag === undefined) {
-    await write();
-    return;
-  }
-  const heading = `## [${tag.slice(prefix.length)}] - `;
-  if ((await write(`--tag "${tag}"`)).includes(heading)) return;
-  // git-cliff leaves out a release with no commit, and this one's own commit
-  // isn't made yet. Given that commit, it writes the section, but untagged.
-  const text = await write('--with-commit "chore: release v0"');
-  await writeFile(
-    path,
-    text.replace('## [unreleased]', `${heading}${isoDate(new Date())}`),
-  );
+  if (tag === undefined) run('-o CHANGELOG.md');
+  else
+    run(
+      '--from-context - -o CHANGELOG.md',
+      withRelease(run(`--tag "${tag}" --context`), tag),
+    );
 };

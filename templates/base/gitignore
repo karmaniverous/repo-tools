@@ -2,10 +2,10 @@
 .rollup.cache/
 .tsbuildinfo
 *.local
-local/
+/local/
 coverage/
 dist/
 docs/
-esm/
+/esm/
 node_modules/
-context/
+/context/

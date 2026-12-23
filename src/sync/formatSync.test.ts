@@ -7,7 +7,14 @@ const detection: SyncReport['detection'] = {
   root: '/r',
   shape: 'root',
   packages: [
-    { dir: '.', name: 'lib', kinds: ['library'], bin: false, template: false },
+    {
+      dir: '.',
+      name: 'lib',
+      kinds: ['library'],
+      bin: false,
+      api: true,
+      template: false,
+    },
   ],
 };
 

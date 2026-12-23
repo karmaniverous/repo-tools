@@ -24,16 +24,17 @@ export const packageRootMark = `{{${packageRootToken}}}`;
  * @returns The destination, with its path and its templates' text for that package.
  */
 export const placeInPackage = (
-  { dest, ownership, templates }: Destination,
+  destination: Destination,
   dir: string,
 ): Destination => {
+  const { dest, templates } = destination;
   const up = dir
     .split('/')
     .map(() => '..')
     .join('/');
   return {
+    ...destination,
     dest: `${dir}/${dest.slice(packagePlaceholder.length)}`,
-    ownership,
     templates: templates.map((t) => ({
       ...t,
       content: t.content.replaceAll(packageRootMark, up),

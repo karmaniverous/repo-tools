@@ -148,13 +148,14 @@ describe('buildCatalog', () => {
     ['a file only it ships', [t(1, 'base', 'x')], 'x'],
     ['a file it does not ship', [t(0, 'base', 'x')], 'x'],
     [
-      'a managed block',
-      [t(0, 'base', '.gitignore'), t(1, 'base', '.gitignore')],
-      '.gitignore',
+      'a seeded file',
+      [t(0, 'base', 'tsconfig.json'), t(1, 'base', 'tsconfig.json')],
+      'tsconfig.json',
     ],
+    ['a managed block only it ships', [t(1, 'base', 'AGENTS.md')], 'AGENTS.md'],
   ])('fails when replaces names %s', (_n, templates, dest) => {
     expect(() => buildCatalog(templates, two([dest]))).toThrow(
-      `L1 replaces ${dest}, but it must ship ${dest} itself and replace a whole file an earlier layer ships`,
+      `L1 replaces ${dest}, but it must ship ${dest} itself and replace a whole file or managed block an earlier layer ships`,
     );
   });
 

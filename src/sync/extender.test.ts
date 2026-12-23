@@ -47,7 +47,7 @@ describe('a fixture extender', () => {
       'extender major 3; GitHub keeps ${{ github.ref }}.',
     );
     expect(await read('.gitignore')).toMatch(
-      /context\/\n\.extender\/\n# --- repo-tools: managed block end ---\n$/,
+      /\/context\/\n\.extender\/\n# --- repo-tools: managed block end ---\n$/,
     );
     expect(await read('CLAUDE.md')).toContain('AGENTS.md');
     expect(written.results.map((r) => r.dest)).not.toContain('SERVICE.md');
@@ -58,6 +58,32 @@ describe('a fixture extender', () => {
       extensions: [extender],
     });
     expect(checked.ok).toBe(true);
+  });
+
+  it('replaces the managed blocks it lists, the repo’s own lines kept', async () => {
+    const root = await repo({
+      'package.json': { name: 'lib' },
+      'AGENTS.md': '# Mine\n',
+    });
+    const read = (path: string) => readFile(join(root, path), 'utf8');
+    await syncRepo({ root });
+    expect(await read('AGENTS.md')).toContain('`repo-tools` itself');
+    const layer = await repo({
+      'templates/base/AGENTS.md': '## Acme gates\n',
+      'templates/base/gitignore': '/local/\n',
+    });
+    const extensions = [
+      {
+        name: 'acme',
+        templates: join(layer, 'templates'),
+        replaces: ['AGENTS.md', '.gitignore'],
+      },
+    ];
+    await syncRepo({ root, extensions });
+    expect(await read('AGENTS.md')).toBe(
+      '# Mine\n\n<!-- repo-tools: managed block start (do not edit) -->\n\n## Acme gates\n\n<!-- repo-tools: managed block end -->\n',
+    );
+    expect(await read('.gitignore')).toMatch(/ ---\n\/local\/\n# --- /);
   });
 
   it('fails --check on repo-tools’ own copy of a file it replaces', async () => {
@@ -102,6 +128,21 @@ describe('a fixture extender', () => {
     await writeFile(join(root, 'extender.config.json'), '{}\n');
     await writeFile(join(root, 'lefthook.yml'), '# mine\n');
     expect((await syncRepo({ ...options, check: true })).ok).toBe(true);
+  });
+
+  it('gives a published package that is only a command no docs build', async () => {
+    const root = await repo({
+      'package.json': { name: 'cli', bin: './dist/cli.js' },
+    });
+    const { results } = await syncRepo({ root });
+    const dests = results.map((r) => r.dest);
+    expect(dests).toContain('rollup.config.ts');
+    expect(dests).not.toContain('typedoc.json');
+    const read = (path: string) => readFile(join(root, path), 'utf8');
+    expect(await read('package.json')).not.toContain('"docs"');
+    expect(await read('.github/workflows/ci.yml')).not.toContain(
+      'docs-commands',
+    );
   });
 
   it('adds its kind folders where the repo has that kind', async () => {

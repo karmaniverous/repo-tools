@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { gitRepoOf } from '../testing/gitRepo.ts';
 import { useTempRepos } from '../testing/tempRepo.ts';
-import { checkSiblings, siblingProblems } from './siblings.ts';
+import { checkSiblings, missingSiblings, siblingProblems } from './siblings.ts';
 
 const repo = useTempRepos();
 
@@ -26,7 +26,6 @@ describe('siblingProblems', () => {
 
   it.each([
     ['a range that includes the version', { core: '^0.4.0' }],
-    ['a range semver cannot read', { core: 'workspace:*' }],
     ['a package from elsewhere', { other: '^9.0.0' }],
     ['the package itself', { sdk: '^9.0.0' }],
     ['a sibling with no version', { bare: '^9.0.0' }],
@@ -39,6 +38,43 @@ describe('siblingProblems', () => {
         {},
       ]),
     ).toEqual([]);
+  });
+
+  it.each(['file:../core', 'latest', 'workspace:*'])(
+    'refuses %s, which is no version range',
+    (range) => {
+      expect(
+        siblingProblems({ name: 'sdk', dependencies: { core: range } }, [core]),
+      ).toEqual([
+        `dependencies has core ${range}, which is not a version range: whoever installs the package would get another core, or none; use a range (such as ^0.4.0)`,
+      ]);
+    },
+  );
+
+  it.each([
+    ['file:../core', 0],
+    ['latest', 1],
+  ])('of a devDependency on %s, reports %i', (range, count) => {
+    expect(
+      siblingProblems({ name: 'sdk', devDependencies: { core: range } }, [
+        core,
+      ]),
+    ).toHaveLength(count);
+  });
+});
+
+describe('missingSiblings', () => {
+  it('names a required sibling the package does not list, or the repo does not have', () => {
+    expect(
+      missingSiblings(
+        { name: 'svc', peerDependencies: { core: '^1.0.0' } },
+        [{ name: 'core' }, { name: 'sdk' }, { name: 'svc' }],
+        ['core', 'sdk', 'typo'],
+      ),
+    ).toEqual([
+      'package.json does not list sdk, which this package requires',
+      'typo is required, but no workspace package here has that name',
+    ]);
   });
 });
 
@@ -54,5 +90,8 @@ describe('checkSiblings', () => {
     });
     expect(await checkSiblings(join(root, 'packages/sdk'))).toHaveLength(1);
     expect(await checkSiblings(join(root, 'packages/core'))).toEqual([]);
+    expect(
+      await checkSiblings(join(root, 'packages/core'), ['sdk']),
+    ).toHaveLength(1);
   });
 });

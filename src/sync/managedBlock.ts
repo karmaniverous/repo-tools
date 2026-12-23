@@ -40,6 +40,44 @@ const trimNewlines = (text: string): string =>
 export const composeBlock = (parts: readonly string[]): string =>
   parts.map(trimNewlines).join('\n');
 
+/** The lines of `lines` without every run of them that repeats `copy`. */
+const withoutRun = (
+  lines: readonly string[],
+  copy: readonly string[],
+): string[] => {
+  const at = lines.findIndex((_, i) =>
+    copy.every((line, j) => lines[i + j] === line),
+  );
+  return at === -1
+    ? [...lines]
+    : [
+        ...lines.slice(0, at),
+        ...withoutRun(lines.slice(at + copy.length), copy),
+      ];
+};
+
+/**
+ * Drop from a file with no block yet what its block will hold: a file that
+ * was once synced whole has every line of it, and would otherwise keep them
+ * all a second time, outside the block.
+ *
+ * @param content - The file's text.
+ * @param parts - Each folder's template text.
+ * @returns The text without its copies of each part; a part counts only when all its lines are there, together.
+ */
+export const withoutCopies = (
+  content: string,
+  parts: readonly string[],
+): string =>
+  parts
+    .map(trimNewlines)
+    .filter((part) => part !== '')
+    .reduce(
+      (lines, part) => withoutRun(lines, part.split('\n')),
+      content.split('\n'),
+    )
+    .join('\n');
+
 interface Located {
   before: string;
   body: string;

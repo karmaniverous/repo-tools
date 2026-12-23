@@ -15,7 +15,7 @@ describe('the shipped templates', () => {
     expect(catalog.map((d) => [d.dest, d.ownership])).toEqual([
       ['.editorconfig', 'whole'],
       ['.env.local.template', 'whole'],
-      ['.gitattributes', 'whole'],
+      ['.gitattributes', 'managed-block'],
       ['.github/copilot-instructions.md', 'whole'],
       ['.github/workflows/ci.yml', 'seeded'],
       ['.gitignore', 'managed-block'],
@@ -49,6 +49,20 @@ describe('the shipped templates', () => {
     const templates = await discoverTemplates([repoToolsLayer()]);
     const nvmrc = templates.filter((t) => t.dest === '.nvmrc');
     expect(nvmrc.map((t) => [t.folder, t.content])).toEqual([['base', '24\n']]);
+  });
+
+  it('ignore a folder a source tree may have only at the root', async () => {
+    const templates = await discoverTemplates([repoToolsLayer()]);
+    const lines = templates
+      .filter((t) => t.dest === '.gitignore')
+      .flatMap((t) => t.content.split('\n'));
+    for (const folder of ['context', 'esm', 'local']) {
+      expect(lines).toContain(`/${folder}/`);
+      expect(lines).not.toContain(`${folder}/`);
+    }
+    // Every package of a repo with workspaces has these.
+    for (const folder of ['coverage', 'dist', 'node_modules'])
+      expect(lines).toContain(`${folder}/`);
   });
 
   it('define the tags TypeDoc adds, so a repo needs no TypeDoc to lint', async () => {
@@ -99,13 +113,13 @@ describe('the shipped templates', () => {
     },
   );
 
-  it('give a repo with a published package the caller that also builds docs', async () => {
+  it('give a repo that publishes an API the caller that also builds docs', async () => {
     const callers = (await discoverTemplates([repoToolsLayer()])).filter(
       (t) => t.dest === '.github/workflows/ci.yml',
     );
     const text = Object.fromEntries(callers.map((t) => [t.folder, t.content]));
-    expect(text.library.startsWith(text.base)).toBe(true);
-    expect(text.library.slice(text.base.length)).toMatch(
+    expect(text.api.startsWith(text.base)).toBe(true);
+    expect(text.api.slice(text.base.length)).toMatch(
       /^ {6}docs-commands: '\["npm run build", "npm run docs"\]'\n$/,
     );
   });

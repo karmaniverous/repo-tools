@@ -94,6 +94,14 @@ describe('repo-tools program', () => {
     );
   });
 
+  it('passes the changelog a config file', async () => {
+    const root = await gitRepoOf(repo, {
+      'package.json': { name: 'lib', repository: 'github:acme/lib' },
+    });
+    const { err } = await run(['changelog', '--config', 'mine.toml'], root);
+    expect(err).toContain(`No git-cliff config at ${join(root, 'mine.toml')}`);
+  });
+
   it('reports an error as a command error', async () => {
     const root = await repo({});
     const { err } = await run(['sync'], root);
@@ -113,29 +121,34 @@ describe('repo-tools program', () => {
   });
 
   it.each([
-    ['^1.0.0', undefined, ''],
-    ['^2.0.0', 1, 'dependencies has core ^2.0.0, which excludes 1.4.0'],
-  ])('check-siblings on a range of %s', async (range, code, message) => {
-    const root = await gitRepoOf(repo, {
-      'package.json': { private: true, workspaces: ['packages/*'] },
-      'packages/core/package.json': { name: 'core', version: '1.4.0' },
-      'packages/sdk/package.json': {
-        name: 'sdk',
-        version: '1.0.0',
-        dependencies: { core: range },
-      },
-    });
-    vi.spyOn(process, 'cwd').mockReturnValue(join(root, 'packages/sdk'));
-    let printed = '';
-    vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
-      printed += String(s);
-      return true;
-    });
-    await run(['check-siblings']);
-    expect(printed.startsWith(message)).toBe(true);
-    expect(printed === '').toBe(message === '');
-    expect(process.exitCode).toBe(code);
-  });
+    ['^1.0.0', [], undefined, ''],
+    ['^2.0.0', [], 1, 'dependencies has core ^2.0.0, which excludes 1.4.0'],
+    ['^1.0.0', ['--requires', 'core'], undefined, ''],
+    ['^1.0.0', ['--requires', 'core', 'x'], 1, 'x is required, but no'],
+  ])(
+    'check-siblings on a range of %s, with %j',
+    async (range, args, code, message) => {
+      const root = await gitRepoOf(repo, {
+        'package.json': { private: true, workspaces: ['packages/*'] },
+        'packages/core/package.json': { name: 'core', version: '1.4.0' },
+        'packages/sdk/package.json': {
+          name: 'sdk',
+          version: '1.0.0',
+          dependencies: { core: range },
+        },
+      });
+      vi.spyOn(process, 'cwd').mockReturnValue(join(root, 'packages/sdk'));
+      let printed = '';
+      vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+        printed += String(s);
+        return true;
+      });
+      await run(['check-siblings', ...args]);
+      expect(printed.startsWith(message)).toBe(true);
+      expect(printed === '').toBe(message === '');
+      expect(process.exitCode).toBe(code);
+    },
+  );
 
   it('pack-check passes with nothing published, and fails a package with an empty dist', async () => {
     const quiet = await repo({

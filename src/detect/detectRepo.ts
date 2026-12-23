@@ -8,7 +8,7 @@
 import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { detectKinds, hasBin, isTemplatePackage } from './kinds.ts';
+import { detectKinds, hasApi, hasBin, isTemplatePackage } from './kinds.ts';
 import { readManifest, workspacePatterns } from './manifest.ts';
 import type { DetectedPackage, Detection } from './schema.ts';
 import { resolveWorkspaceDirs } from './workspaces.ts';
@@ -31,6 +31,7 @@ const detectPackage = async (
       hasViteConfig: files.some((f) => viteConfigPattern.test(f)),
     }),
     bin: hasBin(manifest),
+    api: hasApi(manifest),
     template: isTemplatePackage(files),
   };
 };

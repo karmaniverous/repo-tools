@@ -92,6 +92,10 @@ export const createProgram = ({
       '--github-repo <repo>',
       "owner/repo to link to, instead of the package's repository",
     )
+    .option(
+      '--config <file>',
+      'a git-cliff config to use instead of the shared one',
+    )
     .action((options) =>
       guarded(async () => {
         await writeChangelog(options);
@@ -103,9 +107,13 @@ export const createProgram = ({
     .description(
       'Check that the package in the current directory accepts the version each workspace package it depends on has in this repo.',
     )
-    .action(() =>
+    .option(
+      '--requires <names...>',
+      'workspace packages it must depend on, by name',
+    )
+    .action(({ requires }) =>
       guarded(async () => {
-        const problems = await checkSiblings();
+        const problems = await checkSiblings('.', requires);
         for (const problem of problems) process.stderr.write(`${problem}\n`);
         return problems.length === 0;
       }),
