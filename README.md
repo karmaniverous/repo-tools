@@ -78,7 +78,7 @@ The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/
 | TypeDoc | `typedoc/base.json`, with no paths: leaves out what a page marks with `<!-- TYPEDOC_EXCLUDE -->` … `<!-- /TYPEDOC_EXCLUDE -->`, and shows each published package's current release under the home page's title | `typedoc.json` at the root: `extends`, `entryPoints`, `out` |
 | Prettier | `@karmaniverous/repo-tools/prettier`: single quotes, and Markdown paragraphs on one line | `"prettier": "@karmaniverous/repo-tools/prettier"` in `package.json` |
 | ESLint | `createEslintConfig()`: every strict and stylistic type-checked TypeScript rule except `no-non-null-assertion`, TSDoc syntax, sorted imports, Prettier, Vitest rules for tests, every finding an error; options `maxLines` (code lines, not counting blanks and comments), `ignores`, `rules` (`error` or `off`), `tsconfigRootDir` | `eslint.config.ts` |
-| Vitest | `createVitestConfig({ root })`: V8 coverage over `src/`, reported and not gated; no tests from `dist/` or `.rollup.cache/`; jsdom for an `app`; any Vitest config merges over it | `vitest.config.ts` |
+| Vitest | `createVitestConfig({ root })`: V8 coverage over `src/`, reported and not gated; no tests from `dist/` or `.rollup.cache/`; 30 seconds for a test, a hook and the shutdown, and 10 for `expect.poll`; jsdom for an `app`; any Vitest config merges over it | `vitest.config.ts` |
 | Rollup | `createRollupConfig({ entries, bin, plugins })`: ESM and `.d.ts` per entry, a CLI with a shebang per `bin` (`dist/cli/<name>/index.js`), dependencies and peers external; `plugins`, a function, adds the package's own to each JavaScript build | `rollup.config.ts` |
 | knip | `createKnipConfig({ root, overrides })`: a workspace per package, entries and project files found by layout, an export used only in its own file accepted; `overrides` merge per workspace directory | `knip.config.ts` |
 | release-it + git-cliff | `createReleaseItConfig({ cwd, branch, afterBump, siblings, changelogConfig })`: tag `x.y.z` (or `<folder>/x.y.z` in a workspace package), release only from `branch` (`main` by default), git-cliff changelog and release notes, the package's own `npm run verify` first, npm publish for a `library`, then a `release/<tag>` branch; see [Releasing](#releasing) | `.release-it.ts` |
@@ -96,6 +96,8 @@ export default createVitestConfig({ root: import.meta.dirname });
 ESLint passes when all it finds is warnings, so set your own rules to `error`: `createEslintConfig` refuses `warn` in `rules`, but can't check a block you add after it.
 
 The Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds `eslint.config.ts` and each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's. `sync` also writes `tsdoc.json`, which defines TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them, whether or not the repo has TypeDoc. The seeded `tsconfig.json` extends `base.json` only: add the kind bases your packages need.
+
+The Vitest and knip presets expect a package's sources in `src/`. For sources elsewhere, pass the folders in Vitest's `test.coverage.include` and in knip's `overrides` (`project`, and `entry` for the files that nothing imports). `vi.waitFor` has no setting for its limit of 1 second: pass a `timeout` where a busy machine could take longer.
 
 ## Scripts
 
