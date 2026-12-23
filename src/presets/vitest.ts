@@ -64,8 +64,8 @@ export const createVitestConfig = async (
       testTimeout: timeLimit,
       hookTimeout: timeLimit,
       teardownTimeout: timeLimit,
-      // Vitest's own is 1 second. Below the test's limit, so that a poll that
-      // never passes reports its own assertion.
+      // Vitest's own is 1 second. Keep it below the test's limit: a poll that
+      // never passes then reports its own assertion, not a timeout.
       expect: { poll: { timeout: 10_000 } },
       coverage: {
         enabled: true,
