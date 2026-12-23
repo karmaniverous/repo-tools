@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0] - 2026-12-23
+
+### 🚀 Features
+
+- Close the gaps that adopting repos and an extension found
+
+### 🐛 Bug Fixes
+
+- Close what the review found
+- Check each types-only entry alone, and word the sibling message for every case
+- Say why a sibling's path is refused
+
+### 🔨 Refactoring
+
+- Give git-cliff's context a module and tests of its own
+
+### 📚 Documentation
+
+- Say what the test limits do
+
+### 🧪 Testing
+
+- Check the message for a sibling with no version
+- Give slow machines time to run the tests
 ## [0.2.0] - 2026-12-23
 
 ### 🚀 Features
