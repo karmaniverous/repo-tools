@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-12-23
+
+### 🚀 Features
+
+- Ask for a comment on every exported property
+
+### 🐛 Bug Fixes
+
+- Lint each workspace once, and take knip settings for a template package
+- Ignore the Rollup config plugin only where nothing lists it
+- Sort and quote the folders the root's lint leaves out
+- Quote an ignored folder unless its name is plain
+- Know a property with no source wherever TypeDoc runs
+
+### 📚 Documentation
+
+- Say which properties the exemption leaves in
+
+### 🧪 Testing
+
+- Give each fixture registry a path of its own
+- Fail when a property no source declares is asked for a comment
+
+### ⚙️ Chores
+
+- Merge main (0.3.2)
+
 ## [0.3.2] - 2026-12-23
 
 ### 🐛 Bug Fixes
