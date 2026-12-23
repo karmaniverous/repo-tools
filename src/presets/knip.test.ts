@@ -9,7 +9,6 @@ import { useTempRepos } from '../testing/tempRepo.ts';
 import { createKnipConfig } from './knip.ts';
 
 const tempRepo = useTempRepos();
-const rollupPlugin = '@rollup/plugin-typescript';
 const always = {
   ignoreExportsUsedInFile: true,
   node: { entry: ['server.js', expect.stringMatching(/^!\*\*\/test\//)] },
@@ -194,26 +193,26 @@ describe('createKnipConfig', () => {
   );
 
   it.each([
-    ['the package', {}, { devDependencies: { [rollupPlugin]: '1' } }],
-    [
-      'the package, as a peer',
-      {},
-      { peerDependencies: { [rollupPlugin]: '1' } },
-    ],
-    ['the root', { devDependencies: { [rollupPlugin]: '1' } }, {}],
+    ['the root', 'package.json', 'devDependencies'],
+    ['the package', 'packages/a/package.json', 'dependencies'],
+    ['the package', 'packages/a/package.json', 'devDependencies'],
+    ['the package', 'packages/a/package.json', 'optionalDependencies'],
+    ['the package', 'packages/a/package.json', 'peerDependencies'],
   ])(
-    'ignores no Rollup config plugin that %s lists',
-    async (_name, atRoot, inPackage) => {
+    'ignores no Rollup config plugin that %s lists: %s %s',
+    async (_name, lister, kind) => {
+      const listed = (path: string) =>
+        path === lister ? { [kind]: { '@rollup/plugin-typescript': '1' } } : {};
       const root = await tempRepo({
         'package.json': {
           private: true,
           workspaces: ['packages/*'],
-          ...atRoot,
+          ...listed('package.json'),
         },
         'packages/a/package.json': {
           name: 'a',
-          scripts: { build: `rollup -c --configPlugin ${rollupPlugin}` },
-          ...inPackage,
+          scripts: { build: 'rollup -c --configPlugin typescript' },
+          ...listed('packages/a/package.json'),
         },
       });
       expect(await createKnipConfig({ root })).toEqual({

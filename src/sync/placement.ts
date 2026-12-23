@@ -27,9 +27,9 @@ export const ignorePackagesMark = `{{${ignorePackagesToken}}}`;
 /** The folder that usually holds the packages, left out as a whole. */
 const packagesFolder = 'packages/';
 
-/** The ESLint option that leaves a folder out, quoted if a shell needs it, as text inside a JSON string. */
+/** The ESLint option that leaves a folder out, as text inside a JSON string: quoted, unless no shell reads anything into its name. */
 const ignoring = (dir: string): string =>
-  `--ignore-pattern ${/\s/.test(dir) ? `\\"${dir}\\"` : dir}`;
+  `--ignore-pattern ${/^[\w./-]+$/.test(dir) ? dir : `\\"${dir}\\"`}`;
 
 /**
  * Give a root destination the repo's packages: `packages/` is left out as a

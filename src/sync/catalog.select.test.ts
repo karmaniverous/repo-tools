@@ -242,6 +242,7 @@ describe('selectFor', () => {
       ['src/h', 'src/ch'],
       ' --ignore-pattern src/ch/ --ignore-pattern src/h/',
     ],
+    ['with a bracket', ['apps/x(old)'], ' --ignore-pattern \\"apps/x(old)/\\"'],
     ['with a space', ['my apps/x'], ' --ignore-pattern \\"my apps/x/\\"'],
     ['outside it', ['packages/a', 'src/b'], ' --ignore-pattern src/b/'],
     [
