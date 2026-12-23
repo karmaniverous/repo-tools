@@ -12,12 +12,11 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
-import { z } from 'zod';
-
 import { readManifest } from '../detect/manifest.ts';
 import { findPackageRoot } from '../sync/packageRoot.ts';
 import { githubRepoOf } from '../util/githubRepo.ts';
 import { gitPlace } from '../util/gitPlace.ts';
+import { withRelease } from './context.ts';
 import { prereleaseTags, previousRegularTag } from './previousTag.ts';
 
 /** Where a package sits in its repo, and the git-cliff command for it. */
@@ -109,43 +108,6 @@ export interface ChangelogOptions extends ChangelogSettings {
   /** The tag about to be made: what is not in a release yet is listed under it. */
   tag?: string;
 }
-
-/** What a git host adds to a release, under a key per host (`github`, …). */
-const hostSchema = z.looseObject({ contributors: z.array(z.unknown()) });
-
-/** What git-cliff renders, newest release first. */
-const contextSchema = z.array(
-  z.looseObject({ version: z.string().nullable() }),
-);
-
-/**
- * git-cliff's context with the release `tag` in it. git-cliff leaves out a
- * release with no commit, and this one's own commit isn't made yet, so it is
- * added, empty, for the config to print as it prints any other.
- */
-const withRelease = (context: string, tag: string): string => {
-  const releases = contextSchema.parse(JSON.parse(context));
-  if (releases.length === 0 || releases.some((r) => r.version === tag))
-    return context;
-  const [previous] = releases;
-  const hosts = Object.entries(previous)
-    .filter(([, value]) => hostSchema.safeParse(value).success)
-    .map(([key]) => [key, { contributors: [] }] as const);
-  const release = {
-    ...previous,
-    ...Object.fromEntries(hosts),
-    version: tag,
-    message: null,
-    commit_id: null,
-    commit_range: null,
-    commits: [],
-    statistics: null,
-    submodule_commits: {},
-    timestamp: Math.floor(Date.now() / 1000),
-    previous,
-  };
-  return JSON.stringify([release, ...releases]);
-};
 
 /**
  * Rewrite a package's `CHANGELOG.md` from its git history.
