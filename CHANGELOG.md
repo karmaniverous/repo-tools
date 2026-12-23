@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0] - 2026-12-23
+
+### 🚀 Features
+
+- Fit the Rollup, Vitest and knip presets to a repo with workspaces
+- List dependency updates in the changelog
+- Show a breaking change's footer text in the changelog
+- Let an extension replace scripts, seed files and name its command
+
+### 🐛 Bug Fixes
+
+- Leave the PlantUML folders in .vscode/settings.json to each repo
+- Keep tests out of the Rollup compile, and report a package's own circular imports
+- Allow commits on a workspace package's release branch
+- Close what the review found
+- Check a spelled-out package.json against the scripts its package gets
+
+### 📚 Documentation
+
+- Correct where the changelog lists dependency updates
+- A guide to extending repo-tools, and what adopting and releasing left out
+- Fix what the review found
+- Correct what the second review found
+
+### 🧪 Testing
+
+- Give the Rollup preset's compiling tests time on a slow runner
+- Check that a build's other warnings are still reported
+- Check that a breaking change with no footer is listed once
 ## [0.1.0] - 2026-12-22
 
 ### 🚀 Features
