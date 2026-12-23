@@ -115,7 +115,7 @@ The Vitest and knip presets expect a package's sources in `src/`. For sources el
 | **`docs`** | TypeDoc, if published with [an API](#detection) | TypeDoc, if a package is |  |
 | **`release`**, **`release:pre`**, `changelog` | if published |  | if published; `changelog` is **fixed** |
 
-In a repo with workspaces, `X:root` covers what is outside the packages, and `X` is `X:root` and then every package's `X`. The packages can be anywhere: `sync` has `lint:root` leave out each one outside `packages/` too. The seeded `tsconfig.json` leaves out only `packages`, so add the others to its `exclude`.
+In a repo with workspaces, `X:root` covers what is outside the packages, and `X` is `X:root` and then every package's `X`. The packages can be anywhere: `sync` has `lint:root` leave out each one outside `packages/` too. Two seeded files know only `packages/`: add the other packages to `exclude` in `tsconfig.json`, and those with an API to `entryPoints` in `typedoc.json`.
 
 `npm run verify` is the one definition of green: run it before every push. It stops at the first gate that fails (except that npm runs every workspace package's `verify` before it reports one that failed): `sync --check`, `format`, `lint`, `typecheck`, `knip`, `test`, `build`, `docs`, and last `verify:repo`, which holds the repo's own extra gates. Of these only `build`, `docs` and `verify:repo` may be missing from a repo. Each script is plain npm, so `package.json` says exactly what runs, and CI runs whatever commands the repo's [caller](https://github.com/karmaniverous/ci) lists.
 

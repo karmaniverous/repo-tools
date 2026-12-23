@@ -27,6 +27,10 @@ export const ignorePackagesMark = `{{${ignorePackagesToken}}}`;
 /** The folder that usually holds the packages, left out as a whole. */
 const packagesFolder = 'packages/';
 
+/** The ESLint option that leaves a folder out, quoted if a shell needs it, as text inside a JSON string. */
+const ignoring = (dir: string): string =>
+  `--ignore-pattern ${/\s/.test(dir) ? `\\"${dir}\\"` : dir}`;
+
 /**
  * Give a root destination the repo's packages: `packages/` is left out as a
  * whole, and so is each package outside it, which its own `lint` covers. A
@@ -43,10 +47,10 @@ export const placeAtRoot = (
   const elsewhere = packages
     .filter((p) => !p.template && p.dir !== '.')
     .map((p) => `${p.dir}/`)
-    .filter((dir) => !dir.startsWith(packagesFolder));
-  const options = [packagesFolder, ...elsewhere]
-    .map((dir) => `--ignore-pattern ${dir}`)
-    .join(' ');
+    .filter((dir) => !dir.startsWith(packagesFolder))
+    // Detection's order depends on the machine's locale; a script must not.
+    .sort();
+  const options = [packagesFolder, ...elsewhere].map(ignoring).join(' ');
   return {
     ...destination,
     templates: destination.templates.map((t) => ({

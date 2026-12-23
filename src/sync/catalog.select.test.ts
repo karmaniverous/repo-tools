@@ -237,6 +237,12 @@ describe('selectFor', () => {
 
   it.each([
     ['in packages/', ['.', 'packages/a', 'packages/a/client'], ''],
+    [
+      'in no particular order',
+      ['src/h', 'src/ch'],
+      ' --ignore-pattern src/ch/ --ignore-pattern src/h/',
+    ],
+    ['with a space', ['my apps/x'], ' --ignore-pattern \\"my apps/x/\\"'],
     ['outside it', ['packages/a', 'src/b'], ' --ignore-pattern src/b/'],
     [
       'in a folder like it',
