@@ -25,7 +25,7 @@ export const disownUndeclared = (project: ProjectReflection): void => {
     ReflectionKind.Property,
   )) {
     const id = project.getSymbolIdFromReflection(property);
-    if (id?.packagePath === '')
+    if (id?.fileName === '')
       project.registerSymbolId(
         property,
         new ReflectionSymbolId({

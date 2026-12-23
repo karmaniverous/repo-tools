@@ -1,4 +1,12 @@
-import { Application } from 'typedoc';
+import {
+  Application,
+  DeclarationReflection,
+  FileRegistry,
+  normalizePath,
+  ProjectReflection,
+  ReflectionKind,
+  ReflectionSymbolId,
+} from 'typedoc';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { name as ownName } from '../../package.json';
@@ -6,6 +14,7 @@ import base from '../../typedoc/base.json';
 import optionalProperties from '../../typedoc/optional-properties.json';
 import { type RepoFiles, useTempRepos } from '../testing/tempRepo.ts';
 import { load } from './plugin.ts';
+import { disownUndeclared } from './undocumentable.ts';
 
 const repo = useTempRepos();
 
@@ -63,6 +72,24 @@ describe('disownUndeclared', () => {
   it('asks for a comment on a property, but not on one no source declares', async () => {
     const names = await undocumented(await repo(files), single);
     expect(names).toEqual(['Box.width']);
+  });
+
+  it('knows such a property when TypeDoc runs in a folder of the package', () => {
+    const project = new ProjectReflection('w', new FileRegistry());
+    const big = new DeclarationReflection('big', ReflectionKind.Property);
+    project.registerReflection(big, undefined, undefined);
+    // The path is that of the current folder, and there is no source file.
+    const id = {
+      packageName: 'w',
+      packagePath: normalizePath('sub'),
+      qualifiedName: 'big',
+    };
+    project.registerSymbolId(
+      big,
+      new ReflectionSymbolId(id, Infinity, NaN, ''),
+    );
+    disownUndeclared(project);
+    expect(project.getSymbolIdFromReflection(big)?.packageName).not.toBe('w');
   });
 
   it('asks for none with optional-properties.json', async () => {
