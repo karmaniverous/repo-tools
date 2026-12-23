@@ -21,7 +21,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('packCheck', { timeout: 120_000 }, () => {
+describe('packCheck', () => {
   it('passes a sound library, with a types-only entry, and reports it', async () => {
     const root = await fixture(
       library({

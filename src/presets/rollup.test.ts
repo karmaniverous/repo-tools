@@ -73,8 +73,7 @@ const build = async (
   return { warnings, outputs };
 };
 
-// Some tests compile a package; a slow runner takes seconds to load TypeScript.
-describe('createRollupConfig', { timeout: 60_000 }, () => {
+describe('createRollupConfig', () => {
   it('builds the entries, their types, then each CLI with a shebang', async () => {
     const [lib, types, cli, ...rest] = await configsFor(
       {},
