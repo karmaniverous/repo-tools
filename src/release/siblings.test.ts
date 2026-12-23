@@ -67,15 +67,20 @@ describe('siblingProblems', () => {
       { private: true, dependencies: { core: 'file:../core' } },
     ],
     [1, 'a tag in a devDependency', { devDependencies: { core: 'latest' } }],
-    [
-      1,
-      'a path to a sibling with no version',
-      { dependencies: { bare: 'file:../bare' } },
-    ],
   ])('finds %i problems in %s', (count, _name, manifest) => {
+    expect(siblingProblems({ name: 'sdk', ...manifest }, [core])).toHaveLength(
+      count,
+    );
+  });
+
+  it('suggests no range for a sibling with no version', () => {
     expect(
-      siblingProblems({ name: 'sdk', ...manifest }, [core, { name: 'bare' }]),
-    ).toHaveLength(count);
+      siblingProblems({ name: 'sdk', dependencies: { bare: 'file:../bare' } }, [
+        { name: 'bare' },
+      ]),
+    ).toEqual([
+      'dependencies has bare file:../bare, which is a path only this repo can resolve; use a range',
+    ]);
   });
 });
 
