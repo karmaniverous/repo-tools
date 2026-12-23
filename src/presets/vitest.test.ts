@@ -11,6 +11,10 @@ describe('createVitestConfig', () => {
     expect((await createVitestConfig({ kinds: ['library'] })).test).toEqual({
       environment: 'node',
       exclude: [...configDefaults.exclude, '**/dist/**', '**/.rollup.cache/**'],
+      testTimeout: 30_000,
+      hookTimeout: 30_000,
+      teardownTimeout: 30_000,
+      expect: { poll: { timeout: 10_000 } },
       coverage: {
         enabled: true,
         provider: 'v8',
@@ -40,9 +44,10 @@ describe('createVitestConfig', () => {
 
   it('merges the repo options over the preset', async () => {
     const { test } = await createVitestConfig({
-      test: { testTimeout: 30_000, coverage: { exclude: ['src/gen/**'] } },
+      test: { testTimeout: 60_000, coverage: { exclude: ['src/gen/**'] } },
     });
-    expect(test?.testTimeout).toBe(30_000);
+    expect(test?.testTimeout).toBe(60_000);
+    expect(test?.hookTimeout).toBe(30_000);
     expect(test?.coverage).toMatchObject({
       provider: 'v8',
       exclude: ['src/**/*.{test,spec}.ts', 'src/gen/**'],

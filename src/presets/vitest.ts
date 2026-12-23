@@ -1,8 +1,9 @@
 /**
  * `createVitestConfig`: Vitest with V8 coverage reported (not gated) over
- * `src/` on every run; `app` runs in jsdom and covers `.tsx`. Tests in
- * `dist/` and `.rollup.cache/` don't run. The repo's
- * own options merge over it. Loaded by Vitest, so it imports `vitest` (a peer).
+ * `src/` on every run; `app` runs in jsdom and covers `.tsx`. Its time limits
+ * allow for a busy machine. Tests in `dist/` and `.rollup.cache/` don't run.
+ * The repo's own options merge over it. Loaded by Vitest, so it imports
+ * `vitest` (a peer).
  *
  * @module
  */
@@ -16,6 +17,12 @@ import {
 import type { Kind } from '../detect/schema.ts';
 import { resolveKinds } from './kinds.ts';
 
+/**
+ * The limit on a test, a hook and the shutdown, in milliseconds. Vitest's own
+ * (5 seconds for a test, 10 for the others) run out on a busy machine.
+ */
+const timeLimit = 30_000;
+
 /** Options for {@link createVitestConfig}: the kinds, then any Vitest config, merged over the preset. */
 export type VitestOptions = ViteUserConfig & {
   /** The package's kinds; `app` runs in jsdom and covers `.tsx`. Detected from the package at `root` (the current directory by default) when absent. */
@@ -23,8 +30,9 @@ export type VitestOptions = ViteUserConfig & {
 };
 
 /**
- * Build a package's Vitest config. Tests in `dist/` and `.rollup.cache/`
- * don't run.
+ * Build a package's Vitest config. A test, a hook and the shutdown may each
+ * take 30 seconds, and `expect.poll` waits up to 10. Tests in `dist/` and
+ * `.rollup.cache/` don't run.
  *
  * @param options - `kinds`, and Vitest config merged over the preset with
  * Vitest's `mergeConfig` (objects merge, arrays concatenate).
@@ -33,7 +41,7 @@ export type VitestOptions = ViteUserConfig & {
  *
  * @example
  * ```ts
- * export default createVitestConfig({ test: { testTimeout: 10_000 } });
+ * export default createVitestConfig({ test: { testTimeout: 60_000 } });
  * ```
  */
 export const createVitestConfig = async (
@@ -53,6 +61,12 @@ export const createVitestConfig = async (
       // Vitest leaves out only node_modules and .git itself. The Rollup
       // TypeScript plugin's cache can hold compiled copies of the tests.
       exclude: [...configDefaults.exclude, '**/dist/**', '**/.rollup.cache/**'],
+      testTimeout: timeLimit,
+      hookTimeout: timeLimit,
+      teardownTimeout: timeLimit,
+      // Vitest's own is 1 second. Keep it below the test's limit: a poll that
+      // never passes then reports its own assertion, not a timeout.
+      expect: { poll: { timeout: 10_000 } },
       coverage: {
         enabled: true,
         provider: 'v8',
