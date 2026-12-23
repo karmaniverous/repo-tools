@@ -13,5 +13,6 @@
   "navigationLinks": {
     "GitHub": "https://github.com/karmaniverous/repo-tools"
   },
-  "out": "./docs/"
+  "out": "./docs/",
+  "projectDocuments": ["./guides/extending.md"]
 }
