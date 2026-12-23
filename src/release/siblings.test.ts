@@ -40,38 +40,43 @@ describe('siblingProblems', () => {
     ).toEqual([]);
   });
 
-  it.each(['file:../core', 'latest', 'workspace:*'])(
-    'refuses %s, which is no version range',
-    (range) => {
-      expect(
-        siblingProblems({ name: 'sdk', dependencies: { core: range } }, [core]),
-      ).toEqual([
-        `dependencies has core ${range}, which is not a version range, so it may not give the core in this repo; use a range (such as ^0.4.0)`,
-      ]);
-    },
-  );
+  const noRange =
+    'not a version range, so it may not give the core in this repo';
 
   it.each([
-    ['a devDependency', { devDependencies: { core: 'file:../core' } }, 0],
+    ['file:../core', 'a path only this repo can resolve'],
+    ['latest', noRange],
+    ['workspace:*', noRange],
+  ])('refuses %s, which is %s', (range, why) => {
+    expect(
+      siblingProblems({ name: 'sdk', dependencies: { core: range } }, [core]),
+    ).toEqual([
+      `dependencies has core ${range}, which is ${why}; use a range (such as ^0.4.0)`,
+    ]);
+  });
+
+  it.each([
     [
-      'a private package',
-      { private: true, dependencies: { core: 'file:../core' } },
       0,
+      'a path in a devDependency',
+      { devDependencies: { core: 'file:../core' } },
     ],
-    ['a tag in a devDependency', { devDependencies: { core: 'latest' } }, 1],
     [
-      'a sibling with no version',
-      { dependencies: { bare: 'file:../bare' } },
-      1,
+      0,
+      'a path in a private package',
+      { private: true, dependencies: { core: 'file:../core' } },
     ],
-  ])(
-    'finds what is wrong with a path or a tag in %s',
-    (_name, manifest, count) => {
-      expect(
-        siblingProblems({ name: 'sdk', ...manifest }, [core, { name: 'bare' }]),
-      ).toHaveLength(count);
-    },
-  );
+    [1, 'a tag in a devDependency', { devDependencies: { core: 'latest' } }],
+    [
+      1,
+      'a path to a sibling with no version',
+      { dependencies: { bare: 'file:../bare' } },
+    ],
+  ])('finds %i problems in %s', (count, _name, manifest) => {
+    expect(
+      siblingProblems({ name: 'sdk', ...manifest }, [core, { name: 'bare' }]),
+    ).toHaveLength(count);
+  });
 });
 
 describe('missingSiblings', () => {

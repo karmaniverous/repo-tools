@@ -64,7 +64,6 @@ describe('proveConsumer', { timeout: 120_000 }, () => {
       const root = await fixture({
         ...library({
           exports: {
-            '.': { types: './dist/index.d.ts', default: './dist/index.js' },
             './markdown': { types: './dist/markdown.d.ts' },
           },
         }),

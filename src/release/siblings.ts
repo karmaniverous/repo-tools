@@ -30,11 +30,16 @@ const rangeProblem = (
   version: string | undefined,
   installed: boolean,
 ): string | undefined => {
-  if (validRange(range) === null)
+  if (validRange(range) === null) {
+    const path = range.startsWith('file:');
     // In this repo, the folder holds the version here.
-    return !installed && range.startsWith('file:')
-      ? undefined
-      : `has ${name} ${range}, which is not a version range, so it may not give the ${name} in this repo; use a range${version === undefined ? '' : ` (such as ^${version})`}`;
+    if (path && !installed) return undefined;
+    const why = path
+      ? 'a path only this repo can resolve'
+      : `not a version range, so it may not give the ${name} in this repo`;
+    const such = version === undefined ? '' : ` (such as ^${version})`;
+    return `has ${name} ${range}, which is ${why}; use a range${such}`;
+  }
   return version === undefined || satisfies(version, range)
     ? undefined
     : `has ${name} ${range}, which excludes ${version}, the version in this repo: release ${name} first if it isn't out, then raise the range (such as ^${version})`;
