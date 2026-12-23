@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.2] - 2026-12-23
+
+### 🐛 Bug Fixes
+
+- Give tests 30 seconds, so a busy machine doesn't fail them
+
+### 📚 Documentation
+
+- Say what a short test limit does to expect.poll
+
 ## [0.3.1] - 2026-12-23
 
 ### 🐛 Bug Fixes
