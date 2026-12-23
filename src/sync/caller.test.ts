@@ -8,6 +8,7 @@ const calls = (content: string, repo: string | undefined) =>
     {
       dest,
       ownership: 'whole',
+      replacedBy: [],
       templates: [
         {
           layer: 0,

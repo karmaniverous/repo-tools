@@ -7,7 +7,12 @@
  */
 import type { Destination } from './catalog.ts';
 import { jsonView, parseJson, printJson, rewriteJson } from './json.ts';
-import { composeBlock, readBlock, writeBlock } from './managedBlock.ts';
+import {
+  composeBlock,
+  readBlock,
+  withoutCopies,
+  writeBlock,
+} from './managedBlock.ts';
 import { composePackageTemplate, planManagedKeys } from './managedKeys.ts';
 import { mergeJson } from './mergedJson.ts';
 
@@ -67,11 +72,10 @@ export const planDestination = async (
     }
     case 'managed-block': {
       const body = composeBlock(parts);
-      return {
-        current: existing === undefined ? undefined : readBlock(dest, existing),
-        expected: body,
-        next: writeBlock(dest, existing ?? '', body),
-      };
+      const text = existing ?? '';
+      const current = readBlock(dest, text);
+      const own = current === undefined ? withoutCopies(text, parts) : text;
+      return { current, expected: body, next: writeBlock(dest, own, body) };
     }
     case 'managed-keys': {
       if (existing === undefined) return undefined;

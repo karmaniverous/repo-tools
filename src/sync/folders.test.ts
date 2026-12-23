@@ -6,7 +6,7 @@ import { foldersFor, packageFoldersFor } from './folders.ts';
 const pkg = (
   kinds: DetectedPackage['kinds'],
   template = false,
-): DetectedPackage => ({ dir: 'p', kinds, bin: false, template });
+): DetectedPackage => ({ dir: 'p', kinds, bin: false, api: true, template });
 
 const detection = (
   shape: Detection['shape'],
@@ -14,12 +14,31 @@ const detection = (
 ): Detection => ({ root: '/r', shape, packages });
 
 describe('foldersFor', () => {
-  it('gives a root library base, root, library and root-library', () => {
+  it('gives a root library base, root, library, api and root’s own', () => {
     expect(foldersFor(detection('root', [pkg(['library'])]))).toEqual([
       'base',
       'root',
       'library',
+      'api',
       'root-library',
+      'root-api',
+    ]);
+  });
+
+  it('gives a published package that is only a command no api folder', () => {
+    const command = { ...pkg(['library']), bin: true, api: false };
+    expect(foldersFor(detection('root', [command]))).toEqual([
+      'base',
+      'root',
+      'library',
+      'root-library',
+    ]);
+    // An API documents nothing in a package that isn't published.
+    expect(foldersFor(detection('workspaces', [command, pkg([])]))).toEqual([
+      'base',
+      'workspaces',
+      'library',
+      'workspaces-library',
     ]);
   });
 
@@ -38,7 +57,9 @@ describe('foldersFor', () => {
       'library',
       'service',
       'app',
+      'api',
       'workspaces-library',
+      'workspaces-api',
     ]);
   });
 
@@ -54,6 +75,11 @@ describe('packageFoldersFor', () => {
     [
       'a published package',
       { kinds: ['library'] },
+      ['package', 'package-library', 'package-api'],
+    ],
+    [
+      'a published package that is only a command',
+      { kinds: ['library'], api: false },
       ['package', 'package-library'],
     ],
     ['a private package', {}, ['package']],

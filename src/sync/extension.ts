@@ -1,7 +1,7 @@
 /**
  * The extension API: an extender (a package that builds on repo-tools) adds a
  * templates folder layered after `repo-tools`' own, may replace named whole
- * files and scripts, may seed files of its own, and supplies its own tokens.
+ * files, managed blocks and scripts, may seed files of its own, and supplies its own tokens.
  *
  * @module
  */
@@ -20,7 +20,7 @@ export const extensionSchema = z.object({
   templates: z
     .string()
     .refine((path) => isAbsolute(path), 'must be an absolute path'),
-  /** Destinations of `repo-tools` whole files that its own templates replace; any other duplicate is an error. */
+  /** Destinations of `repo-tools`' whole files and managed blocks that its own templates replace. A whole file both ship and it doesn't list is an error; a managed block it doesn't list holds the lines of both. */
   replaces: z.array(z.string().min(1)).default([]),
   /** Scripts of `repo-tools`' `package.json` templates that its own templates replace, or drop with `null`; any other script named twice is an error. */
   replacesScripts: z.array(z.string().min(1)).default([]),

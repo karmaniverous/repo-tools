@@ -4,7 +4,7 @@ title: Extending repo-tools
 
 # Extending repo-tools
 
-An organization whose repos share more than `repo-tools` gives them can put it all in one package of its own, here `@acme/my-tools`. Its repos install both, and one command, `my-tools sync`, writes the files of both. This guide builds that package, moves a repo onto it, and lists what a layer can't do. It needs `repo-tools` 0.2.0 or later.
+An organization whose repos share more than `repo-tools` gives them can put it all in one package of its own, here `@acme/my-tools`. Its repos install both, and one command, `my-tools sync`, writes the files of both. This guide builds that package, moves a repo onto it, and lists what a layer can't do. It needs `repo-tools` 0.3.0 or later.
 
 ## What goes in the package
 
@@ -48,7 +48,7 @@ It is a repo, or a workspace package, that adopts `repo-tools` as [the README](h
     "sync": "tsx src/cli/my-tools/index.ts sync"
   },
   "peerDependencies": {
-    "@karmaniverous/repo-tools": "^0.2.0",
+    "@karmaniverous/repo-tools": "^0.3.0",
     "release-it": "^21.3.0"
   },
   "peerDependenciesMeta": { "release-it": { "optional": true } }
@@ -107,7 +107,7 @@ export const extensionAt = (root: URL) =>
   defineExtension({
     name: '@acme/my-tools',
     templates: fileURLToPath(new URL('templates', root)),
-    replaces: ['.github/copilot-instructions.md'],
+    replaces: ['.github/copilot-instructions.md', 'AGENTS.md'],
     replacesScripts: ['release', 'release:pre'],
     seeds: ['deploy.config.json'],
     tokens: { acmeMajor: '2' },
@@ -116,7 +116,7 @@ export const extensionAt = (root: URL) =>
 
 - `name` is used in messages.
 - `templates` is an absolute path to a folder that exists.
-- `replaces` lists the whole files of `repo-tools` that this layer ships its own version of, by their path in the repo, with `<package>/` in front of a file from a [package folder](#templates), such as `<package>/tsdoc.json`. A whole file that both ship and that isn't listed is an error.
+- `replaces` lists the whole files and managed blocks of `repo-tools` that this layer ships its own version of, by their path in the repo, with `<package>/` in front of a file from a [package folder](#templates), such as `<package>/tsdoc.json`. A whole file that both ship and that isn't listed is an error; a managed block that isn't listed holds the lines of both.
 - `replacesScripts` lists the scripts of `repo-tools` that this layer's [`package.json` templates](#scripts) replace or drop. A script that both name and that isn't listed is an error.
 - `seeds` lists whole files of the layer's own, by their path in the repo, that `sync` writes once and then leaves to the repo: starter files. The config files that `repo-tools` seeds are always seeded, so they don't go here. Nor do they go in `replaces`: the layer's version is the one a repo gets.
 - `tokens` are the layer's own: `{{acmeMajor}}` in a template becomes `2`. `ciMajor`, which `repo-tools` defines, is refused, and so is a token in a template that no layer defines. Don't name one `packageRoot`: in a package's folders that is always the way up to the repo root.
@@ -159,6 +159,7 @@ The synced scripts and the release hooks still call `repo-tools` itself (`repo-t
 templates/
   base/                                   every repo
     .github/copilot-instructions.md       replaces repo-tools' file
+    AGENTS.md                             replaces repo-tools' block
     gitignore                             lines added to the managed block
     npmrc                                 written as .npmrc
     package.json                          more scripts
@@ -174,7 +175,7 @@ templates/
 ```
 
 - Store `.gitignore`, `.npmrc` and `.npmignore` without the dot: npm leaves the dotted ones out of the tarball. `sync` puts it back.
-- Paths in `package` and `package-library` start at the package, and paths in every other folder at the repo root. There is no per-package folder for a service, so spell the path out, as above. A config file shipped that way, such as `packages/service/vitest.config.ts`, is a whole file, and `sync` overwrites the repo's own unless `seeds` lists it. A whole file that every package gets, such as `tsdoc.json`, can't be spelled out for one: `sync` stops with an error, which `checkExtensions` can't foresee.
+- Paths in `package`, `package-library` and `package-api` start at the package, and paths in every other folder at the repo root. There is no per-package folder for a service, so spell the path out, as above. A config file shipped that way, such as `packages/service/vitest.config.ts`, is a whole file, and `sync` overwrites the repo's own unless `seeds` lists it. A whole file that every package gets, such as `tsdoc.json`, can't be spelled out for one: `sync` stops with an error, which `checkExtensions` can't foresee.
 - `format` reads only the root's `.prettierignore`, so a line for the packages goes in `base/.prettierignore`, such as `packages/*/generated/`. ESLint checks formatting too: for generated TypeScript, a repo also adds that pattern to the `ignores` in its `eslint.config.ts`.
 - How a file is owned follows from its path, as [the README's table](https://github.com/karmaniverous/repo-tools#synced-files) says, whoever ships it. A file that no row names is a whole file: `sync` overwrites it and `sync --check` fails when it differs, unless `seeds` lists it.
 
@@ -182,11 +183,15 @@ What happens where both layers have the same file depends on that ownership:
 
 | Ownership | Both layers ship it |
 | --- | --- |
-| managed block (`.gitignore`, `.prettierignore`, `AGENTS.md`) | one block with the lines of both, `repo-tools`' first |
+| managed block (`.gitattributes`, `.gitignore`, `.prettierignore`, `AGENTS.md`) | one block with the lines of both, `repo-tools`' first; the extension's alone, if it is in `replaces` |
 | `package.json` | the scripts of both; naming one that `repo-tools` names is an error, unless it is in `replacesScripts` |
 | merged JSON (`.vscode/*.json`) | merged; where they meet, the extension's value wins |
 | whole file | an error, unless it is in `replaces` |
 | seeded | the extension's, in repos that get the folder it is in; written once |
+
+A repo that doesn't get the folder your version of a replaced file or block is in keeps `repo-tools`' own, so put a version for every repo in `base`.
+
+To change one line of `.gitignore`, `.prettierignore` or `.gitattributes`, you needn't replace the block. Your lines come after `repo-tools`', and there a later line wins: `!docs/` in your `gitignore` template undoes its `docs/`. Replace `AGENTS.md` if your repos don't change shared content in `repo-tools`, or if your `verify` differs: its block describes both.
 
 ### Scripts
 
@@ -251,7 +256,7 @@ export const createReleaseItConfig = (options: ReleaseItOptions = {}) =>
   createBase({ branch: 'dev', ...options });
 ```
 
-Keep the name `createReleaseItConfig`: `sync --check` looks for it in the `.release-it.ts` of every published package. The other factories can have any name:
+Keep the name `createReleaseItConfig`: `sync --check` looks for it in the `.release-it.ts` of every package that is published or has a `release` script. The other factories can have any name:
 
 | Factory | From | Returns | To add to it |
 | --- | --- | --- | --- |
@@ -259,7 +264,34 @@ Keep the name `createReleaseItConfig`: `sync --check` looks for it in the `.rele
 | `createVitestConfig` | `/vitest` | a promise | pass Vitest options, which merge over it; arrays are joined |
 | `createRollupConfig` | `/rollup` | an array of builds | pass `entries` and `bin` |
 | `createKnipConfig` | `/knip` | a promise | pass `overrides` per package folder; arrays are joined |
-| `createReleaseItConfig` | `/release-it` | a promise | pass `branch`, `afterBump` and `overrides` |
+| `createReleaseItConfig` | `/release-it` | a promise | pass `branch`, `changelogConfig`, `afterBump`, `siblings` and `overrides` |
+
+### A changelog format of your own
+
+Ship your git-cliff config in `files`, here `cliff.toml` beside `package.json`, and pass its path in the wrapped factory. The file is then found wherever the package is installed:
+
+```ts
+import { fileURLToPath } from 'node:url';
+
+const changelogConfig = fileURLToPath(
+  import.meta.resolve('@acme/my-tools/cliff.toml'),
+);
+
+export const createReleaseItConfig = (options: ReleaseItOptions = {}) =>
+  createBase({ branch: 'dev', changelogConfig, ...options });
+```
+
+Add `"./cliff.toml": "./cliff.toml"` to `exports`, which that path goes through. A release then uses it for `CHANGELOG.md` and the GitHub notes. See [what it must not skip](https://github.com/karmaniverous/repo-tools#another-changelog-format). For `npm run changelog` on its own, replace the script too: list `changelog` in `replacesScripts`, and give it this value in `root-library/package.json` (under `package-library`, with `{{packageRoot}}/` before `node_modules`):
+
+```json
+{
+  "scripts": {
+    "changelog": "repo-tools changelog --config node_modules/@acme/my-tools/cliff.toml"
+  }
+}
+```
+
+### Other bases
 
 A TypeScript or TypeDoc base of the organization's own is a JSON file that `extends` `repo-tools`' one. Ship it in `files` and `exports`.
 
@@ -303,8 +335,8 @@ A seeded file or a `scriptDefaults` script that a repo already has is never chan
 - `typecheck`, `test` and `build` are the package's to change. If a service's build needs cloud credentials, keep the part that needs them out of `build`, in a script such as `package`, and run that where the credentials are: in [a CI or deploy workflow of your own](https://github.com/karmaniverous/ci/blob/main/guides/actions.md), since `karmaniverous/ci`'s signs in to nothing.
 - `verify:repo`, at the root only, runs last.
 - In CI, `package-commands` can list any command, such as `npm run test:integration`.
-- knip's project is `src/`. For a service with code in another folder, such as `app/`, pass `overrides: { 'packages/service': { project: ['app/**/*.ts'], entry: ['app/functions/**/handler.ts'] } }`, and see that `tsconfig.json` and the Vitest coverage options include it.
+- knip's project is `src/` and `scripts/`. For a service with code in another folder, such as `app/`, pass `overrides: { 'packages/service': { project: ['app/**/*.ts'], entry: ['app/functions/**/handler.ts'] } }`, and see that `tsconfig.json` and the Vitest coverage options include it.
 
 ## What a layer can't do
 
-An extension can't **drop a file, or a line of a managed block**, that `repo-tools` writes. It can replace a whole file, or ship its own version of a seeded one.
+An extension can't **drop a file** that `repo-tools` writes. It can replace a whole file or a managed block, or ship its own version of a seeded file.

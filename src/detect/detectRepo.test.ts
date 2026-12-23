@@ -20,6 +20,7 @@ describe('detectRepo', () => {
           name: 'lib',
           kinds: ['library'],
           bin: true,
+          api: false,
           template: false,
         },
       ],
@@ -32,7 +33,14 @@ describe('detectRepo', () => {
       'vite.config.ts': '',
     });
     expect((await detectRepo(root)).packages).toEqual([
-      { dir: '.', name: 'app', kinds: ['app'], bin: false, template: false },
+      {
+        dir: '.',
+        name: 'app',
+        kinds: ['app'],
+        bin: false,
+        api: true,
+        template: false,
+      },
     ]);
   });
 
@@ -63,6 +71,7 @@ describe('detectRepo', () => {
           name: 'core',
           kinds: ['library'],
           bin: false,
+          api: true,
           template: false,
         },
         {
@@ -70,6 +79,7 @@ describe('detectRepo', () => {
           name: 'svc',
           kinds: ['library', 'service'],
           bin: true,
+          api: false,
           template: false,
         },
         {
@@ -77,6 +87,7 @@ describe('detectRepo', () => {
           name: 'client',
           kinds: ['app'],
           bin: false,
+          api: true,
           template: false,
         },
         {
@@ -84,6 +95,7 @@ describe('detectRepo', () => {
           name: 'tpl',
           kinds: [],
           bin: false,
+          api: true,
           template: true,
         },
       ],

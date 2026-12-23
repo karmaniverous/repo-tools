@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { gitRepoOf } from '../testing/gitRepo.ts';
 import { useTempRepos } from '../testing/tempRepo.ts';
-import { checkSiblings, siblingProblems } from './siblings.ts';
+import { checkSiblings, missingSiblings, siblingProblems } from './siblings.ts';
 
 const repo = useTempRepos();
 
@@ -26,7 +26,6 @@ describe('siblingProblems', () => {
 
   it.each([
     ['a range that includes the version', { core: '^0.4.0' }],
-    ['a range semver cannot read', { core: 'workspace:*' }],
     ['a package from elsewhere', { other: '^9.0.0' }],
     ['the package itself', { sdk: '^9.0.0' }],
     ['a sibling with no version', { bare: '^9.0.0' }],
@@ -39,6 +38,64 @@ describe('siblingProblems', () => {
         {},
       ]),
     ).toEqual([]);
+  });
+
+  const noRange =
+    'not a version range, so it may not give the core in this repo';
+
+  it.each([
+    ['file:../core', 'a path only this repo can resolve'],
+    ['latest', noRange],
+    ['workspace:*', noRange],
+  ])('refuses %s, which is %s', (range, why) => {
+    expect(
+      siblingProblems({ name: 'sdk', dependencies: { core: range } }, [core]),
+    ).toEqual([
+      `dependencies has core ${range}, which is ${why}; use a range (such as ^0.4.0)`,
+    ]);
+  });
+
+  it.each([
+    [
+      0,
+      'a path in a devDependency',
+      { devDependencies: { core: 'file:../core' } },
+    ],
+    [
+      0,
+      'a path in a private package',
+      { private: true, dependencies: { core: 'file:../core' } },
+    ],
+    [1, 'a tag in a devDependency', { devDependencies: { core: 'latest' } }],
+  ])('finds %i problems in %s', (count, _name, manifest) => {
+    expect(siblingProblems({ name: 'sdk', ...manifest }, [core])).toHaveLength(
+      count,
+    );
+  });
+
+  it('suggests no range for a sibling with no version', () => {
+    expect(
+      siblingProblems({ name: 'sdk', dependencies: { bare: 'file:../bare' } }, [
+        { name: 'bare' },
+      ]),
+    ).toEqual([
+      'dependencies has bare file:../bare, which is a path only this repo can resolve; use a range',
+    ]);
+  });
+});
+
+describe('missingSiblings', () => {
+  it('names a required sibling the package does not list, or the repo does not have', () => {
+    expect(
+      missingSiblings(
+        { name: 'svc', peerDependencies: { core: '^1.0.0' } },
+        [{ name: 'core' }, { name: 'sdk' }, { name: 'svc' }],
+        ['core', 'sdk', 'typo'],
+      ),
+    ).toEqual([
+      'package.json does not list sdk, which this package requires',
+      'typo is required, but no workspace package here has that name',
+    ]);
   });
 });
 
@@ -54,5 +111,8 @@ describe('checkSiblings', () => {
     });
     expect(await checkSiblings(join(root, 'packages/sdk'))).toHaveLength(1);
     expect(await checkSiblings(join(root, 'packages/core'))).toEqual([]);
+    expect(
+      await checkSiblings(join(root, 'packages/core'), ['sdk']),
+    ).toHaveLength(1);
   });
 });

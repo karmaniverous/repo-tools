@@ -2,8 +2,8 @@
  * How `repo-tools sync` owns a destination, decided by its path; an
  * extension's `seeds` can make a whole file seeded. Pure.
  *
- * - **managed block:** `.gitignore`, `.prettierignore` and `AGENTS.md`;
- *   the repo's lines outside the markers are its own.
+ * - **managed block:** `.gitattributes`, `.gitignore`, `.prettierignore` and
+ *   `AGENTS.md`; the repo's lines outside the markers are its own.
  * - **managed keys:** `package.json`; only the scripts the template names.
  * - **merged JSON:** `.vscode/*.json` at the root; the repo may add keys.
  * - **seeded:** each preset's config file and the CI caller; written once,
@@ -29,6 +29,7 @@ export const ownershipSchema = z.enum([
 export type Ownership = z.infer<typeof ownershipSchema>;
 
 const managedBlockNames: ReadonlySet<string> = new Set([
+  '.gitattributes',
   '.gitignore',
   '.prettierignore',
   'AGENTS.md',

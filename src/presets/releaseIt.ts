@@ -3,7 +3,7 @@
  * tags `x.y.z`; a workspace package tags `<folder>/x.y.z` and its changelog
  * covers only its own folder. The package's `changelog` script writes
  * `CHANGELOG.md`, and git-cliff the GitHub release notes, both with the shared
- * `cliff.toml`; `after:init` runs the
+ * `cliff.toml` or the config given; `after:init` runs the
  * package's own `verify`, after checking a workspace package's ranges for its
  * siblings; a `library` publishes to npm; `after:release` pushes a
  * `release/<tag>` branch. Reads `package.json` and runs git in the package
@@ -32,6 +32,12 @@ export const releaseItOptionsSchema = z.strictObject({
   branch: z.string().min(1).default('main'),
   /** Commands run once the version is bumped, before the build and the changelog, in the package directory: whatever writes a file that carries the version. What they change in tracked files goes into the release commit. */
   afterBump: z.array(z.string().trim().min(1)).default([]),
+  /** A git-cliff config file, for the changelog and the release notes, relative to the package directory; the shared `cliff.toml` by default. */
+  changelogConfig: z.string().min(1).optional(),
+  /** The workspace packages this one must depend on, by name: a release stops when `package.json` doesn't list one. */
+  siblings: z
+    .array(z.string().regex(/^(@[\w.~-]+\/)?[\w.~-]+$/, 'a package name'))
+    .default([]),
   /** GitHub `owner/repo`, for git-cliff's links; from the package's `repository` by default. */
   githubRepo: z
     .string()
@@ -56,9 +62,9 @@ export type ReleaseItOptions = z.input<typeof releaseItOptionsSchema>;
 /**
  * Build a package's release-it config.
  *
- * @param options - Kinds, release branch, commands after the bump, GitHub repo, package directory and overrides.
+ * @param options - Kinds, release branch, commands after the bump, changelog config, required siblings, GitHub repo, package directory and overrides.
  * @returns The release-it config.
- * @throws Error on an unknown option, no `package.json`, or no GitHub repository to link to.
+ * @throws Error on an unknown option, no `package.json`, no GitHub repository to link to, or no file at `changelogConfig`.
  *
  * @example
  * ```ts
@@ -71,21 +77,23 @@ export type ReleaseItOptions = z.input<typeof releaseItOptionsSchema>;
 export const createReleaseItConfig = async (
   options: ReleaseItOptions = {},
 ): Promise<Config> => {
-  const { afterBump, branch, cwd, overrides, ...given } = parseOrThrow(
-    releaseItOptionsSchema,
-    options,
-    'createReleaseItConfig',
-  );
+  const { afterBump, branch, cwd, overrides, siblings, ...given } =
+    parseOrThrow(releaseItOptionsSchema, options, 'createReleaseItConfig');
   const dir = resolve(cwd ?? process.cwd());
   const kinds = await resolveKinds(given.kinds, 'createReleaseItConfig', dir);
   const publish = kinds.includes('library');
-  const { root, prefix, cliff, range, builds } = await planChangelog(
+  const { githubRepo, changelogConfig } = given;
+  const { root, prefix, cliff, range, builds, config } = await planChangelog(
     dir,
-    given.githubRepo,
+    { githubRepo, config: changelogConfig },
   );
   const workspace = root !== '.';
   const tag = `${prefix}\${version}`;
   const releaseBranch = `release/${tag}`;
+  const required =
+    siblings.length > 0
+      ? ['--requires', ...siblings.map((name) => `"${name}"`)]
+      : [];
   const notes = [cliff, range, '--strip header'].filter((s) => s !== '');
 
   const generated = {
@@ -105,7 +113,9 @@ export const createReleaseItConfig = async (
     },
     hooks: {
       'after:init': [
-        ...(workspace ? ['npx repo-tools check-siblings'] : []),
+        ...(workspace || siblings.length > 0
+          ? [['npx repo-tools check-siblings', ...required].join(' ')]
+          : []),
         'npm run verify',
       ],
       'after:bump': [
@@ -117,9 +127,8 @@ export const createReleaseItConfig = async (
         ...(publish && builds ? ['npm run build'] : []),
         [
           `npm run changelog -- --tag ${tag}`,
-          ...(given.githubRepo === undefined
-            ? []
-            : [`--github-repo ${given.githubRepo}`]),
+          ...(githubRepo === undefined ? [] : [`--github-repo ${githubRepo}`]),
+          ...(changelogConfig === undefined ? [] : [`--config "${config}"`]),
         ].join(' '),
         ...(workspace
           ? [

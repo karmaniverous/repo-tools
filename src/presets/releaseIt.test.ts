@@ -206,6 +206,40 @@ describe('createReleaseItConfig', () => {
     );
   });
 
+  it('uses the changelog config given for the notes and the changelog', async () => {
+    const root = await gitRepo({
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'mine.toml': '',
+      'packages/core/package.json': { name: 'core', repository },
+    });
+    const cwd = join(root, 'packages/core');
+    const config = await createReleaseItConfig({
+      cwd,
+      changelogConfig: '../../mine.toml',
+    });
+    const option = `--config "${join(root, 'mine.toml').replaceAll('\\', '/')}"`;
+    expect(config.git?.changelog).toContain(`npx git-cliff ${option} `);
+    expect(config.github?.releaseNotes).toContain(`npx git-cliff ${option} `);
+    expect(config.hooks?.['after:bump']).toContain(
+      `npm run changelog -- --tag core/\${version} ${option}`,
+    );
+    await expect(
+      createReleaseItConfig({ cwd, changelogConfig: 'mine.toml' }),
+    ).rejects.toThrow(/^No git-cliff config at .*mine\.toml$/);
+  });
+
+  it('checks for the siblings given, in a repo with no workspaces too', async () => {
+    const cwd = await gitRepo({ 'package.json': { name: 'w', repository } });
+    const config = await createReleaseItConfig({
+      cwd,
+      siblings: ['@acme/core', 'sdk'],
+    });
+    expect(config.hooks?.['after:init']).toEqual([
+      'npx repo-tools check-siblings --requires "@acme/core" "sdk"',
+      'npm run verify',
+    ]);
+  });
+
   it('merges the overrides over each section; a hook given replaces its own', async () => {
     const cwd = await gitRepo({ 'package.json': { name: 'w', repository } });
     const config = await createReleaseItConfig({
@@ -238,6 +272,7 @@ describe('createReleaseItConfig', () => {
     [{ repository }, { githubRepo: 'nope' }, /owner\/repo/],
     [{ repository }, { other: 1 }, /other/],
     [{ repository }, { afterBump: [' '] }, /afterBump/],
+    [{ repository }, { siblings: ['a" b'] }, /a package name/],
   ])('refuses %j with %j', async (manifest, options, message) => {
     const cwd = await gitRepo({ 'package.json': manifest });
     await expect(createReleaseItConfig({ cwd, ...options })).rejects.toThrow(

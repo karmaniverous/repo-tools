@@ -17,9 +17,10 @@ import {
 
 /**
  * The template folders under `templates/`, in composition order. Written at
- * the repo root: every repo, then its shape, then each kind, then a shape
- * that publishes. Written in each workspace package: every package, then a
- * published one.
+ * the repo root: every repo, then its shape, then each kind, then one that
+ * publishes an API, then a shape that publishes, and one that publishes an
+ * API. Written in each workspace package: every package, then a published
+ * one, then one published with an API.
  */
 export const folderSchema = z.enum([
   'base',
@@ -28,10 +29,14 @@ export const folderSchema = z.enum([
   'library',
   'service',
   'app',
+  'api',
   'root-library',
   'workspaces-library',
+  'root-api',
+  'workspaces-api',
   'package',
   'package-library',
+  'package-api',
 ]);
 
 /** A template folder. */
@@ -43,6 +48,7 @@ export const folderOrder: readonly Folder[] = folderSchema.options;
 const packageFolders: ReadonlySet<Folder> = new Set([
   'package',
   'package-library',
+  'package-api',
 ]);
 
 /**
@@ -50,7 +56,7 @@ const packageFolders: ReadonlySet<Folder> = new Set([
  * than at the root.
  *
  * @param folder - The folder.
- * @returns `true` for `package` and `package-library`.
+ * @returns `true` for `package`, `package-library` and `package-api`.
  */
 export const isPackageFolder = (folder: Folder): boolean =>
   packageFolders.has(folder);
@@ -65,14 +71,18 @@ export const isPackageFolder = (folder: Folder): boolean =>
  */
 export const isFolderOf = (folder: Folder, shape: Shape): boolean =>
   !shapeSchema.options.some(
-    (other) =>
-      other !== shape && (folder === other || folder === `${other}-library`),
+    (other) => other !== shape && folder.split('-')[0] === other,
   );
+
+/** Whether a package is published with an API to document. */
+const isDocumented = (pkg: DetectedPackage): boolean =>
+  isPublished(pkg) && pkg.api;
 
 /**
  * The folders a repo's root gets: `base`, its shape's folder, the folder of
- * every kind some package has, and `<shape>-library` when some package is
- * published. A template package contributes no kinds.
+ * every kind some package has, `<shape>-library` when some package is
+ * published, and `api` and `<shape>-api` when one is published with an API
+ * to document. A template package contributes no kinds.
  *
  * @param detection - The repo's detection.
  * @returns The folders, in composition order.
@@ -84,13 +94,14 @@ export const foldersFor = ({ shape, packages }: Detection): Folder[] => {
     shape,
     ...own.flatMap((p) => p.kinds),
     ...(own.some(isPublished) ? [`${shape}-library`] : []),
+    ...(own.some(isDocumented) ? ['api', `${shape}-api`] : []),
   ]);
   return folderOrder.filter((folder) => names.has(folder));
 };
 
 /**
- * The folders a workspace package gets: `package`, and `package-library`
- * when it is published. The root package and template packages get none.
+ * The folders a workspace package gets: `package`, `package-library` when it
+ * is published, and `package-api` when that is with an API to document. The root package and template packages get none.
  *
  * @param pkg - The package.
  * @returns The folders, in composition order.
@@ -98,6 +109,8 @@ export const foldersFor = ({ shape, packages }: Detection): Folder[] => {
 export const packageFoldersFor = (pkg: DetectedPackage): Folder[] =>
   pkg.dir === '.' || pkg.template
     ? []
-    : isPublished(pkg)
-      ? ['package', 'package-library']
-      : ['package'];
+    : [
+        'package',
+        ...(isPublished(pkg) ? (['package-library'] as const) : []),
+        ...(isDocumented(pkg) ? (['package-api'] as const) : []),
+      ];

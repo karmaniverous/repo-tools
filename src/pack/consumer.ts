@@ -81,30 +81,47 @@ const consumerTsconfig = (nodeTypes: boolean) => ({
 
 const checkTypes = async (
   { dir, packageDir }: ConsumerInput,
-  typed: readonly string[],
+  typed: readonly PackEntry[],
 ): Promise<string[]> => {
   const typescript = installedDir('typescript', packageDir);
   if (typescript === undefined)
     return [
       'typescript is not installed, so the typed entry points cannot be checked',
     ];
-  await writeFile(
-    join(dir, 'index.ts'),
-    typed
-      .map((s, i) => `export type * as e${String(i)} from '${s}';\n`)
-      .join(''),
-  );
+  const nodeTypes = existsSync(join(dir, 'node_modules', '@types', 'node'));
+  const importing = typed.filter(({ loads }) => loads.length > 0);
+  const sources = [
+    ...(importing.length === 0
+      ? []
+      : [
+          importing
+            .map(
+              ({ specifier }, i) =>
+                `export type * as e${String(i)} from '${specifier}';\n`,
+            )
+            .join(''),
+        ]),
+    // An entry with no code may only declare globals, or modules such as
+    // '*.md': a consumer references it, since there is nothing to import. Each
+    // is checked alone, so that what it declares hides no error in another.
+    ...typed
+      .filter(({ loads }) => loads.length === 0)
+      .map(({ specifier }) => `/// <reference types="${specifier}" />\n`),
+  ];
   await writeFile(
     join(dir, 'tsconfig.json'),
-    JSON.stringify(
-      consumerTsconfig(existsSync(join(dir, 'node_modules', '@types', 'node'))),
-    ),
+    JSON.stringify(consumerTsconfig(nodeTypes)),
   );
-  const { ok, output } = runNode(
-    [join(typescript, 'bin', 'tsc'), '-p', '.'],
-    dir,
-  );
-  return ok ? [] : [`a strict consumer's tsc fails:\n${output}`];
+  const problems: string[] = [];
+  for (const source of sources) {
+    await writeFile(join(dir, 'index.ts'), source);
+    const { ok, output } = runNode(
+      [join(typescript, 'bin', 'tsc'), '-p', '.'],
+      dir,
+    );
+    if (!ok) problems.push(`a strict consumer's tsc fails:\n${output}`);
+  }
+  return problems;
 };
 
 /**
@@ -174,7 +191,7 @@ export const proveConsumer = async (
       '',
     ),
   );
-  const typed = targets.entries.filter((e) => e.types).map((e) => e.specifier);
+  const typed = targets.entries.filter((e) => e.types);
   if (typed.length > 0) problems.push(...(await checkTypes(input, typed)));
   return problems;
 };

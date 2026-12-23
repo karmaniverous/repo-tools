@@ -1,6 +1,7 @@
 /**
- * Checks that every published package releases through the shared preset:
- * without it a release would skip the package's gates, its build or its
+ * Checks that every package that makes releases, because it is published or
+ * has a `release` script, does so through the shared preset: without it a
+ * release would skip the package's gates, its build or its
  * changelog, and nothing else would fail. Reads each package's
  * `.release-it.ts` and `package.json`.
  *
@@ -20,8 +21,26 @@ const factory = 'createReleaseItConfig';
 /** `repo-tools changelog`, installed or run from its own source. */
 const changelogCommand = /\brepo-tools\b.* changelog(\s|$)/;
 
+/** What is wrong with a package's `changelog` script. A missing one is sync's to write in a published package. */
+const changelogProblem = (
+  changelog: string | undefined,
+  published: boolean,
+): string | undefined => {
+  if (changelog === undefined)
+    return published
+      ? undefined
+      : 'has a release script but no changelog script, which the release runs; add "changelog": "repo-tools changelog"';
+  return changelogCommand.test(changelog)
+    ? undefined
+    : published
+      ? 'has a changelog script of its own; delete it, and sync writes the one releases need'
+      : 'has a changelog script of its own; make it "repo-tools changelog", which releases need';
+};
+
 /**
- * Find the published packages whose release config isn't the shared one.
+ * Find the packages that make releases and whose release config isn't the
+ * shared one: each published package, and each private one with a `release`
+ * script.
  *
  * @param detection - The repo's detection.
  * @param ownChangelog - Whether an extension replaces the `changelog` script, which is then not checked.
@@ -32,25 +51,24 @@ export const releaseConfigProblems = async (
   ownChangelog = false,
 ): Promise<string[]> => {
   const problems = await Promise.all(
-    packages.filter(isPublished).map(async ({ dir }) => {
+    packages.map(async (pkg) => {
+      const { dir, template } = pkg;
+      const published = isPublished(pkg);
+      const manifest = await readManifest(join(root, dir));
+      if (template || !(published || manifest.scripts?.release !== undefined))
+        return [];
       const at = dir === '.' ? '' : `${dir}/`;
       const path = join(root, dir, configName);
       const shared =
         existsSync(path) && (await readFile(path, 'utf8')).includes(factory);
-      const manifest = await readManifest(join(root, dir));
+      const changelog = ownChangelog
+        ? undefined
+        : changelogProblem(manifest.scripts?.changelog, published);
       return [
         ...(shared
           ? []
           : [`${at}${configName} must export the shared ${factory}()`]),
-        // The release writes CHANGELOG.md with this script. A missing one is sync's to write.
-        ...(ownChangelog ||
-        changelogCommand.test(
-          manifest.scripts?.changelog ?? 'repo-tools changelog',
-        )
-          ? []
-          : [
-              `${at}package.json has a changelog script of its own; delete it, and sync writes the one releases need`,
-            ]),
+        ...(changelog === undefined ? [] : [`${at}package.json ${changelog}`]),
         ...(Object.hasOwn(manifest, 'release-it')
           ? [
               `${at}package.json still has a release-it key; move what it adds to ${configName}`,

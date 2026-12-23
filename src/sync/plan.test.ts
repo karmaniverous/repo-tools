@@ -16,6 +16,7 @@ const destination = (
 ): Destination => ({
   dest,
   ownership,
+  replacedBy: [],
   templates: contents.map((content, i) => ({
     layer: 0,
     replacesScripts: [],
@@ -62,6 +63,31 @@ describe('planDestination', () => {
     expect(first?.current).toBeUndefined();
     const again = await planDestination(d, first?.next, '/x');
     expect(again?.current).toBe(again?.expected);
+  });
+
+  it('turns a file it once synced whole into a block, keeping the lines added to it', async () => {
+    const d = destination(
+      '.gitattributes',
+      'managed-block',
+      '# all\n* text=auto eol=lf\n',
+      '*.sh text\n',
+    );
+    const block = [
+      '# --- repo-tools: managed block start (do not edit) ---',
+      '# all',
+      '* text=auto eol=lf',
+      '*.sh text',
+      '# --- repo-tools: managed block end ---',
+      '',
+    ].join('\n');
+    const whole = '# all\n* text=auto eol=lf\n';
+    expect((await planDestination(d, whole, '/x'))?.next).toBe(block);
+    const own = 'dist/** linguist-generated=true\n';
+    expect((await planDestination(d, whole + own, '/x'))?.next).toBe(
+      `${block}\n${own}`,
+    );
+    const written = `${block}\n${whole}`;
+    expect((await planDestination(d, written, '/x'))?.next).toBe(written);
   });
 
   it('leaves a missing package.json to the repo', async () => {

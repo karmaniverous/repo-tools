@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   detectKinds,
+  hasApi,
   hasBin,
   isPublished,
   isTemplatePackage,
@@ -65,6 +66,18 @@ describe('detectKinds', () => {
     ],
   ])('%s', (_name, overrides, expected) => {
     expect(detectKinds(facts(overrides))).toEqual(expected);
+  });
+});
+
+describe('hasApi', () => {
+  it.each([
+    [{ bin: 'cli.js' }, false],
+    [{ bin: { a: 'a.js' }, exports: { '.': './index.js' } }, true],
+    [{ bin: 'cli.js', main: 'index.js' }, true],
+    [{ bin: 'cli.js', types: 'index.d.ts' }, true],
+    [{}, true],
+  ])('%j: %s', (manifest, expected) => {
+    expect(hasApi(manifest)).toBe(expected);
   });
 });
 

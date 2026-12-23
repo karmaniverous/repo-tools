@@ -11,11 +11,12 @@ describe('createKnipConfig', () => {
       'package.json': { name: 'one' },
       'src/index.ts': '',
       'src/cli/one/index.ts': '',
+      'scripts/gen/index.ts': '',
     });
     expect(await createKnipConfig({ root })).toEqual({
       ignoreExportsUsedInFile: true,
       entry: ['src/index.{ts,tsx}', 'src/cli/*/index.ts'],
-      project: ['src/**/*.{ts,tsx}'],
+      project: ['src/**/*.{ts,tsx}', 'scripts/**/*.{ts,mts,cts}'],
     });
   });
 

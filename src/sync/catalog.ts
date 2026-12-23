@@ -5,9 +5,9 @@
  * Rules: one whole file per destination and layer, and a later layer ships
  * one of an earlier layer's only when it names it in `replaces`; a seeded
  * file may come from several folders and layers, and the last one a repo
- * gets wins; every `replaces` entry replaces a whole file an earlier layer
- * ships; every `seeds` entry is a whole file its layer ships and no
- * earlier layer ships as one kept in sync;
+ * gets wins; every `replaces` entry replaces a whole file or a managed block
+ * an earlier layer ships; every `seeds` entry is a whole file its layer ships
+ * and no earlier layer ships as one kept in sync;
  * `package.json` templates name a script twice only when a later layer lists
  * it in `replacesScripts`, and every entry there replaces one; merged JSON
  * templates parse.
@@ -37,7 +37,11 @@ export interface Destination {
   ownership: Ownership;
   /** Its templates: by layer, then by folder order. */
   templates: Template[];
+  /** The layers that list it in `replaces`: a repo that gets such a layer's version gets none of an earlier layer's. */
+  replacedBy: readonly number[];
 }
+
+const replaceable: ReadonlySet<Ownership> = new Set(['whole', 'managed-block']);
 
 const singleWriter: ReadonlySet<Ownership> = new Set(['whole', 'seeded']);
 
@@ -72,9 +76,14 @@ const checkReplaces = (
       const found = catalog.find((d) => d.dest === dest);
       const own = found?.templates.some((t) => t.layer === index) ?? false;
       const earlier = found?.templates.some((t) => t.layer < index) ?? false;
-      if (found?.ownership !== 'whole' || !own || !earlier)
+      if (
+        found === undefined ||
+        !replaceable.has(found.ownership) ||
+        !own ||
+        !earlier
+      )
         throw new Error(
-          `${layer.name} replaces ${dest}, but it must ship ${dest} itself and replace a whole file an earlier layer ships`,
+          `${layer.name} replaces ${dest}, but it must ship ${dest} itself and replace a whole file or managed block an earlier layer ships`,
         );
     }
   });
@@ -155,6 +164,9 @@ export const buildCatalog = (
       dest,
       ownership: seeds.has(dest) ? 'seeded' : ownershipOf(dest),
       templates: [...ts].sort(byComposition),
+      replacedBy: layers.flatMap(({ replaces }, i) =>
+        replaces.includes(dest) ? [i] : [],
+      ),
     }));
   for (const d of catalog) {
     if (d.ownership === 'whole') checkWhole(d, layers);
@@ -165,7 +177,7 @@ export const buildCatalog = (
   return catalog;
 };
 
-/** The templates of the given folders; for a whole or seeded file, only the last. */
+/** The templates of the given folders; for a whole or seeded file, only the last, and for any other, none that a later one replaces. */
 const inFolders = (
   destination: Destination,
   folders: readonly Folder[],
@@ -174,12 +186,18 @@ const inFolders = (
     folders.includes(t.folder),
   );
   if (templates.length === 0) return [];
+  const first = Math.max(
+    0,
+    ...destination.replacedBy.filter((layer) =>
+      templates.some((t) => t.layer === layer),
+    ),
+  );
   return [
     {
       ...destination,
       templates: singleWriter.has(destination.ownership)
         ? templates.slice(-1)
-        : templates,
+        : templates.filter((t) => t.layer >= first),
     },
   ];
 };

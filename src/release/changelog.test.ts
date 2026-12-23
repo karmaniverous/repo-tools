@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { git, gitRepoOf } from '../testing/gitRepo.ts';
-import { useTempRepos } from '../testing/tempRepo.ts';
+import { type RepoFiles, useTempRepos } from '../testing/tempRepo.ts';
 import { planChangelog, writeChangelog } from './changelog.ts';
 
 const tempRepo = useTempRepos();
@@ -15,11 +15,25 @@ afterEach(() => {
 });
 
 // Each git-cliff run starts through npx.
+/** A git repo that runs this repo's git-cliff, kept off the network. */
+const cliffRepo = async (files: RepoFiles) => {
+  const root = await gitRepoOf(tempRepo, {
+    // On Windows, git would add everything behind the link made below.
+    '.gitignore': 'node_modules\n',
+    ...files,
+  });
+  await symlink(
+    resolve('node_modules'),
+    join(root, 'node_modules'),
+    'junction',
+  );
+  vi.stubEnv('GIT_CLIFF_OFFLINE', 'true');
+  return root;
+};
+
 describe('writeChangelog', { timeout: 60_000 }, () => {
   it('covers one workspace package, a section per regular release with its prereleases folded in', async () => {
-    const root = await gitRepoOf(tempRepo, {
-      // On Windows, git would add everything behind the link made below.
-      '.gitignore': 'node_modules\n',
+    const root = await cliffRepo({
       'package.json': { private: true, workspaces: ['packages/*'] },
       'packages/core/package.json': { name: '@acme/core', repository },
     });
@@ -43,13 +57,6 @@ describe('writeChangelog', { timeout: 60_000 }, () => {
     git(root, 'tag', 'other/9.0.0');
     await release('1.0.1');
 
-    // npx runs this repo's git-cliff, kept off the network.
-    await symlink(
-      resolve('node_modules'),
-      join(root, 'node_modules'),
-      'junction',
-    );
-    vi.stubEnv('GIT_CLIFF_OFFLINE', 'true');
     const cwd = join(root, 'packages/core');
     await writeChangelog({ cwd });
 
@@ -85,6 +92,48 @@ describe('writeChangelog', { timeout: 60_000 }, () => {
         String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\n### 🐛 Bug Fixes\n\n- \[\*\*breaking\*\*\] Three\s+see the guide\.\s+- \[\*\*breaking\*\*\] Four\n\n?### ⚙️ Chores\n\n- Release-it config moved\n\n?### 📦 Dependencies\n\n- \*\(deps\)\* Bump zod\n+## \[1\.0\.1\]`,
       ),
     );
+  });
+
+  it('writes the format of the config given, an empty release included', async () => {
+    const root = await cliffRepo({
+      'package.json': { name: 'w', repository },
+      'mine.toml': `[changelog]
+body = """
+Release {{ version }} after {{ previous.version }}
+{% for commit in commits %}{% if commit.group != "release" %}* {{ commit.message }}{% endif %}
+{% endfor %}"""
+[git]
+commit_parsers = [{ message = "^chore: release", group = "release" }, { message = ".*", group = "all" }]
+`,
+    });
+    const options = { cwd: root, config: 'mine.toml' };
+    const written = async (tag: string) => {
+      await writeChangelog({ ...options, tag });
+      return (await readFile(join(root, 'CHANGELOG.md'), 'utf8')).trim();
+    };
+    git(root, 'add', '-A');
+    git(root, 'commit', '--quiet', '-m', 'feat: one');
+    expect(await written('1.0.0')).toMatch(/^Release 1\.0\.0 after\s+\* one$/);
+    git(root, 'tag', '1.0.0');
+    expect(await written('1.0.1')).toMatch(
+      /^Release 1\.0\.1 after 1\.0\.0\s+Release 1\.0\.0 after\s+\* one$/,
+    );
+    // Made, with nothing but its own commit, it is still there at the next one.
+    git(
+      root,
+      'commit',
+      '--quiet',
+      '--allow-empty',
+      '-m',
+      'chore: release v1.0.1',
+    );
+    git(root, 'tag', '1.0.1');
+    expect(await written('1.0.2')).toMatch(
+      /^Release 1\.0\.2 after 1\.0\.1\s+Release 1\.0\.1 after 1\.0\.0\s+Release 1\.0\.0 after\s+\* one$/,
+    );
+    await expect(
+      writeChangelog({ cwd: root, config: 'nope.toml' }),
+    ).rejects.toThrow(/^No git-cliff config at .*nope\.toml$/);
   });
 
   it('finds no previous release in a repo with no commit yet', async () => {

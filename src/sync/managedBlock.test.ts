@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { composeBlock, readBlock, writeBlock } from './managedBlock.ts';
+import {
+  composeBlock,
+  readBlock,
+  withoutCopies,
+  writeBlock,
+} from './managedBlock.ts';
 
 const start = '# --- repo-tools: managed block start (do not edit) ---';
 const end = '# --- repo-tools: managed block end ---';
@@ -17,6 +22,19 @@ describe('composeBlock', () => {
     expect(readBlock('.gitignore', writeBlock('.gitignore', '', body))).toBe(
       body,
     );
+  });
+});
+
+describe('withoutCopies', () => {
+  it.each([
+    ['the whole file', 'a\nb\n', ['\na\nb\n'], ''],
+    ['a part among other lines', 'x\na\nb\ny\n', ['a\nb\n'], 'x\ny\n'],
+    ['each part, wherever it is', 'c\nx\na\n', ['a\n', 'c\n'], 'x\n'],
+    ['every copy', 'a\nx\na\n', ['a'], 'x\n'],
+    ['nothing when only some lines match', 'a\nx\nb\n', ['a\nb'], 'a\nx\nb\n'],
+    ['nothing for an empty part', 'a\n\nb\n', ['\n'], 'a\n\nb\n'],
+  ])('drops %s', (_name, content, parts, left) => {
+    expect(withoutCopies(content, parts).trimStart()).toBe(left);
   });
 });
 

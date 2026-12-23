@@ -10,7 +10,7 @@ describe('selectFor', () => {
     dir: string,
     kinds: Detection['packages'][number]['kinds'],
     template = false,
-  ) => ({ dir, kinds, bin: false, template });
+  ) => ({ dir, kinds, bin: false, api: true, template });
   const repoOf = (
     shape: Detection['shape'],
     ...packages: Detection['packages']
@@ -51,6 +51,39 @@ describe('selectFor', () => {
         two(['CLAUDE.md']),
       ),
     ).toEqual([['CLAUDE.md', ['mine']]]);
+  });
+
+  it.each([
+    ['with it', ['service'] as const, ['mine', 'last']],
+    ['without it', [] as const, ['theirs', 'last']],
+  ])(
+    'replaces a managed block in a repo that gets the replacement: %s',
+    (_name, kinds, expected) => {
+      expect(
+        picked(
+          [
+            t(0, 'base', 'AGENTS.md', 'theirs'),
+            t(1, 'service', 'AGENTS.md', 'mine'),
+            t(2, 'base', 'AGENTS.md', 'last'),
+          ],
+          repoOf('root', pkg('.', [...kinds])),
+          [...two(['AGENTS.md']), layer('L2')],
+        ),
+      ).toEqual([['AGENTS.md', expected]]);
+    },
+  );
+
+  it('replaces a managed block of a package folder', () => {
+    expect(
+      picked(
+        [
+          t(0, 'package', '<package>/.gitignore', 'theirs'),
+          t(1, 'package', '<package>/.gitignore', 'mine'),
+        ],
+        repoOf('workspaces', pkg('packages/a', [])),
+        two(['<package>/.gitignore']),
+      ),
+    ).toEqual([['packages/a/.gitignore', ['mine']]]);
   });
 
   it('gives a repo the last seeded file among its folders', () => {

@@ -50,6 +50,49 @@ describe('proveConsumer', { timeout: 120_000 }, () => {
     );
   });
 
+  it.each([
+    [
+      'declares only modules',
+      "declare module '*.md' {\n  const text: string;\n  export default text;\n}\n",
+      0,
+    ],
+    ['is a module', 'export type Answer = 42;\n', 0],
+    ['holds an error', 'declare const a: Missing;\n', 1],
+  ])(
+    'checks a types-only entry that %s',
+    async (_name, declarations, count) => {
+      const root = await fixture({
+        ...library({
+          exports: {
+            './markdown': { types: './dist/markdown.d.ts' },
+          },
+        }),
+        'dist/markdown.d.ts': declarations,
+      });
+      expect((await problems(root)).problems).toHaveLength(count);
+    },
+  );
+
+  it('hides no error in an entry behind what a types-only one declares', async () => {
+    const root = await fixture({
+      ...library({
+        exports: {
+          '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+          './markdown': { types: './dist/markdown.d.ts' },
+          './pages': { types: './dist/pages.d.ts' },
+        },
+      }),
+      'dist/pages.d.ts': "export { default as other } from './other.md';\n",
+      'dist/index.d.ts': "export { default as page } from './page.md';\n",
+      'dist/markdown.d.ts':
+        "declare module '*.md' {\n  const text: string;\n  export default text;\n}\n",
+    });
+    const found = (await problems(root)).problems;
+    expect(found).toHaveLength(2);
+    expect(found[0]).toContain('./page.md');
+    expect(found[1]).toContain('./other.md');
+  });
+
   it('fails an entry point that throws as it loads', async () => {
     const root = await fixture({
       ...library(),
