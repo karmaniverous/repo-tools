@@ -58,7 +58,7 @@ describe('createKnipConfig', () => {
       'packages/template/package.json': { name: 'template' },
       'packages/template/gitignore': '',
     });
-    expect(await createKnipConfig({ root })).toEqual({
+    expect(await createKnipConfig({ root })).toStrictEqual({
       ...always,
       workspaces: {
         '.': { project: ['*.{ts,mts,cts}'] },
@@ -71,6 +71,25 @@ describe('createKnipConfig', () => {
           project: ['src/**/*.{ts,tsx}'],
         },
       },
+    });
+  });
+
+  it('gives a template package only its override', async () => {
+    const root = await tempRepo({
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/template/package.json': { name: 'template' },
+      'packages/template/gitignore': '',
+      'packages/template/src/index.ts': '',
+    });
+    const override = { ignoreDependencies: ['eslint'] };
+    expect(
+      await createKnipConfig({
+        root,
+        overrides: { 'packages/template': override },
+      }),
+    ).toEqual({
+      ...always,
+      workspaces: { '.': {}, 'packages/template': override },
     });
   });
 

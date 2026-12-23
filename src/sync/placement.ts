@@ -1,10 +1,12 @@
 /**
- * Where a template of a package folder lands: the catalog names its
- * destination `<package>/…` once, and a sync places it in each workspace
- * package. Pure.
+ * What a template gets from the repo it lands in. The catalog names a package
+ * folder's destination `<package>/…` once, and a sync places it in each
+ * workspace package; a workspaces folder's scripts learn where the packages
+ * are. Pure.
  *
  * @module
  */
+import type { DetectedPackage } from '../detect/schema.ts';
 import type { Destination } from './catalog.ts';
 
 /** Stands for a workspace package's directory in a catalog destination. */
@@ -15,6 +17,44 @@ export const packageRootToken = 'packageRoot';
 
 /** What {@link packageRootToken} renders to until the package is known: itself. */
 export const packageRootMark = `{{${packageRootToken}}}`;
+
+/** The token for the ESLint options that leave the workspace packages out, in the templates of a repo with workspaces. */
+export const ignorePackagesToken = 'ignorePackages';
+
+/** What {@link ignorePackagesToken} renders to until the repo is known: itself. */
+export const ignorePackagesMark = `{{${ignorePackagesToken}}}`;
+
+/** The folder that usually holds the packages, left out as a whole. */
+const packagesFolder = 'packages/';
+
+/**
+ * Give a root destination the repo's packages: `packages/` is left out as a
+ * whole, and so is each package outside it, which its own `lint` covers. A
+ * template package outside it has no `lint`, so the root's still covers it.
+ *
+ * @param destination - A destination at the repo root.
+ * @param packages - The repo's packages.
+ * @returns The destination, with its templates' text for that repo.
+ */
+export const placeAtRoot = (
+  destination: Destination,
+  packages: readonly DetectedPackage[],
+): Destination => {
+  const elsewhere = packages
+    .filter((p) => !p.template && p.dir !== '.')
+    .map((p) => `${p.dir}/`)
+    .filter((dir) => !dir.startsWith(packagesFolder));
+  const options = [packagesFolder, ...elsewhere]
+    .map((dir) => `--ignore-pattern ${dir}`)
+    .join(' ');
+  return {
+    ...destination,
+    templates: destination.templates.map((t) => ({
+      ...t,
+      content: t.content.replaceAll(ignorePackagesMark, options),
+    })),
+  };
+};
 
 /**
  * Place a catalog destination in one workspace package.

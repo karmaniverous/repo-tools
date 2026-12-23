@@ -105,7 +105,7 @@ const merge = (base: Workspace, override: Workspace = {}): Workspace => {
  * only when it is a test.
  *
  * @param options - The repo root and per-workspace overrides.
- * @returns The knip config: one workspace in the `root` shape, the root and every package in the `workspaces` shape.
+ * @returns The knip config: one workspace in the `root` shape, the root and every package in the `workspaces` shape. A template package is left to knip's defaults, or gets only its override.
  * @throws Error on an unknown option, or an override for a workspace that doesn't exist.
  *
  * @example
@@ -122,7 +122,7 @@ export const createKnipConfig = async (
     'createKnipConfig',
   );
   const detection = await detectRepo(root);
-  const packages = detection.packages.filter((pkg) => !pkg.template);
+  const { packages } = detection;
   const dirs = new Set(['.', ...packages.map((pkg) => pkg.dir)]);
   const unknown = Object.keys(overrides).filter((dir) => !dirs.has(dir));
   if (unknown.length > 0)
@@ -140,11 +140,16 @@ export const createKnipConfig = async (
       }),
       overrides['.'],
     );
-  for (const pkg of packages)
-    workspaces[pkg.dir] = merge(
-      await generated(detection.root, pkg),
-      overrides[pkg.dir],
-    );
+  for (const pkg of packages) {
+    const override = overrides[pkg.dir];
+    // knip has its own defaults for a workspace the config leaves out.
+    if (!pkg.template)
+      workspaces[pkg.dir] = merge(
+        await generated(detection.root, pkg),
+        override,
+      );
+    else if (Object.hasOwn(overrides, pkg.dir)) workspaces[pkg.dir] = override;
+  }
   return {
     ignoreExportsUsedInFile: true,
     node: { entry: nodeEntries },

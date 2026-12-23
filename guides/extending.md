@@ -119,7 +119,7 @@ export const extensionAt = (root: URL) =>
 - `replaces` lists the whole files and managed blocks of `repo-tools` that this layer ships its own version of, by their path in the repo, with `<package>/` in front of a file from a [package folder](#templates), such as `<package>/tsdoc.json`. A whole file that both ship and that isn't listed is an error; a managed block that isn't listed holds the lines of both.
 - `replacesScripts` lists the scripts of `repo-tools` that this layer's [`package.json` templates](#scripts) replace or drop. A script that both name and that isn't listed is an error.
 - `seeds` lists whole files of the layer's own, by their path in the repo, that `sync` writes once and then leaves to the repo: starter files. The config files that `repo-tools` seeds are always seeded, so they don't go here. Nor do they go in `replaces`: the layer's version is the one a repo gets.
-- `tokens` are the layer's own: `{{acmeMajor}}` in a template becomes `2`. `ciMajor`, which `repo-tools` defines, is refused, and so is a token in a template that no layer defines. Don't name one `packageRoot`: in a package's folders that is always the way up to the repo root.
+- `tokens` are the layer's own: `{{acmeMajor}}` in a template becomes `2`. `ciMajor`, which `repo-tools` defines, is refused, and so is a token in a template that no layer defines. Don't name one `packageRoot`: in a package's folders that is always the way up to the repo root. Nor `ignorePackages`: in the `workspaces` folders that is always the ESLint options that leave the packages out, which a `lint:root` of the layer's own can use too.
 
 ### The command
 
