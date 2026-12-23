@@ -3,7 +3,7 @@
 set -euo pipefail
 
 BRANCH=$(git symbolic-ref --quiet --short HEAD || echo HEAD)
-REGEX='^(HEAD|main|(bugfix|chore|ci|docs|feature|hotfix|perf|refactor|revert|style|test)/[-_a-zA-Z0-9]+|release/[0-9]+\.[0-9]+\.[0-9]+)(-[_a-zA-Z0-9]+)?$'
+REGEX='^(HEAD|main|(bugfix|chore|ci|docs|feature|hotfix|perf|refactor|revert|style|test)/[-_a-zA-Z0-9]+|release/([-_a-zA-Z0-9]+/)?[0-9]+\.[0-9]+\.[0-9]+)(-[_a-zA-Z0-9]+)?$'
 
 if ! [[ $BRANCH =~ $REGEX ]]; then
   echo "$BRANCH"
@@ -21,6 +21,6 @@ if ! [[ $BRANCH =~ $REGEX ]]; then
   echo "- revert/[-_a-zA-Z0-9]+    Reverting earlier changes"
   echo "- style/[-_a-zA-Z0-9]+     Code style and formatting"
   echo "- test/[-_a-zA-Z0-9]+      Test additions and fixes"
-  echo "- release/{semantic version}"
+  echo "- release/{semantic version}, or release/{package folder}/{semantic version}"
   exit 1
 fi

@@ -2,7 +2,8 @@
  * `createKnipConfig`: a knip config for every package Detection finds, so a
  * workspaces repo needs no entry per package. Each workspace's entry and
  * project globs are kept only when they match a file (knip hints at any
- * that don't); the repo's overrides then merge in, workspace by workspace.
+ * that don't), and an export used only in its own file isn't reported; the
+ * repo's overrides then merge in, workspace by workspace.
  * Reads the file system.
  *
  * @module
@@ -57,8 +58,8 @@ const generated = async (root: string, pkg: DetectedPackage) => {
   const workspace: Workspace = {};
   // The root lists repo-tools, which knip accepts there; a package doesn't.
   if (pkg.dir !== '.') {
-    const build: string | undefined = (await readManifest(cwd)).scripts?.build;
-    if (build?.includes('--configPlugin'))
+    const scripts = Object.values((await readManifest(cwd)).scripts ?? {});
+    if (scripts.some((script) => script.includes('--configPlugin')))
       workspace.ignoreDependencies = [configPlugin];
   }
   const entry = await matching(entryGlobs, cwd);
@@ -84,7 +85,8 @@ const merge = (base: Workspace, override: Workspace = {}): Workspace => {
 };
 
 /**
- * Build a repo's knip config from what Detection finds.
+ * Build a repo's knip config from what Detection finds. An export used only
+ * in its own file isn't reported.
  *
  * @param options - The repo root and per-workspace overrides.
  * @returns The knip config: one workspace in the `root` shape, the root and every package in the `workspaces` shape.
@@ -126,5 +128,8 @@ export const createKnipConfig = async (
       await generated(detection.root, pkg),
       overrides[pkg.dir],
     );
-  return detection.shape === 'root' ? workspaces['.'] : { workspaces };
+  return {
+    ignoreExportsUsedInFile: true,
+    ...(detection.shape === 'root' ? workspaces['.'] : { workspaces }),
+  };
 };

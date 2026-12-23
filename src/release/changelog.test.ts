@@ -72,12 +72,17 @@ describe('writeChangelog', { timeout: 60_000 }, () => {
         String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\nNo changes to this package\.\n+## \[1\.0\.1\]`,
       ),
     );
-    await commit('fix: three', 'packages/core/c');
+    await commit(
+      'fix!: three\n\nBREAKING CHANGE: see the guide.',
+      'packages/core/c',
+    );
+    await commit('fix!: four', 'packages/core/f');
     await commit('chore: release-it config moved', 'packages/core/d');
+    await commit('chore(deps): bump zod', 'packages/core/e');
     await writeChangelog({ cwd, tag: 'core/1.0.2', githubRepo: 'o/r' });
     expect(await readFile(join(cwd, 'CHANGELOG.md'), 'utf8')).toMatch(
       new RegExp(
-        String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\n[^]*Three[^]*Release-it config moved[^]*## \[1\.0\.1\]`,
+        String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\n### 🐛 Bug Fixes\n\n- \[\*\*breaking\*\*\] Three\s+see the guide\.\s+- \[\*\*breaking\*\*\] Four\n\n?### ⚙️ Chores\n\n- Release-it config moved\n\n?### 📦 Dependencies\n\n- \*\(deps\)\* Bump zod\n+## \[1\.0\.1\]`,
       ),
     );
   });
