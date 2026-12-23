@@ -7,6 +7,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { resolveConfig } from 'prettier';
+import { Application } from 'typedoc';
 import { describe, expect, it } from 'vitest';
 
 import { findPackageRoot } from '../sync/packageRoot.ts';
@@ -59,6 +60,20 @@ describe('typedoc base', () => {
     const keys = Object.keys((await readJson('typedoc/base.json')) as object);
     for (const path of ['entryPoints', 'out', 'tsconfig', 'readme', 'json'])
       expect(keys).not.toContain(path);
+  });
+
+  it('checks all that TypeDoc does by default, and optional-properties.json all but properties', async () => {
+    expect(await readJson('typedoc/base.json')).not.toHaveProperty(
+      'requiredToBeDocumented',
+    );
+    const app = await Application.bootstrap({}, []);
+    const kinds = app.options.getValue('requiredToBeDocumented');
+    const { requiredToBeDocumented } = (await readJson(
+      'typedoc/optional-properties.json',
+    )) as { requiredToBeDocumented: string[] };
+    expect([...requiredToBeDocumented, 'Property'].sort()).toEqual(
+      [...kinds].sort(),
+    );
   });
 });
 

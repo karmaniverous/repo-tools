@@ -48,9 +48,13 @@ export const releaseItOptionsSchema = z.strictObject({
   /** Merged over the generated config, section by section (`git`, `github`, `npm`, `hooks`), and no other; a hook given here replaces the generated one. */
   overrides: z
     .strictObject({
+      /** release-it's `git` section. */
       git: sectionSchema.optional(),
+      /** Its `github` section. */
       github: sectionSchema.optional(),
+      /** Its `npm` section. */
       npm: sectionSchema.optional(),
+      /** Its `hooks` section. */
       hooks: sectionSchema.optional(),
     })
     .default({}),

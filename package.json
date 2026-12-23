@@ -82,6 +82,7 @@
     },
     "./tsconfig/*.json": "./tsconfig/*.json",
     "./typedoc/base.json": "./typedoc/base.json",
+    "./typedoc/optional-properties.json": "./typedoc/optional-properties.json",
     "./vitest": {
       "types": "./dist/vitest.d.ts",
       "default": "./dist/vitest.js"

@@ -293,7 +293,7 @@ Add `"./cliff.toml": "./cliff.toml"` to `exports`, which that path goes through.
 
 ### Other bases
 
-A TypeScript or TypeDoc base of the organization's own is a JSON file that `extends` `repo-tools`' one. Ship it in `files` and `exports`.
+A TypeScript or TypeDoc base of the organization's own is a JSON file that `extends` `repo-tools`' one. Ship it in `files` and `exports`. A TypeDoc base that also extends `@karmaniverous/repo-tools/typedoc/optional-properties.json` [puts off comments on properties](https://github.com/karmaniverous/repo-tools#documented-properties) for every package that extends it.
 
 ## Git hooks
 

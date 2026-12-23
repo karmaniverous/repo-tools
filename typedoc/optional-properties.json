@@ -1,0 +1,14 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "requiredToBeDocumented": [
+    "Accessor",
+    "Class",
+    "Enum",
+    "EnumMember",
+    "Function",
+    "Interface",
+    "Method",
+    "TypeAlias",
+    "Variable"
+  ]
+}
