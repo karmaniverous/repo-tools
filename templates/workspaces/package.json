@@ -2,8 +2,8 @@
   "scripts": {
     "lint": "npm run lint:root && npm run lint --workspaces --if-present",
     "lint:fix": "npm run lint:fix:root && npm run lint:fix --workspaces --if-present",
-    "lint:fix:root": "eslint --fix --ignore-pattern packages/ .",
-    "lint:root": "eslint --ignore-pattern packages/ .",
+    "lint:fix:root": "eslint --fix {{ignorePackages}} .",
+    "lint:root": "eslint {{ignorePackages}} .",
     "test": "npm run test:root --if-present && npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck:root && npm run typecheck --workspaces --if-present",
     "verify": "npm run verify:root && npm run verify --workspaces --if-present && npm run docs --if-present && npm run verify:repo --if-present",

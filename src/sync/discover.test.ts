@@ -56,10 +56,24 @@ describe('discoverTemplates', () => {
     ).toEqual([['<package>/.gitignore', '{{packageRoot}} 1\n']]);
   });
 
-  it('knows no package root outside a package folder', async () => {
-    const root = await repo({ 'templates/base/x': '{{packageRoot}}' });
+  it('leaves the packages to ignore to be placed, in the folders of a repo with workspaces', async () => {
+    const root = await repo({
+      'templates/workspaces-library/x': '{{ignorePackages}}',
+    });
+    const [found] = await discoverTemplates([testLayer(root)]);
+    expect(found.content).toBe('{{ignorePackages}}');
+  });
+
+  it.each([
+    ['packageRoot', 'base'],
+    ['packageRoot', 'workspaces'],
+    ['ignorePackages', 'base'],
+    ['ignorePackages', 'root'],
+    ['ignorePackages', 'package'],
+  ])('knows no {{%s}} in %s', async (token, folder) => {
+    const root = await repo({ [`templates/${folder}/x`]: `{{${token}}}` });
     await expect(discoverTemplates([testLayer(root)])).rejects.toThrow(
-      'unknown token {{packageRoot}}',
+      `unknown token {{${token}}}`,
     );
   });
 

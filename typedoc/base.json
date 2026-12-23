@@ -14,17 +14,6 @@
       }
     ]
   },
-  "requiredToBeDocumented": [
-    "Accessor",
-    "Class",
-    "Enum",
-    "EnumMember",
-    "Function",
-    "Interface",
-    "Method",
-    "TypeAlias",
-    "Variable"
-  ],
   "searchInComments": true,
   "searchInDocuments": true,
   "treatWarningsAsErrors": true,

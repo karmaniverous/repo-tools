@@ -58,7 +58,7 @@ describe('createKnipConfig', () => {
       'packages/template/package.json': { name: 'template' },
       'packages/template/gitignore': '',
     });
-    expect(await createKnipConfig({ root })).toEqual({
+    expect(await createKnipConfig({ root })).toStrictEqual({
       ...always,
       workspaces: {
         '.': { project: ['*.{ts,mts,cts}'] },
@@ -71,6 +71,25 @@ describe('createKnipConfig', () => {
           project: ['src/**/*.{ts,tsx}'],
         },
       },
+    });
+  });
+
+  it('gives a template package only its override', async () => {
+    const root = await tempRepo({
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/template/package.json': { name: 'template' },
+      'packages/template/gitignore': '',
+      'packages/template/src/index.ts': '',
+    });
+    const override = { ignoreDependencies: ['eslint'] };
+    expect(
+      await createKnipConfig({
+        root,
+        overrides: { 'packages/template': override },
+      }),
+    ).toEqual({
+      ...always,
+      workspaces: { '.': {}, 'packages/template': override },
     });
   });
 
@@ -170,6 +189,36 @@ describe('createKnipConfig', () => {
           'scripts/unused.mjs',
         ].sort(),
       );
+    },
+  );
+
+  it.each([
+    ['the root', 'package.json', 'devDependencies'],
+    ['the package', 'packages/a/package.json', 'dependencies'],
+    ['the package', 'packages/a/package.json', 'devDependencies'],
+    ['the package', 'packages/a/package.json', 'optionalDependencies'],
+    ['the package', 'packages/a/package.json', 'peerDependencies'],
+  ])(
+    'ignores no Rollup config plugin that %s lists: %s %s',
+    async (_name, lister, kind) => {
+      const listed = (path: string) =>
+        path === lister ? { [kind]: { '@rollup/plugin-typescript': '1' } } : {};
+      const root = await tempRepo({
+        'package.json': {
+          private: true,
+          workspaces: ['packages/*'],
+          ...listed('package.json'),
+        },
+        'packages/a/package.json': {
+          name: 'a',
+          scripts: { build: 'rollup -c --configPlugin typescript' },
+          ...listed('packages/a/package.json'),
+        },
+      });
+      expect(await createKnipConfig({ root })).toEqual({
+        ...always,
+        workspaces: { '.': {}, 'packages/a': {} },
+      });
     },
   );
 

@@ -14,7 +14,7 @@ import type { KnipConfig } from 'knip';
 import { z } from 'zod';
 
 import { detectRepo } from '../detect/detectRepo.ts';
-import { readManifest } from '../detect/manifest.ts';
+import { type PackageManifest, readManifest } from '../detect/manifest.ts';
 import type { DetectedPackage } from '../detect/schema.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 
@@ -68,13 +68,27 @@ const matching = async (globs: string[], cwd: string): Promise<string[]> => {
 /** What a package's Rollup build loads to read a TypeScript config: `repo-tools` brings it, so the package doesn't list it. */
 const configPlugin = '@rollup/plugin-typescript';
 
+/** Whether a package lists {@link configPlugin}, so that there is nothing for knip to ignore. */
+const listsConfigPlugin = (manifest: PackageManifest): boolean =>
+  [
+    manifest.dependencies,
+    manifest.devDependencies,
+    manifest.optionalDependencies,
+    manifest.peerDependencies,
+  ].some((listed) => listed !== undefined && configPlugin in listed);
+
 const generated = async (root: string, pkg: DetectedPackage) => {
   const cwd = `${root}/${pkg.dir}`;
   const workspace: Workspace = {};
   // The root lists repo-tools, which knip accepts there; a package doesn't.
   if (pkg.dir !== '.') {
-    const scripts = Object.values((await readManifest(cwd)).scripts ?? {});
-    if (scripts.some((script) => script.includes('--configPlugin')))
+    const manifest = await readManifest(cwd);
+    if (
+      Object.values(manifest.scripts ?? {}).some((script) =>
+        script.includes('--configPlugin'),
+      ) &&
+      ![manifest, await readManifest(root)].some(listsConfigPlugin)
+    )
       workspace.ignoreDependencies = [configPlugin];
   }
   const entry = await matching(entryGlobs, cwd);
@@ -105,7 +119,7 @@ const merge = (base: Workspace, override: Workspace = {}): Workspace => {
  * only when it is a test.
  *
  * @param options - The repo root and per-workspace overrides.
- * @returns The knip config: one workspace in the `root` shape, the root and every package in the `workspaces` shape.
+ * @returns The knip config: one workspace in the `root` shape, the root and every package in the `workspaces` shape. A template package is left to knip's defaults, or gets only its override.
  * @throws Error on an unknown option, or an override for a workspace that doesn't exist.
  *
  * @example
@@ -122,7 +136,7 @@ export const createKnipConfig = async (
     'createKnipConfig',
   );
   const detection = await detectRepo(root);
-  const packages = detection.packages.filter((pkg) => !pkg.template);
+  const { packages } = detection;
   const dirs = new Set(['.', ...packages.map((pkg) => pkg.dir)]);
   const unknown = Object.keys(overrides).filter((dir) => !dirs.has(dir));
   if (unknown.length > 0)
@@ -140,11 +154,16 @@ export const createKnipConfig = async (
       }),
       overrides['.'],
     );
-  for (const pkg of packages)
-    workspaces[pkg.dir] = merge(
-      await generated(detection.root, pkg),
-      overrides[pkg.dir],
-    );
+  for (const pkg of packages) {
+    const override = overrides[pkg.dir];
+    // knip has its own defaults for a workspace the config leaves out.
+    if (!pkg.template)
+      workspaces[pkg.dir] = merge(
+        await generated(detection.root, pkg),
+        override,
+      );
+    else if (Object.hasOwn(overrides, pkg.dir)) workspaces[pkg.dir] = override;
+  }
   return {
     ignoreExportsUsedInFile: true,
     node: { entry: nodeEntries },

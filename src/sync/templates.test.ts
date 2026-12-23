@@ -91,6 +91,19 @@ describe('the shipped templates', () => {
     expect(scripts.filter(([, command]) => /[$']/.test(command))).toEqual([]);
   });
 
+  it('have a repo’s root lint what its packages don’t, so no file is linted twice', async () => {
+    const templates = await discoverTemplates([repoToolsLayer()]);
+    const source = templates.find(
+      (t) => t.folder === 'workspaces' && t.dest === 'package.json',
+    );
+    expect(JSON.parse(source?.content ?? '{}')).toMatchObject({
+      scripts: {
+        'lint:root': 'eslint {{ignorePackages}} .',
+        'lint:fix:root': 'eslint --fix {{ignorePackages}} .',
+      },
+    });
+  });
+
   it.each([
     ['root-library', 'package.json', '.env.local'],
     ['package-library', '<package>/package.json', '{{packageRoot}}/.env.local'],

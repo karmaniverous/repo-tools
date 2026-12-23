@@ -27,7 +27,11 @@ import {
 import { parseJson } from './json.ts';
 import { composePackageTemplate, scriptNamesOf } from './managedKeys.ts';
 import { type Ownership, ownershipOf } from './ownership.ts';
-import { packagePlaceholder, placeInPackage } from './placement.ts';
+import {
+  packagePlaceholder,
+  placeAtRoot,
+  placeInPackage,
+} from './placement.ts';
 
 /** One destination and the templates that write it, in composition order. */
 export interface Destination {
@@ -255,7 +259,9 @@ export const selectFor = (
   const rootFolders = foldersFor(detection);
   const isPackages = (d: Destination) => d.dest.startsWith(packagePlaceholder);
   return joinShared([
-    ...catalog.flatMap((d) => inFolders(d, rootFolders)),
+    ...catalog
+      .flatMap((d) => inFolders(d, rootFolders))
+      .map((d) => placeAtRoot(d, detection.packages)),
     ...detection.packages.flatMap((p) => {
       const folders = packageFoldersFor(p);
       return catalog

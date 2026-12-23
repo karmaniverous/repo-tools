@@ -10,9 +10,16 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
 import type { Extension } from './extension.ts';
-import { type Folder, folderSchema, isPackageFolder } from './folders.ts';
+import {
+  type Folder,
+  folderSchema,
+  isFolderOf,
+  isPackageFolder,
+} from './folders.ts';
 import { destinationOf } from './names.ts';
 import {
+  ignorePackagesMark,
+  ignorePackagesToken,
   packagePlaceholder,
   packageRootMark,
   packageRootToken,
@@ -39,6 +46,13 @@ export interface Template {
 export const toLf = (text: string): string => text.replace(/\r\n/g, '\n');
 
 const toPosix = (path: string): string => path.split(sep).join('/');
+
+/** The tokens a folder's templates may hold whose values only the repo gives: each stays as it is until a sync places it. */
+const placedTokens = (folder: Folder): Record<string, string> => {
+  if (isPackageFolder(folder)) return { [packageRootToken]: packageRootMark };
+  if (isFolderOf(folder, 'root')) return {};
+  return { [ignorePackagesToken]: ignorePackagesMark };
+};
 
 const readLayer = async (
   layer: Extension,
@@ -76,9 +90,7 @@ const readLayer = async (
         dest: `${inPackage ? packagePlaceholder : ''}${destinationOf(file.slice(slash + 1))}`,
         content: renderTokens(
           toLf(text),
-          inPackage
-            ? { ...tokens, [packageRootToken]: packageRootMark }
-            : tokens,
+          { ...tokens, ...placedTokens(folder.data) },
           source,
         ),
       };

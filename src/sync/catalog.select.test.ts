@@ -234,4 +234,40 @@ describe('selectFor', () => {
       ['x.md', ['root']],
     ]);
   });
+
+  it.each([
+    ['in packages/', ['.', 'packages/a', 'packages/a/client'], ''],
+    [
+      'in no particular order',
+      ['src/h', 'src/ch'],
+      ' --ignore-pattern src/ch/ --ignore-pattern src/h/',
+    ],
+    ['with a bracket', ['apps/x(old)'], ' --ignore-pattern \\"apps/x(old)/\\"'],
+    ['with a space', ['my apps/x'], ' --ignore-pattern \\"my apps/x/\\"'],
+    ['outside it', ['packages/a', 'src/b'], ' --ignore-pattern src/b/'],
+    [
+      'in a folder like it',
+      ['packages-old/a'],
+      ' --ignore-pattern packages-old/a/',
+    ],
+  ])(
+    'has the root’s ESLint leave out the packages: %s',
+    (_name, dirs, more) => {
+      expect(
+        picked(
+          [t(0, 'workspaces', 'x', 'eslint {{ignorePackages}} .')],
+          repoOf('workspaces', ...dirs.map((dir) => pkg(dir, []))),
+        ),
+      ).toEqual([['x', [`eslint --ignore-pattern packages/${more} .`]]]);
+    },
+  );
+
+  it('has the root’s ESLint cover a template package outside packages/, which has no lint of its own', () => {
+    expect(
+      picked(
+        [t(0, 'workspaces', 'x', '{{ignorePackages}}')],
+        repoOf('workspaces', pkg('starter', [], true)),
+      ),
+    ).toEqual([['x', ['--ignore-pattern packages/']]]);
+  });
 });
