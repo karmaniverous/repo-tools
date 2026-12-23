@@ -175,7 +175,7 @@ templates/
 ```
 
 - Store `.gitignore`, `.npmrc` and `.npmignore` without the dot: npm leaves the dotted ones out of the tarball. `sync` puts it back.
-- Paths in `package` and `package-library` start at the package, and paths in every other folder at the repo root. There is no per-package folder for a service, so spell the path out, as above. A config file shipped that way, such as `packages/service/vitest.config.ts`, is a whole file, and `sync` overwrites the repo's own unless `seeds` lists it. A whole file that every package gets, such as `tsdoc.json`, can't be spelled out for one: `sync` stops with an error, which `checkExtensions` can't foresee.
+- Paths in `package`, `package-library` and `package-api` start at the package, and paths in every other folder at the repo root. There is no per-package folder for a service, so spell the path out, as above. A config file shipped that way, such as `packages/service/vitest.config.ts`, is a whole file, and `sync` overwrites the repo's own unless `seeds` lists it. A whole file that every package gets, such as `tsdoc.json`, can't be spelled out for one: `sync` stops with an error, which `checkExtensions` can't foresee.
 - `format` reads only the root's `.prettierignore`, so a line for the packages goes in `base/.prettierignore`, such as `packages/*/generated/`. ESLint checks formatting too: for generated TypeScript, a repo also adds that pattern to the `ignores` in its `eslint.config.ts`.
 - How a file is owned follows from its path, as [the README's table](https://github.com/karmaniverous/repo-tools#synced-files) says, whoever ships it. A file that no row names is a whole file: `sync` overwrites it and `sync --check` fails when it differs, unless `seeds` lists it.
 
@@ -281,7 +281,7 @@ export const createReleaseItConfig = (options: ReleaseItOptions = {}) =>
   createBase({ branch: 'dev', changelogConfig, ...options });
 ```
 
-Add `"./cliff.toml": "./cliff.toml"` to `exports`, which that path goes through. A release then uses it for `CHANGELOG.md` and the GitHub notes. For `npm run changelog` on its own, replace the script too: list `changelog` in `replacesScripts`, and give it this value in `root-library/package.json` (under `package-library`, with `{{packageRoot}}/` before `node_modules`):
+Add `"./cliff.toml": "./cliff.toml"` to `exports`, which that path goes through. A release then uses it for `CHANGELOG.md` and the GitHub notes. See [what it must not skip](https://github.com/karmaniverous/repo-tools#another-changelog-format). For `npm run changelog` on its own, replace the script too: list `changelog` in `replacesScripts`, and give it this value in `root-library/package.json` (under `package-library`, with `{{packageRoot}}/` before `node_modules`):
 
 ```json
 {
@@ -335,7 +335,7 @@ A seeded file or a `scriptDefaults` script that a repo already has is never chan
 - `typecheck`, `test` and `build` are the package's to change. If a service's build needs cloud credentials, keep the part that needs them out of `build`, in a script such as `package`, and run that where the credentials are: in [a CI or deploy workflow of your own](https://github.com/karmaniverous/ci/blob/main/guides/actions.md), since `karmaniverous/ci`'s signs in to nothing.
 - `verify:repo`, at the root only, runs last.
 - In CI, `package-commands` can list any command, such as `npm run test:integration`.
-- knip's project is `src/`. For a service with code in another folder, such as `app/`, pass `overrides: { 'packages/service': { project: ['app/**/*.ts'], entry: ['app/functions/**/handler.ts'] } }`, and see that `tsconfig.json` and the Vitest coverage options include it.
+- knip's project is `src/` and `scripts/`. For a service with code in another folder, such as `app/`, pass `overrides: { 'packages/service': { project: ['app/**/*.ts'], entry: ['app/functions/**/handler.ts'] } }`, and see that `tsconfig.json` and the Vitest coverage options include it.
 
 ## What a layer can't do
 

@@ -52,13 +52,21 @@ describe('siblingProblems', () => {
   );
 
   it.each([
-    ['file:../core', 0],
-    ['latest', 1],
-  ])('of a devDependency on %s, reports %i', (range, count) => {
+    ['a devDependency', { devDependencies: { core: 'file:../core' } }, 0],
+    [
+      'a private package',
+      { private: true, dependencies: { core: 'file:../core' } },
+      0,
+    ],
+    ['a tag in a devDependency', { devDependencies: { core: 'latest' } }, 1],
+    [
+      'a sibling with no version',
+      { dependencies: { bare: 'file:../bare' } },
+      1,
+    ],
+  ])('with a path or a tag in %s, reports %i', (_name, manifest, count) => {
     expect(
-      siblingProblems({ name: 'sdk', devDependencies: { core: range } }, [
-        core,
-      ]),
+      siblingProblems({ name: 'sdk', ...manifest }, [core, { name: 'bare' }]),
     ).toHaveLength(count);
   });
 });

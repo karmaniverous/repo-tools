@@ -23,28 +23,29 @@ const fields = [
   'devDependencies',
 ] as const;
 
-/** What is wrong with one range for a sibling, if anything. */
+/** What is wrong with one range for a sibling, if anything; `installed` says whether whoever installs the package gets the sibling too. */
 const rangeProblem = (
-  field: (typeof fields)[number],
-  name: string,
   range: string,
-  version: string,
+  name: string,
+  version: string | undefined,
+  installed: boolean,
 ): string | undefined => {
   if (validRange(range) === null)
-    // Its users don't install a devDependency, and the folder holds this repo's version.
-    return field === 'devDependencies' && range.startsWith('file:')
+    // In this repo, the folder holds the version here.
+    return !installed && range.startsWith('file:')
       ? undefined
-      : `${field} has ${name} ${range}, which is not a version range: whoever installs the package would get another ${name}, or none; use a range (such as ^${version})`;
-  return satisfies(version, range)
+      : `has ${name} ${range}, which is not a version range: whoever installs the package would get another ${name}, or none; use a range${version === undefined ? '' : ` (such as ^${version})`}`;
+  return version === undefined || satisfies(version, range)
     ? undefined
-    : `${field} has ${name} ${range}, which excludes ${version}, the version in this repo: release ${name} first if it isn't out, then raise the range (such as ^${version})`;
+    : `has ${name} ${range}, which excludes ${version}, the version in this repo: release ${name} first if it isn't out, then raise the range (such as ^${version})`;
 };
 
 /**
- * Check a manifest's ranges for its siblings.
+ * Check a manifest's ranges for its siblings. A `file:` path is no problem
+ * where nobody installs it: in a private package, or a devDependency.
  *
  * @param manifest - The package to release.
- * @param siblings - The repo's workspace packages; the package itself and any without a version are ignored.
+ * @param siblings - The repo's workspace packages; the package itself is ignored.
  * @returns A message per range that excludes its sibling's version or isn't a version range; empty when there is none.
  */
 export const siblingProblems = (
@@ -52,15 +53,15 @@ export const siblingProblems = (
   siblings: readonly PackageManifest[],
 ): string[] =>
   siblings.flatMap(({ name, version }) =>
-    name === undefined || version === undefined || name === manifest.name
+    name === undefined || name === manifest.name
       ? []
       : fields.flatMap((field) => {
           const range = manifest[field]?.[name];
-          const problem =
-            range === undefined
-              ? undefined
-              : rangeProblem(field, name, range, version);
-          return problem === undefined ? [] : [problem];
+          if (range === undefined) return [];
+          const installed =
+            field !== 'devDependencies' && manifest.private !== true;
+          const problem = rangeProblem(range, name, version, installed);
+          return problem === undefined ? [] : [`${field} ${problem}`];
         }),
   );
 

@@ -74,6 +74,23 @@ describe('proveConsumer', { timeout: 120_000 }, () => {
     },
   );
 
+  it('hides no error in an entry behind what a types-only one declares', async () => {
+    const root = await fixture({
+      ...library({
+        exports: {
+          '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+          './markdown': { types: './dist/markdown.d.ts' },
+        },
+      }),
+      'dist/index.d.ts': "export { default as page } from './page.md';\n",
+      'dist/markdown.d.ts':
+        "declare module '*.md' {\n  const text: string;\n  export default text;\n}\n",
+    });
+    const found = (await problems(root)).problems;
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('./page.md');
+  });
+
   it('fails an entry point that throws as it loads', async () => {
     const root = await fixture({
       ...library(),

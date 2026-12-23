@@ -100,10 +100,10 @@ describe('writeChangelog', { timeout: 60_000 }, () => {
       'mine.toml': `[changelog]
 body = """
 Release {{ version }} after {{ previous.version }}
-{% for commit in commits %}* {{ commit.message }}
+{% for commit in commits %}{% if commit.group != "release" %}* {{ commit.message }}{% endif %}
 {% endfor %}"""
 [git]
-commit_parsers = [{ message = "^chore: release", skip = true }, { message = ".*", group = "all" }]
+commit_parsers = [{ message = "^chore: release", group = "release" }, { message = ".*", group = "all" }]
 `,
     });
     const options = { cwd: root, config: 'mine.toml' };
@@ -117,6 +117,19 @@ commit_parsers = [{ message = "^chore: release", skip = true }, { message = ".*"
     git(root, 'tag', '1.0.0');
     expect(await written('1.0.1')).toMatch(
       /^Release 1\.0\.1 after 1\.0\.0\s+Release 1\.0\.0 after\s+\* one$/,
+    );
+    // Made, with nothing but its own commit, it is still there at the next one.
+    git(
+      root,
+      'commit',
+      '--quiet',
+      '--allow-empty',
+      '-m',
+      'chore: release v1.0.1',
+    );
+    git(root, 'tag', '1.0.1');
+    expect(await written('1.0.2')).toMatch(
+      /^Release 1\.0\.2 after 1\.0\.1\s+Release 1\.0\.1 after 1\.0\.0\s+Release 1\.0\.0 after\s+\* one$/,
     );
     await expect(
       writeChangelog({ cwd: root, config: 'nope.toml' }),

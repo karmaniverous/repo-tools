@@ -23,7 +23,7 @@ What `sync` adds sits beside what the repo had, so look for these in steps 4 and
 
 - **`.gitignore`, `.prettierignore` and `.gitattributes`**: delete the old lines that the managed block repeats. To track a file the block ignores, add a `!` line for it below the block, such as `!/src/coverage/`: the block ignores `coverage/`, `dist/` and `docs/` in every folder, and `context/`, `esm/` and `local/` only at the root. In `.gitattributes` too, a line below the block wins over one in it.
 - **`typedoc.json`**: put back the settings that are the repo's own, such as `highlightLanguages`, `navigationLinks` and `projectDocuments`. The shared base makes every TypeDoc warning an error. One of those warnings is a clone with no `origin` remote.
-- **`knip.config.ts`**: `src/index.ts`, `src/main.tsx` and `src/cli/*/index.ts` are the entries it knows, and `src/`, `scripts/` and the TypeScript files beside `package.json` are the project. A script that a `package.json` script runs is an entry as well. Name anything else under `overrides`, whose keys are package folders (`.` is the root): `entry` for another entry point, such as a script run by hand, `project` for source in another folder, `ignoreBinaries` for a program that npm doesn't install, such as `plantuml`.
+- **`knip.config.ts`**: `src/index.ts`, `src/main.tsx` and `src/cli/*/index.ts` are the entries it knows, and the TypeScript files in `src/`, in `scripts/` and beside `package.json` are the project. A script that a `package.json` script runs is an entry as well. Name anything else under `overrides`, whose keys are package folders (`.` is the root): `entry` for another entry point, such as a script run by hand, `project` for source in another folder, `ignoreBinaries` for a program that npm doesn't install, such as `plantuml`.
 - **Git hooks**: `lefthook.yml` now reads hook scripts from `repo-tools`, so a script in the repo's own `.lefthook/` no longer runs. Add the repo's hooks to `lefthook.yml` as `commands`.
 - **Tests**: Vitest's globals are off, so a test imports `describe`, `it` and `expect` from `vitest`.
 - **JavaScript**: `tsc` leaves it alone, since `allowJs` and `checkJs` are off.
@@ -130,7 +130,7 @@ npm run changelog            # rewrite CHANGELOG.md without releasing
 
 `release` loads the token with `dotenvx` and runs `release-it`, which:
 
-1. checks the package: its own `verify` and, in a repo with workspaces, that it accepts the version each package it depends on has in the repo (`repo-tools check-siblings`), so it can't ship with a range that leaves out the code it was built against, or with one only this repo can resolve, such as `file:../core`;
+1. checks the package: its own `verify` and, in a repo with workspaces, that it accepts the version each package it depends on has in the repo (`repo-tools check-siblings`), so it can't ship with a range that leaves out the code it was built against, or a published one with a path only this repo can resolve, such as `file:../core`;
 2. bumps the version, runs the package's [own commands](#after-the-bump), builds a published package again so that the build carries the new version, and writes `CHANGELOG.md`;
 3. publishes a `library` to npm;
 4. commits (`chore: release v1.2.3`, or `chore: release @scope/core v1.2.3` in a workspace package), tags and pushes, and makes a GitHub release named after the package, such as `core@1.2.3`;
@@ -174,7 +174,7 @@ export default createReleaseItConfig({
 });
 ```
 
-Listing it in any of the four dependency fields is enough. A `devDependencies` entry may also be a `file:` path, since nobody who installs the package gets it.
+Listing it in any of the four dependency fields is enough. A `file:` path is accepted only where nobody installs it: in `devDependencies`, or in a private package. What a published package needs at runtime belongs in the other three fields.
 
 ### Another changelog format
 
@@ -187,7 +187,7 @@ export default createReleaseItConfig({
 });
 ```
 
-`repo-tools changelog --config ../../cliff.toml` uses it outside a release: `npm run changelog -- --config ../../cliff.toml`. Which tags and commits a release covers, and the GitHub repo it links to, still come from `repo-tools`; the config decides how they are sorted and printed. Start from [the shared one](https://github.com/karmaniverous/repo-tools/blob/main/cliff.toml).
+`repo-tools changelog --config ../../cliff.toml` uses it outside a release: `npm run changelog -- --config ../../cliff.toml`. Which tags and commits a release covers, and the GitHub repo it links to, still come from `repo-tools`; the config decides how they are sorted and printed. Don't `skip` the releases' own commits (`chore: release …`) in it: git-cliff leaves out a release with no other commit. Give them a group that the body doesn't print, as [the shared config](https://github.com/karmaniverous/repo-tools/blob/main/cliff.toml) does, which is also a good one to start from.
 
 ## Synced files
 
