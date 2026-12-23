@@ -9,6 +9,7 @@ import { useTempRepos } from '../testing/tempRepo.ts';
 import { createKnipConfig } from './knip.ts';
 
 const tempRepo = useTempRepos();
+const rollupPlugin = '@rollup/plugin-typescript';
 const always = {
   ignoreExportsUsedInFile: true,
   node: { entry: ['server.js', expect.stringMatching(/^!\*\*\/test\//)] },
@@ -189,6 +190,36 @@ describe('createKnipConfig', () => {
           'scripts/unused.mjs',
         ].sort(),
       );
+    },
+  );
+
+  it.each([
+    ['the package', {}, { devDependencies: { [rollupPlugin]: '1' } }],
+    [
+      'the package, as a peer',
+      {},
+      { peerDependencies: { [rollupPlugin]: '1' } },
+    ],
+    ['the root', { devDependencies: { [rollupPlugin]: '1' } }, {}],
+  ])(
+    'ignores no Rollup config plugin that %s lists',
+    async (_name, atRoot, inPackage) => {
+      const root = await tempRepo({
+        'package.json': {
+          private: true,
+          workspaces: ['packages/*'],
+          ...atRoot,
+        },
+        'packages/a/package.json': {
+          name: 'a',
+          scripts: { build: `rollup -c --configPlugin ${rollupPlugin}` },
+          ...inPackage,
+        },
+      });
+      expect(await createKnipConfig({ root })).toEqual({
+        ...always,
+        workspaces: { '.': {}, 'packages/a': {} },
+      });
     },
   );
 

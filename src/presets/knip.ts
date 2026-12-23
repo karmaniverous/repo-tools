@@ -14,7 +14,7 @@ import type { KnipConfig } from 'knip';
 import { z } from 'zod';
 
 import { detectRepo } from '../detect/detectRepo.ts';
-import { readManifest } from '../detect/manifest.ts';
+import { type PackageManifest, readManifest } from '../detect/manifest.ts';
 import type { DetectedPackage } from '../detect/schema.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 
@@ -68,13 +68,27 @@ const matching = async (globs: string[], cwd: string): Promise<string[]> => {
 /** What a package's Rollup build loads to read a TypeScript config: `repo-tools` brings it, so the package doesn't list it. */
 const configPlugin = '@rollup/plugin-typescript';
 
+/** Whether a package lists {@link configPlugin}, so that there is nothing for knip to ignore. */
+const listsConfigPlugin = (manifest: PackageManifest): boolean =>
+  [
+    manifest.dependencies,
+    manifest.devDependencies,
+    manifest.optionalDependencies,
+    manifest.peerDependencies,
+  ].some((listed) => listed !== undefined && configPlugin in listed);
+
 const generated = async (root: string, pkg: DetectedPackage) => {
   const cwd = `${root}/${pkg.dir}`;
   const workspace: Workspace = {};
   // The root lists repo-tools, which knip accepts there; a package doesn't.
   if (pkg.dir !== '.') {
-    const scripts = Object.values((await readManifest(cwd)).scripts ?? {});
-    if (scripts.some((script) => script.includes('--configPlugin')))
+    const manifest = await readManifest(cwd);
+    if (
+      Object.values(manifest.scripts ?? {}).some((script) =>
+        script.includes('--configPlugin'),
+      ) &&
+      ![manifest, await readManifest(root)].some(listsConfigPlugin)
+    )
       workspace.ignoreDependencies = [configPlugin];
   }
   const entry = await matching(entryGlobs, cwd);
