@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.1] - 2026-12-23
+
+### 🐛 Bug Fixes
+
+- Have knip check JavaScript scripts and test folders, and space the changelog's releases
+- Accept * for a prerelease sibling, and refuse an unknown section in overrides
+
 ## [0.3.0] - 2026-12-23
 
 ### 🚀 Features
@@ -26,6 +33,7 @@ All notable changes to this project will be documented in this file.
 
 - Check the message for a sibling with no version
 - Give slow machines time to run the tests
+
 ## [0.2.0] - 2026-12-23
 
 ### 🚀 Features
@@ -55,6 +63,7 @@ All notable changes to this project will be documented in this file.
 - Give the Rollup preset's compiling tests time on a slow runner
 - Check that a build's other warnings are still reported
 - Check that a breaking change with no footer is listed once
+
 ## [0.1.0] - 2026-12-22
 
 ### 🚀 Features
