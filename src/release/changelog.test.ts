@@ -67,7 +67,7 @@ describe('writeChangelog', () => {
     const date = String.raw`\d{4}-\d\d-\d\d`;
     expect(text.slice(text.indexOf('## '))).toMatch(
       new RegExp(
-        String.raw`^## \[1\.0\.1\] - ${date}\n\nNo changes to this package\.\n+## \[1\.0\.0\] - ${date}\n\n### 🚀 Features\n\n- \*\(api\)\* One\n\n?### 🐛 Bug Fixes\n\n- \*\(api\)\* Two\s*$`,
+        String.raw`^## \[1\.0\.1\] - ${date}\n\nNo changes to this package\.\n\n## \[1\.0\.0\] - ${date}\n\n### 🚀 Features\n\n- \*\(api\)\* One\n\n?### 🐛 Bug Fixes\n\n- \*\(api\)\* Two\n$`,
       ),
     );
 
@@ -76,7 +76,7 @@ describe('writeChangelog', () => {
     const empty = await readFile(join(cwd, 'CHANGELOG.md'), 'utf8');
     expect(empty).toMatch(
       new RegExp(
-        String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\nNo changes to this package\.\n+## \[1\.0\.1\]`,
+        String.raw`file\.\n\n## \[1\.0\.2\] - ${date}\n\nNo changes to this package\.\n\n## \[1\.0\.1\]`,
       ),
     );
     await commit(
@@ -89,7 +89,7 @@ describe('writeChangelog', () => {
     await writeChangelog({ cwd, tag: 'core/1.0.2', githubRepo: 'o/r' });
     expect(await readFile(join(cwd, 'CHANGELOG.md'), 'utf8')).toMatch(
       new RegExp(
-        String.raw`file\.\n+## \[1\.0\.2\] - ${date}\n\n### 🐛 Bug Fixes\n\n- \[\*\*breaking\*\*\] Three\s+see the guide\.\s+- \[\*\*breaking\*\*\] Four\n\n?### ⚙️ Chores\n\n- Release-it config moved\n\n?### 📦 Dependencies\n\n- \*\(deps\)\* Bump zod\n+## \[1\.0\.1\]`,
+        String.raw`file\.\n\n## \[1\.0\.2\] - ${date}\n\n### 🐛 Bug Fixes\n\n- \[\*\*breaking\*\*\] Three\s+see the guide\.\s+- \[\*\*breaking\*\*\] Four\n\n?### ⚙️ Chores\n\n- Release-it config moved\n\n?### 📦 Dependencies\n\n- \*\(deps\)\* Bump zod\n\n## \[1\.0\.1\]`,
       ),
     );
   });
