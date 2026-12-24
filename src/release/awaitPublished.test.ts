@@ -70,6 +70,23 @@ describe('awaitPublished', () => {
     expect(out).toMatch(/show late 1\.1\.0, never 1\.1\.0 yet\.[^]*\n\.\.\n$/);
   });
 
+  it('ends without a failure on Ctrl+C, and only while it waits', async () => {
+    const { dir, versions, write, out } = await setUp('late');
+    const before = process.listeners('SIGINT');
+    const exit = vi
+      .spyOn(process, 'exit')
+      .mockImplementation(() => undefined as never);
+    const wait = awaitPublished(versions, dir, { write, interval: 1 });
+    const [stop] = process
+      .listeners('SIGINT')
+      .filter((listener) => !before.includes(listener));
+    stop('SIGINT');
+    expect(out()).toMatch(/Ctrl\+C\.\n\nStopped\. Nothing was changed\.\n$/);
+    expect(exit).toHaveBeenCalledWith(0);
+    await wait;
+    expect(process.listeners('SIGINT')).toEqual(before);
+  });
+
   it('waits 15 seconds between tries, for about 10 minutes', async () => {
     const { dir, versions, write, out, calls } = await setUp('late');
     vi.useFakeTimers({ toFake: ['setTimeout'] });

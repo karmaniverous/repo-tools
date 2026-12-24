@@ -6,8 +6,6 @@
  *
  * @module
  */
-import { setTimeout } from 'node:timers/promises';
-
 import { npmHasVersion, type PublishedVersion } from '../util/npm.ts';
 
 /** How {@link awaitPublished} waits. */
@@ -24,9 +22,16 @@ export interface AwaitOptions {
 const listed = (versions: readonly PublishedVersion[]): string =>
   versions.map(({ name, version }) => `${name} ${version}`).join(', ');
 
+/** On Windows a process that Ctrl+C ends has failed, and npm then prints an error block; so end it here, as a success. */
+const stopping = (write: (text: string) => void) => () => {
+  write('\nStopped. Nothing was changed.\n');
+  process.exit(0);
+};
+
 /**
  * Wait until the registry shows every version, or the tries run out. Writes
- * nothing when it shows them all at once.
+ * nothing when it shows them all at once. Ctrl+C during the wait ends the
+ * process.
  *
  * @param versions - The versions to look for.
  * @param cwd - The directory whose npm config signs in.
@@ -56,13 +61,16 @@ export const awaitPublished = async (
       '',
     ].join('\n'),
   );
+  const stop = stopping(write);
+  process.once('SIGINT', stop);
   try {
     for (let left = tries; left > 0 && missing.length > 0; left--) {
-      await setTimeout(interval);
+      await new Promise((resolve) => setTimeout(resolve, interval));
       write('.');
       missing = notShown(missing);
     }
   } finally {
+    process.off('SIGINT', stop);
     write('\n');
   }
   return missing;
