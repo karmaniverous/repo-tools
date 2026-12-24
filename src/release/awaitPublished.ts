@@ -70,8 +70,10 @@ export const awaitPublished = async (
     write('\n');
     return missing;
   } finally {
-    // A Ctrl+C while npm ran, which blocks this process, is only heard now.
-    await new Promise((resolve) => setImmediate(resolve));
+    // A Ctrl+C while npm ran, which blocks this process, is only heard when
+    // Node next polls. One immediate can come before that, two can't.
+    for (let i = 0; i < 2; i++)
+      await new Promise((resolve) => setImmediate(resolve));
     process.off('SIGINT', stop);
   }
 };

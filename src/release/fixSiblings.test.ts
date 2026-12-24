@@ -266,6 +266,17 @@ describe('fixSiblings', () => {
     },
   );
 
+  it('leaves a range that was changed while it waited', async () => {
+    const { dir, read } = await committed();
+    vi.mocked(awaitPublished).mockImplementationOnce(async () => {
+      await writeFiles(dir, { 'package.json': '{"name":"sdk"}' });
+      return [];
+    });
+    const fix = await fixSiblings(dir);
+    expect(formatFix(fix)).toBe('No range to raise.');
+    expect(await read('package.json')).toBe('{"name":"sdk"}');
+  });
+
   it('says so when git does not commit, and commits nothing when there is nothing', async () => {
     const { root, dir, ask } = await committed();
     const fix = await fixSiblings(dir, { commit: true });
@@ -278,7 +289,9 @@ describe('fixSiblings', () => {
     vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
     expect(() => {
       commitFix(fix, dir);
-    }).toThrow('The ranges are raised, but git did not commit them.');
+    }).toThrow(
+      /^The ranges are raised, but git did not commit them\..*\n {2}git add package\.json .*\n {2}git commit -m /,
+    );
     commitFix({ raised: [], files: [] }, dir);
     expect(ask('log', '--format=%s')).toBe('first');
   });

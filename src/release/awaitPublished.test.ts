@@ -96,6 +96,9 @@ describe('awaitPublished', () => {
         'npm-cli.js': "process.kill(process.ppid, 'SIGINT');",
         'run.mjs': `
           import { awaitPublished } from ${JSON.stringify(join(import.meta.dirname, 'awaitPublished.ts'))};
+          import { readFile } from 'node:fs/promises';
+          // The caller has just read a file, which decides when Node hears it.
+          await readFile('run.mjs');
           await awaitPublished([{ name: 'core', version: '1.1.0' }], '.');
           console.log('went on');
         `,

@@ -134,8 +134,8 @@ export const fixSiblings = async (
   { commit = false, wait }: FixOptions = {},
 ): Promise<SiblingsFix> => {
   const { dir, up, manifest, siblings } = await readSiblings(cwd);
-  const raised = raisable(manifest, siblings);
-  if (raised.length === 0) return { raised, files: [] };
+  const found = raisable(manifest, siblings);
+  if (found.length === 0) return { raised: found, files: [] };
   const root = join(dir, up);
   const files = ['package.json', `${up}/package-lock.json`];
   const stop = (stopped: string) => ({ raised: [], files: [], stopped });
@@ -145,18 +145,22 @@ export const fixSiblings = async (
     'package.json or package-lock.json already has a change that is not committed. Nothing was changed. Commit or undo it, or run this without --commit.';
 
   if (mixed()) return stop(uncommitted);
-  const missing = await awaitPublished(toPublish(raised), root, wait);
+  const missing = await awaitPublished(toPublish(found), root, wait);
   if (missing.length > 0) return stop(notPublished(missing));
   // The wait is long enough to edit a file in.
   if (mixed()) return stop(uncommitted);
-
   const path = join(dir, 'package.json');
+  const text = await readFile(path, 'utf8');
+  const current = parseJson(text, path) as PackageManifest;
+  const raised = found.filter(
+    ({ field, sibling, range }) => current[field]?.[sibling.name] === range,
+  );
+  if (raised.length === 0) return { raised, files: [] };
+
   await orRestore(
     files.map((file) => join(dir, file)),
     async () => {
-      const text = await readFile(path, 'utf8');
-      const current = parseJson(text, path);
-      const next = structuredClone(current) as PackageManifest;
+      const next = structuredClone(current);
       for (const { field, sibling, to } of raised)
         next[field] = { ...next[field], [sibling.name]: to };
       await writeFile(path, await rewriteJson(text, current, next, path));
@@ -180,6 +184,12 @@ const commitMessage = (raised: readonly RaisedRange[]): string => {
   return `chore(deps): take ${[...taken].join(', ')}`;
 };
 
+/** The commands that commit a fix. */
+const commitCommands = ({ raised, files }: SiblingsFix): string[] => [
+  `  git add ${files.join(' ')}`,
+  `  git commit -m "${commitMessage(raised)}" ${files.join(' ')}`,
+];
+
 /**
  * What `check-siblings --fix` prints: why it stopped, or each range raised
  * and, unless they are about to be committed, how to commit them, since a
@@ -189,22 +199,15 @@ const commitMessage = (raised: readonly RaisedRange[]): string => {
  * @param commit - Whether {@link commitFix} follows.
  * @returns The text, with no final newline.
  */
-export const formatFix = (
-  { raised, files, stopped }: SiblingsFix,
-  commit = false,
-): string => {
+export const formatFix = (fix: SiblingsFix, commit = false): string => {
+  const { raised, files, stopped } = fix;
   if (stopped !== undefined) return stopped;
   if (raised.length === 0) return 'No range to raise.';
   return [
     ...raised.map((r) => `${r.field}: ${r.sibling.name} ${r.range} -> ${r.to}`),
     ...(files.length === 0 || commit
       ? []
-      : [
-          '',
-          'Commit this before you release:',
-          `  git add ${files.join(' ')}`,
-          `  git commit -m "${commitMessage(raised)}" ${files.join(' ')}`,
-        ]),
+      : ['', 'Commit this before you release:', ...commitCommands(fix)]),
   ].join('\n');
 };
 
@@ -217,10 +220,8 @@ export const formatFix = (
  * @param cwd - The package directory; the current directory by default.
  * @throws Error when git refuses, a hook included. The ranges stay raised.
  */
-export const commitFix = (
-  { raised, files }: SiblingsFix,
-  cwd = process.cwd(),
-): void => {
+export const commitFix = (fix: SiblingsFix, cwd = process.cwd()): void => {
+  const { raised, files } = fix;
   if (files.length === 0) return;
   const git = (...args: string[]) =>
     execFileSync('git', [...args, '--', ...files], { cwd, stdio: 'inherit' });
@@ -228,8 +229,12 @@ export const commitFix = (
     git('add');
     git('commit', '-m', commitMessage(raised));
   } catch (error) {
-    throw new Error('The ranges are raised, but git did not commit them.', {
-      cause: error,
-    });
+    throw new Error(
+      [
+        'The ranges are raised, but git did not commit them. Once it can:',
+        ...commitCommands(fix),
+      ].join('\n'),
+      { cause: error },
+    );
   }
 };
