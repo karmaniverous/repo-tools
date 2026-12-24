@@ -165,7 +165,7 @@ templates/
     package.json                          more scripts
     eslint.config.ts                      its version of a seeded file
     deploy.config.json                    a starter file of its own, in seeds
-  root-library/                           repos that are one published package
+  root-release/                           repos that are one package that makes releases
     package.json                          its version of the release scripts
   package-library/                        every published workspace package
     LICENSE
@@ -210,7 +210,7 @@ To change a script that `repo-tools` names, list it in `replacesScripts` and giv
 { "scripts": { "release": "release-it", "release:pre": null } }
 ```
 
-Put it in the folders where `repo-tools` names the script. These two are in `root-library` and `package-library`; in `base`, repos that publish nothing would get `release` too. If you change `changelog`, `sync --check` no longer checks that a release's changelog comes from `repo-tools changelog`. Keep it writing `CHANGELOG.md`, because the release runs it.
+Put it in the folders where `repo-tools` names the script. These two are in `root-release` and `package-library`; in `base`, repos that publish nothing would get `release` too. If you change `changelog`, `sync --check` no longer checks that a release's changelog comes from `repo-tools changelog`. Keep it writing `CHANGELOG.md`, because the release runs it.
 
 Within a layer, name a script once for any one repo or package. `service/packages/service/package.json` counts with the package folders, since the service gets the scripts of both. Which of those folders a package gets depends on the repo, so `sync` checks this, before it writes anything, and `checkExtensions` doesn't.
 
@@ -281,7 +281,7 @@ export const createReleaseItConfig = (options: ReleaseItOptions = {}) =>
   createBase({ branch: 'dev', changelogConfig, ...options });
 ```
 
-Add `"./cliff.toml": "./cliff.toml"` to `exports`, which that path goes through. A release then uses it for `CHANGELOG.md` and the GitHub notes. See [what it must not skip](https://github.com/karmaniverous/repo-tools#another-changelog-format). For `npm run changelog` on its own, replace the script too: list `changelog` in `replacesScripts`, and give it this value in `root-library/package.json` (under `package-library`, with `{{packageRoot}}/` before `node_modules`):
+Add `"./cliff.toml": "./cliff.toml"` to `exports`, which that path goes through. A release then uses it for `CHANGELOG.md` and the GitHub notes. See [what it must not skip](https://github.com/karmaniverous/repo-tools#another-changelog-format). For `npm run changelog` on its own, replace the script too: list `changelog` in `replacesScripts`, and give it this value in `root-release/package.json` (under `package-library`, with `{{packageRoot}}/` before `node_modules`):
 
 ```json
 {

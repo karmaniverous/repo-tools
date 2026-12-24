@@ -1,6 +1,6 @@
 /**
- * Works out a package's kinds, `bin` and template status from facts it
- * already states; pure, no file system access.
+ * Works out a package's kinds, `bin`, template status and releases from
+ * facts it already states; pure, no file system access.
  *
  * @module
  */
@@ -102,3 +102,22 @@ export const isPublished = ({
   kinds: readonly Kind[];
   template: boolean;
 }): boolean => kinds.includes('library') && !template;
+
+/**
+ * Whether a package makes releases: it is published, or it has a `release`
+ * script, as an app that isn't on npm does. A template package makes none.
+ *
+ * @param pkg - Its kinds, template status and manifest.
+ * @returns `true` when it makes releases.
+ */
+export const makesReleases = ({
+  kinds,
+  template,
+  manifest,
+}: {
+  kinds: readonly Kind[];
+  template: boolean;
+  manifest: PackageManifest;
+}): boolean =>
+  isPublished({ kinds, template }) ||
+  (!template && manifest.scripts?.release !== undefined);

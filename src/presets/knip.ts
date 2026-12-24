@@ -151,6 +151,7 @@ export const createKnipConfig = async (
         bin: false,
         api: false,
         template: false,
+        releases: false,
       }),
       overrides['.'],
     );

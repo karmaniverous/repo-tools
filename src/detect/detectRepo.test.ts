@@ -22,6 +22,7 @@ describe('detectRepo', () => {
           bin: true,
           api: false,
           template: false,
+          releases: true,
         },
       ],
     });
@@ -40,6 +41,7 @@ describe('detectRepo', () => {
         bin: false,
         api: true,
         template: false,
+        releases: false,
       },
     ]);
   });
@@ -73,6 +75,7 @@ describe('detectRepo', () => {
           bin: false,
           api: true,
           template: false,
+          releases: true,
         },
         {
           dir: 'packages/service',
@@ -81,6 +84,7 @@ describe('detectRepo', () => {
           bin: true,
           api: false,
           template: false,
+          releases: true,
         },
         {
           dir: 'packages/service/client',
@@ -89,6 +93,7 @@ describe('detectRepo', () => {
           bin: false,
           api: true,
           template: false,
+          releases: false,
         },
         {
           dir: 'packages/template',
@@ -97,6 +102,7 @@ describe('detectRepo', () => {
           bin: false,
           api: true,
           template: true,
+          releases: false,
         },
       ],
     });

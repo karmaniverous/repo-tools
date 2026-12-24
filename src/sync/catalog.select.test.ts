@@ -10,7 +10,14 @@ describe('selectFor', () => {
     dir: string,
     kinds: Detection['packages'][number]['kinds'],
     template = false,
-  ) => ({ dir, kinds, bin: false, api: true, template });
+  ) => ({
+    dir,
+    kinds,
+    bin: false,
+    api: true,
+    template,
+    releases: !template && kinds.includes('library'),
+  });
   const repoOf = (
     shape: Detection['shape'],
     ...packages: Detection['packages']

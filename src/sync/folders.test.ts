@@ -6,7 +6,14 @@ import { foldersFor, packageFoldersFor } from './folders.ts';
 const pkg = (
   kinds: DetectedPackage['kinds'],
   template = false,
-): DetectedPackage => ({ dir: 'p', kinds, bin: false, api: true, template });
+): DetectedPackage => ({
+  dir: 'p',
+  kinds,
+  bin: false,
+  api: true,
+  template,
+  releases: !template && kinds.includes('library'),
+});
 
 const detection = (
   shape: Detection['shape'],
@@ -20,7 +27,9 @@ describe('foldersFor', () => {
       'root',
       'library',
       'api',
+      'release',
       'root-library',
+      'root-release',
       'root-api',
     ]);
   });
@@ -31,13 +40,16 @@ describe('foldersFor', () => {
       'base',
       'root',
       'library',
+      'release',
       'root-library',
+      'root-release',
     ]);
     // An API documents nothing in a package that isn't published.
     expect(foldersFor(detection('workspaces', [command, pkg([])]))).toEqual([
       'base',
       'workspaces',
       'library',
+      'release',
       'workspaces-library',
     ]);
   });
@@ -58,8 +70,36 @@ describe('foldersFor', () => {
       'service',
       'app',
       'api',
+      'release',
       'workspaces-library',
       'workspaces-api',
+    ]);
+  });
+
+  it('gives a private root package what it needs to release, when it does', () => {
+    const app = { ...pkg(['app']), releases: true };
+    expect(foldersFor(detection('root', [app]))).toEqual([
+      'base',
+      'root',
+      'app',
+      'release',
+      'root-release',
+      'root-app',
+    ]);
+    expect(foldersFor(detection('root', [pkg(['app'])]))).toEqual([
+      'base',
+      'root',
+      'app',
+      'root-app',
+    ]);
+  });
+
+  it('leaves how a private workspace package releases to its repo', () => {
+    const service = { ...pkg(['service']), releases: true };
+    expect(foldersFor(detection('workspaces', [service]))).toEqual([
+      'base',
+      'workspaces',
+      'service',
     ]);
   });
 

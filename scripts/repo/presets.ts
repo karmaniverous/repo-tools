@@ -13,7 +13,7 @@ import { z } from 'zod';
 
 import { type RepoFiles, writeFiles } from '../../src/testing/repoFiles.ts';
 import { exec, fail, git, indent, node, npm, step } from './exec.ts';
-import { libraryRepo, workspacesRepo } from './fixtures.ts';
+import { appRepo, libraryRepo, workspacesRepo } from './fixtures.ts';
 
 /** Where the tarball and this repo are. */
 export interface PresetsSource {
@@ -46,26 +46,28 @@ console.log(JSON.stringify(config));
 
 const releaseConfigSchema = z.object({
   git: z.object({ tagName: z.string() }),
-  npm: z.object({ publish: z.literal(true) }),
+  npm: z.object({ publish: z.boolean() }),
 });
 
-/** `name@version` for each peer and `@types/node`, as this repo installed them. */
+/** `name@version` for each peer, `@types/node` and `vite`, as this repo installed them. */
 const toolSpecs = async (repoRoot: string): Promise<string[]> => {
   const { peerDependencies } = manifestSchema.parse(
     JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8')),
   );
   return Promise.all(
-    [...Object.keys(peerDependencies), '@types/node'].map(async (name) => {
-      const { version } = versionSchema.parse(
-        JSON.parse(
-          await readFile(
-            join(repoRoot, 'node_modules', name, 'package.json'),
-            'utf8',
+    [...Object.keys(peerDependencies), '@types/node', 'vite'].map(
+      async (name) => {
+        const { version } = versionSchema.parse(
+          JSON.parse(
+            await readFile(
+              join(repoRoot, 'node_modules', name, 'package.json'),
+              'utf8',
+            ),
           ),
-        ),
-      );
-      return `${name}@${version}`;
-    }),
+        );
+        return `${name}@${version}`;
+      },
+    ),
   );
 };
 
@@ -75,10 +77,10 @@ interface Proof {
   label: string;
   /** Its files before the first sync. */
   files: RepoFiles;
-  /** A package that releases, and the tag its releases get. */
-  release: { dir: string; tagName: string };
-  /** What its docs home page must say, and must not. */
-  home: { says: string[]; omits: string[] };
+  /** A package that releases, the tag its releases get, and whether npm gets it. */
+  release: { dir: string; tagName: string; publish: boolean };
+  /** What its docs home page must say, and must not; a repo without docs has none. */
+  home?: { says: string[]; omits: string[] };
   /** Whether that package gets the `check-siblings` script. */
   siblings?: boolean;
 }
@@ -87,18 +89,27 @@ const proofs: Proof[] = [
   {
     label: 'library repo',
     files: libraryRepo,
-    release: { dir: '.', tagName: '${version}' },
+    release: { dir: '.', tagName: '${version}', publish: true },
     home: { says: ['releases/tag/1.0.0'], omits: [] },
   },
   {
     label: 'workspaces repo',
     files: workspacesRepo,
-    release: { dir: 'packages/client', tagName: 'client/${version}' },
+    release: {
+      dir: 'packages/client',
+      tagName: 'client/${version}',
+      publish: true,
+    },
     home: {
       says: ['releases/tag/core/1.0.0', 'releases/tag/client/1.0.0'],
       omits: ['Left out of the docs', 'TYPEDOC_EXCLUDE'],
     },
     siblings: true,
+  },
+  {
+    label: 'app repo',
+    files: appRepo,
+    release: { dir: '.', tagName: '${version}', publish: false },
   },
 ];
 
@@ -110,6 +121,31 @@ const passes = (run: () => unknown): boolean => {
   } catch {
     return false;
   }
+};
+
+/** Check a repo's docs: its home page, and that an undocumented export fails them. */
+const proveDocs = async (
+  dir: string,
+  label: string,
+  packageDir: string,
+  { says, omits }: NonNullable<Proof['home']>,
+): Promise<void> => {
+  const page = await readFile(join(dir, 'docs', 'index.html'), 'utf8');
+  const missing = says.filter((text) => !page.includes(text));
+  const extra = omits.filter((text) => page.includes(text));
+  if (missing.length + extra.length > 0)
+    fail(
+      `${label}: docs home page lacks [${missing.join(', ')}] and has [${extra.join(', ')}]`,
+    );
+  step(`${label}: the docs home page shows each package's current release`);
+
+  await appendFile(
+    join(dir, packageDir, 'src', 'index.ts'),
+    'export const undocumented = 1;\n',
+  );
+  if (passes(() => npm(['run', 'docs'], dir)))
+    fail(`${label}: docs pass with an undocumented export`);
+  step(`${label}: docs fail on an undocumented export`);
 };
 
 /** Sync, install and verify one repo in `dir`, then check its docs and release config. */
@@ -138,22 +174,7 @@ const prove = async (
   if (process.env.PACK_CHECK_VERBOSE) console.log(indent(out));
   step(`${label}: synced by the tarball, npm run verify passes`);
 
-  const page = await readFile(join(dir, 'docs', 'index.html'), 'utf8');
-  const missing = home.says.filter((text) => !page.includes(text));
-  const extra = home.omits.filter((text) => page.includes(text));
-  if (missing.length + extra.length > 0)
-    fail(
-      `${label}: docs home page lacks [${missing.join(', ')}] and has [${extra.join(', ')}]`,
-    );
-  step(`${label}: the docs home page shows each package's current release`);
-
-  await appendFile(
-    join(dir, release.dir, 'src', 'index.ts'),
-    'export const undocumented = 1;\n',
-  );
-  if (passes(() => npm(['run', 'docs'], dir)))
-    fail(`${label}: docs pass with an undocumented export`);
-  step(`${label}: docs fail on an undocumented export`);
+  if (home !== undefined) await proveDocs(dir, label, release.dir, home);
 
   const config = releaseConfigSchema.parse(
     JSON.parse(
@@ -165,7 +186,11 @@ const prove = async (
   );
   if (config.git.tagName !== release.tagName)
     fail(`${label}: release-it tags ${config.git.tagName}`);
-  step(`${label}: release-it loads the seeded config and publishes`);
+  if (config.npm.publish !== release.publish)
+    fail(`${label}: release-it publishes: ${String(config.npm.publish)}`);
+  step(
+    `${label}: release-it loads the seeded config and ${release.publish ? 'publishes' : 'leaves npm alone'}`,
+  );
 
   if (!siblings) return;
   npm(['run', 'check-siblings'], join(dir, release.dir));
@@ -173,7 +198,7 @@ const prove = async (
 };
 
 /**
- * Sync a library repo and a workspaces repo from the tarball, and run each
+ * Sync a library repo, a workspaces repo and an app repo from the tarball, and run each
  * one's own `npm run verify`.
  *
  * @param dir - A directory to build the repos in.

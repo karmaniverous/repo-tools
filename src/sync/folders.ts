@@ -18,8 +18,8 @@ import {
 /**
  * The template folders under `templates/`, in composition order. Written at
  * the repo root: every repo, then its shape, then each kind, then one that
- * publishes an API, then a shape that publishes, and one that publishes an
- * API. Written in each workspace package: every package, then a published
+ * publishes an API, then one that makes releases, then a shape that does one
+ * of these. Written in each workspace package: every package, then a published
  * one, then one published with an API.
  */
 export const folderSchema = z.enum([
@@ -30,8 +30,11 @@ export const folderSchema = z.enum([
   'service',
   'app',
   'api',
+  'release',
   'root-library',
   'workspaces-library',
+  'root-release',
+  'root-app',
   'root-api',
   'workspaces-api',
   'package',
@@ -81,20 +84,28 @@ const isDocumented = (pkg: DetectedPackage): boolean =>
 /**
  * The folders a repo's root gets: `base`, its shape's folder, the folder of
  * every kind some package has, `<shape>-library` when some package is
- * published, and `api` and `<shape>-api` when one is published with an API
- * to document. A template package contributes no kinds.
+ * published, `api` and `<shape>-api` when one is published with an API to
+ * document. A repo gets `release` when it publishes a package, or is one
+ * package that makes releases, and the second also gets `root-release`; one
+ * that is an `app` gets `root-app`. A private workspace package releases with
+ * what the repo itself gives it. A template package contributes nothing.
  *
  * @param detection - The repo's detection.
  * @returns The folders, in composition order.
  */
 export const foldersFor = ({ shape, packages }: Detection): Folder[] => {
   const own = packages.filter((p) => !p.template);
+  const one = shape === 'root';
   const names = new Set<string>([
     'base',
     shape,
     ...own.flatMap((p) => p.kinds),
     ...(own.some(isPublished) ? [`${shape}-library`] : []),
     ...(own.some(isDocumented) ? ['api', `${shape}-api`] : []),
+    ...(own.some((p) => isPublished(p) || (one && p.releases))
+      ? ['release', `${shape}-release`]
+      : []),
+    ...(own.some((p) => p.kinds.includes('app')) ? [`${shape}-app`] : []),
   ]);
   return folderOrder.filter((folder) => names.has(folder));
 };
