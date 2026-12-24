@@ -4,9 +4,12 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { version } from '../../../package.json';
+import { awaitPublished } from '../../release/awaitPublished.ts';
 import { gitRepoOf } from '../../testing/gitRepo.ts';
 import { useTempRepos } from '../../testing/tempRepo.ts';
 import { createProgram, type ProgramOptions } from './program.ts';
+
+vi.mock('../../release/awaitPublished.ts', { spy: true });
 
 const repo = useTempRepos();
 
@@ -183,7 +186,33 @@ describe('repo-tools program', () => {
     );
     expect(again.out).toBe('No range to raise.\n');
     expect(problems).toMatch(/^x is required, but no/);
-    expect(process.exitCode).toBe(1);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('check-siblings --fix ends without a failure when a version does not appear', async () => {
+    const core = { name: 'core', version: '0.5.0' };
+    vi.mocked(awaitPublished).mockResolvedValueOnce([core]);
+    const root = await gitRepoOf(repo, {
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/core/package.json': core,
+      'packages/sdk/package.json': {
+        name: 'sdk',
+        version: '1.0.0',
+        dependencies: { core: '^0.4.0' },
+      },
+    });
+    const problems = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const { out, err } = await run(
+      ['check-siblings', '--fix'],
+      join(root, 'packages/sdk'),
+    );
+    expect(out).toMatch(
+      /^npm doesn't show core 0\.5\.0\.\nNothing was changed/,
+    );
+    // The check would say to run the command that just ran.
+    expect(problems).not.toHaveBeenCalled();
+    expect(err).toBe('');
+    expect(process.exitCode).toBeUndefined();
   });
 
   it('pack-check passes with nothing published, and fails a package with an empty dist', async () => {

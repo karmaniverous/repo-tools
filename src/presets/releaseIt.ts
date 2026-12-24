@@ -22,6 +22,9 @@ import { pluginManifest } from '../release/pluginVersion.ts';
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 import { kindsSchema, resolveKinds } from './kinds.ts';
 
+/** Runs a script of the package. In a workspace package, npm would print an error block under a failed script's own output; the flag stops that. */
+const npmRun = 'npm run --no-workspaces';
+
 const sectionSchema = z.record(z.string(), z.unknown());
 
 /** Options for {@link createReleaseItConfig}. */
@@ -120,7 +123,7 @@ export const createReleaseItConfig = async (
         ...(workspace || siblings.length > 0
           ? [['npx repo-tools check-siblings', ...required].join(' ')]
           : []),
-        'npm run verify',
+        `${npmRun} verify`,
       ],
       'after:bump': [
         ...(existsSync(join(dir, pluginManifest))
@@ -128,9 +131,9 @@ export const createReleaseItConfig = async (
           : []),
         ...afterBump,
         // The build verify made carries the old version, if it carries one.
-        ...(publish && builds ? ['npm run build'] : []),
+        ...(publish && builds ? [`${npmRun} build`] : []),
         [
-          `npm run changelog -- --tag ${tag}`,
+          `${npmRun} changelog -- --tag ${tag}`,
           ...(githubRepo === undefined ? [] : [`--github-repo ${githubRepo}`]),
           ...(changelogConfig === undefined ? [] : [`--config "${config}"`]),
         ].join(' '),

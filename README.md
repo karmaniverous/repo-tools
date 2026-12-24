@@ -120,7 +120,7 @@ The Vitest and knip presets expect a package's sources in `src/`. For sources el
 
 In a repo with workspaces, `X:root` covers what is outside the packages, and `X` is `X:root` and then every package's `X`. The packages can be anywhere: `sync` has `lint:root` leave out each one outside `packages/` too. Two seeded files know only `packages/`: add the other packages to `exclude` in `tsconfig.json`, and those with an API to `entryPoints` in `typedoc.json`.
 
-`npm run verify` is the one definition of green: run it before every push. It stops at the first gate that fails (except that npm runs every workspace package's `verify` before it reports one that failed): `sync --check`, `format`, `lint`, `typecheck`, `knip`, `test`, `build`, `docs`, and last `verify:repo`, which holds the repo's own extra gates. Of these only `build`, `docs` and `verify:repo` may be missing from a repo. Each script is plain npm, so `package.json` says exactly what runs, and CI runs whatever commands the repo's [caller](https://github.com/karmaniverous/ci) lists.
+`npm run verify` is the one definition of green: run it before every push. It stops at the first gate that fails (except that npm runs every workspace package's `verify` before it reports one that failed): `sync --check`, `format`, `lint`, `typecheck`, `knip`, `test`, `build`, `docs`, and last `verify:repo`, which holds the repo's own extra gates. Of these only `build`, `docs` and `verify:repo` may be missing from a repo. Each script is plain npm, so `package.json` says exactly what runs, and CI runs whatever commands the repo's [caller](https://github.com/karmaniverous/ci) lists. A package's `verify` runs its steps with `--no-workspaces`, because in a workspace package npm prints an error block of its own for every script that fails. The flag stops that and still names each step.
 
 ## Releasing
 
@@ -177,9 +177,10 @@ npm run check-siblings            # says which ranges leave a package's version 
 npm run check-siblings -- --fix   # raises them
 ```
 
-`--fix` checks that each version is published, raises the range in every dependency field that has it, keeping its `^` or `~`, and runs `npm install` at the repo root to update `package-lock.json`. It then prints the git commands that commit the two files: a release refuses uncommitted changes, and never raises a range itself.
+`--fix` waits until npm shows each version, raises the range in every dependency field that has it, keeping its `^` or `~`, and runs `npm install` at the repo root to update `package-lock.json`. It then prints the git commands that commit the two files: a release refuses uncommitted changes, and never raises a range itself.
 
-- When npm doesn't show a version, `--fix` changes nothing. Release that package first; right after its release, wait, since npm can take several minutes to show it. For a restricted package, sign in to npm. A private package isn't looked for.
+- npm can take several minutes to show a new release, so `--fix` looks for it for about 10 minutes. You can stop it with Ctrl+C: until it finds every version, it changes nothing. A package that isn't released yet has to be released first, and a restricted one needs you to sign in to npm. A private package isn't looked for.
+- When `--fix` can't raise a range, it says why and exits with 0, so that npm prints no error block under it. `check-siblings` on its own still fails, and so does the release.
 - A package is looked for on the registry that `npm publish` sends it to. If that registry wants a token that only `.env.local` has, run `npx dotenvx run -f ../../.env.local -- npx repo-tools check-siblings --fix`.
 - It raises `^x`, `~x` and an exact version. Any other form, such as `^0.8.0 || ^0.9.0`, is left to you, and so is a range for a newer version than the repo has, since your checkout may be behind.
 

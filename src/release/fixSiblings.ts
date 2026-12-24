@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import type { PackageManifest } from '../detect/manifest.ts';
 import { parseJson, rewriteJson } from '../sync/json.ts';
 import { messageOf } from '../util/messageOf.ts';
-import { npmHasVersion, npmOutput } from '../util/npm.ts';
+import { npmOutput, type PublishedVersion } from '../util/npm.ts';
+import { type AwaitOptions, awaitPublished } from './awaitPublished.ts';
 import {
   raisedRange,
   readSiblings,
@@ -36,6 +37,8 @@ export interface SiblingsFix {
   raised: RaisedRange[];
   /** The files to commit, relative to the package directory. */
   files: string[];
+  /** The versions the registry doesn't show; when there is one, nothing was changed. */
+  unpublished: PublishedVersion[];
 }
 
 /** The ranges of a manifest that can be raised to take its siblings' versions. */
@@ -50,32 +53,17 @@ const raisable = (
     return to === undefined ? [] : [{ ...found, version, to }];
   });
 
-/** Fail unless each sibling to be taken is out; a private one is never published. */
-const requirePublished = (
-  raised: readonly RaisedRange[],
-  root: string,
-): void => {
-  const published = new Map(
+/** The versions to be taken that must be published: a private sibling never is. */
+const toPublish = (raised: readonly RaisedRange[]): PublishedVersion[] => [
+  ...new Map(
     raised
       .filter(({ sibling }) => sibling.private !== true)
       .map(({ sibling: { name, publishConfig }, version }) => [
         name,
         { name, version, publishConfig },
       ]),
-  );
-  const missing = [...published.values()].filter(
-    (p) => !npmHasVersion(p, root),
-  );
-  if (missing.length > 0)
-    throw new Error(
-      [
-        ...missing.map(
-          ({ name, version }) => `The registry shows no ${name} ${version}.`,
-        ),
-        'Nothing was changed. If it is not released, release it first. If it was released in the last few minutes, wait for it to appear, then run this again. If it is restricted, sign in to npm first.',
-      ].join('\n'),
-    );
-};
+  ).values(),
+];
 
 /** Whether git has a change to a file to commit: not when it is missing or ignored. */
 const hasChange = (dir: string, file: string): boolean =>
@@ -115,20 +103,25 @@ const orRestore = async (
 
 /**
  * Raise the ranges of the package in a directory that leave out a sibling's
- * version, and update the lockfile. All or nothing: when one of the versions
- * isn't published, or `npm install` fails, `package.json` and the lockfile
- * stay as they were.
+ * version, and update the lockfile. Waits for a version that the registry
+ * doesn't show yet. All or nothing: when it still doesn't, or `npm install`
+ * fails, `package.json` and the lockfile stay as they were.
  *
  * @param cwd - The package directory; the current directory by default.
+ * @param wait - How to wait for a version to be published.
  * @returns What changed. A problem that raising a range can't fix is left for `checkSiblings` to report.
- * @throws Error when a version isn't published, its registry gives no answer, or `npm install` fails.
+ * @throws Error when a registry gives no answer, or `npm install` fails.
  */
-export const fixSiblings = async (cwd = '.'): Promise<SiblingsFix> => {
+export const fixSiblings = async (
+  cwd = '.',
+  wait?: AwaitOptions,
+): Promise<SiblingsFix> => {
   const { dir, up, manifest, siblings } = await readSiblings(cwd);
   const raised = raisable(manifest, siblings);
-  if (raised.length === 0) return { raised, files: [] };
+  if (raised.length === 0) return { raised, files: [], unpublished: [] };
   const root = join(dir, up);
-  requirePublished(raised, root);
+  const unpublished = await awaitPublished(toPublish(raised), root, wait);
+  if (unpublished.length > 0) return { raised: [], files: [], unpublished };
 
   const files = ['package.json', `${up}/package-lock.json`];
   const path = join(dir, 'package.json');
@@ -154,17 +147,33 @@ export const fixSiblings = async (cwd = '.'): Promise<SiblingsFix> => {
       if (stale) npmOutput(install, root);
     },
   );
-  return { raised, files: files.filter((file) => hasChange(dir, file)) };
+  return {
+    raised,
+    files: files.filter((file) => hasChange(dir, file)),
+    unpublished,
+  };
 };
 
 /**
  * What `check-siblings --fix` prints: each range raised, and how to commit
- * them, since a release refuses uncommitted changes.
+ * them, since a release refuses uncommitted changes; or the versions that
+ * aren't published, and what to do.
  *
  * @param fix - What changed.
  * @returns The text, with no final newline.
  */
-export const formatFix = ({ raised, files }: SiblingsFix): string => {
+export const formatFix = ({
+  raised,
+  files,
+  unpublished,
+}: SiblingsFix): string => {
+  if (unpublished.length > 0)
+    return [
+      ...unpublished.map(
+        ({ name, version }) => `npm doesn't show ${name} ${version}.`,
+      ),
+      'Nothing was changed. If it is not released, release it first. If it is restricted, sign in to npm. Then run this again.',
+    ].join('\n');
   if (raised.length === 0) return 'No range to raise.';
   const taken = new Set(raised.map((r) => `${r.sibling.name} ${r.version}`));
   return [

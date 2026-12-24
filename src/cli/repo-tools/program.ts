@@ -110,7 +110,7 @@ export const createProgram = ({
     )
     .option(
       '--fix',
-      'raise those ranges once the versions are published, and run npm install',
+      'raise those ranges, waiting for npm to show the versions, and run npm install; what it cannot raise it reports, without failing',
     )
     .option(
       '--requires <names...>',
@@ -118,10 +118,16 @@ export const createProgram = ({
     )
     .action(({ fix = false, requires }) =>
       guarded(async () => {
-        if (fix) process.stdout.write(`${formatFix(await fixSiblings())}\n`);
+        if (fix) {
+          const fixed = await fixSiblings();
+          process.stdout.write(`${formatFix(fixed)}\n`);
+          if (fixed.unpublished.length > 0) return true;
+        }
         const problems = await checkSiblings('.', requires);
         for (const problem of problems) process.stderr.write(`${problem}\n`);
-        return problems.length === 0;
+        // A failure makes npm print an error block under what was just
+        // explained. Only the check itself has to stop a release.
+        return fix || problems.length === 0;
       }),
     );
   program

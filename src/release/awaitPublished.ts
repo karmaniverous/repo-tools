@@ -1,0 +1,69 @@
+/**
+ * Waits for the registry to show versions that were just published, which can
+ * take npm several minutes. Asks the registry again and again, and writes a
+ * line and a dot for each try, so that it is seen to be alive on any console.
+ * Changes nothing, so it can be stopped at any time.
+ *
+ * @module
+ */
+import { setTimeout } from 'node:timers/promises';
+
+import { npmHasVersion, type PublishedVersion } from '../util/npm.ts';
+
+/** How {@link awaitPublished} waits. */
+export interface AwaitOptions {
+  /** Takes the progress text; standard output by default. */
+  write?: (text: string) => void;
+  /** Milliseconds between two tries; 15 seconds by default. */
+  interval?: number;
+  /** How many times to ask again; 40 by default, which is about 10 minutes. */
+  tries?: number;
+}
+
+/** `name version`, for each. */
+const listed = (versions: readonly PublishedVersion[]): string =>
+  versions.map(({ name, version }) => `${name} ${version}`).join(', ');
+
+/**
+ * Wait until the registry shows every version, or the tries run out. Writes
+ * nothing when it shows them all at once.
+ *
+ * @param versions - The versions to look for.
+ * @param cwd - The directory whose npm config signs in.
+ * @param options - Where progress goes, and how long to wait.
+ * @returns The versions it still doesn't show.
+ * @throws Error when the registry gives no answer.
+ */
+export const awaitPublished = async (
+  versions: readonly PublishedVersion[],
+  cwd: string,
+  {
+    write = (text) => process.stdout.write(text),
+    interval = 15_000,
+    tries = 40,
+  }: AwaitOptions = {},
+): Promise<PublishedVersion[]> => {
+  const notShown = (among: readonly PublishedVersion[]) =>
+    among.filter((version) => !npmHasVersion(version, cwd));
+  let missing = notShown(versions);
+  if (missing.length === 0) return missing;
+
+  const minutes = String(Math.ceil((interval * tries) / 60_000));
+  write(
+    [
+      `npm doesn't show ${listed(missing)} yet. A new release can take several minutes to appear.`,
+      `Looking again for up to ${minutes} min. Nothing has been changed, so you can stop with Ctrl+C.`,
+      '',
+    ].join('\n'),
+  );
+  try {
+    for (let left = tries; left > 0 && missing.length > 0; left--) {
+      await setTimeout(interval);
+      write('.');
+      missing = notShown(missing);
+    }
+  } finally {
+    write('\n');
+  }
+  return missing;
+};

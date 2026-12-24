@@ -123,8 +123,14 @@ describe('fixSiblings', () => {
       'package.json': '{"name":"sdk","dependencies":{"core":"^0.9.0"}}',
     });
     const before = [await read('package.json'), await read(lock)];
-    await expect(fixSiblings(dir)).rejects.toThrow(
-      /^The registry shows no core 1\.1\.0\.\nNothing was changed\. .*release it first\. .*wait/,
+    const fix = await fixSiblings(dir, {
+      write: () => undefined,
+      interval: 1,
+      tries: 1,
+    });
+    expect(fix).toMatchObject({ raised: [], files: [] });
+    expect(formatFix(fix)).toMatch(
+      /^npm doesn't show core 1\.1\.0\.\nNothing was changed\. .*release it first\. .*sign in/,
     );
     expect([await read('package.json'), await read(lock)]).toEqual(before);
   });

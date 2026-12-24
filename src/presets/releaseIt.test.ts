@@ -32,9 +32,9 @@ describe('createReleaseItConfig', () => {
       releaseName: "${name.split('/').pop()}@${version}",
     });
     expect(config.hooks).toEqual({
-      'after:init': ['npm run verify'],
+      'after:init': ['npm run --no-workspaces verify'],
       'after:bump': [
-        'npm run changelog -- --tag ${version}',
+        'npm run --no-workspaces changelog -- --tag ${version}',
         'git add CHANGELOG.md',
       ],
       'after:release': [
@@ -59,11 +59,13 @@ describe('createReleaseItConfig', () => {
       (await createReleaseItConfig({ cwd: await gitRepo(files(manifest)) }))
         .hooks?.['after:bump'];
     expect(await bump({})).toEqual([
-      'npm run build',
-      'npm run changelog -- --tag ${version}',
+      'npm run --no-workspaces build',
+      'npm run --no-workspaces changelog -- --tag ${version}',
       'git add CHANGELOG.md',
     ]);
-    expect(await bump({ private: true })).not.toContain('npm run build');
+    expect(await bump({ private: true })).not.toContain(
+      'npm run --no-workspaces build',
+    );
   });
 
   it('writes the version where a plugin manifest and afterBump carry it, before the build', async () => {
@@ -78,8 +80,8 @@ describe('createReleaseItConfig', () => {
     expect(config.hooks?.['after:bump']).toEqual([
       'npx repo-tools plugin-version',
       'npm run openapi',
-      'npm run build',
-      'npm run changelog -- --tag ${version}',
+      'npm run --no-workspaces build',
+      'npm run --no-workspaces changelog -- --tag ${version}',
       'git add CHANGELOG.md',
     ]);
   });
@@ -165,10 +167,10 @@ describe('createReleaseItConfig', () => {
     ]);
     expect(config.hooks?.['after:init']).toEqual([
       'npx repo-tools check-siblings',
-      'npm run verify',
+      'npm run --no-workspaces verify',
     ]);
     expect(config.hooks?.['after:bump']).toEqual([
-      'npm run changelog -- --tag service/${version}',
+      'npm run --no-workspaces changelog -- --tag service/${version}',
       'npm install --package-lock-only --ignore-scripts --prefix "../.."',
       'git add CHANGELOG.md "../../package-lock.json"',
     ]);
@@ -202,7 +204,7 @@ describe('createReleaseItConfig', () => {
     const config = await createReleaseItConfig({ cwd, githubRepo: 'o/r' });
     expect(config.git?.changelog).toContain('--github-repo o/r ');
     expect(config.hooks?.['after:bump']).toContain(
-      'npm run changelog -- --tag ${version} --github-repo o/r',
+      'npm run --no-workspaces changelog -- --tag ${version} --github-repo o/r',
     );
   });
 
@@ -221,7 +223,7 @@ describe('createReleaseItConfig', () => {
     expect(config.git?.changelog).toContain(`npx git-cliff ${option} `);
     expect(config.github?.releaseNotes).toContain(`npx git-cliff ${option} `);
     expect(config.hooks?.['after:bump']).toContain(
-      `npm run changelog -- --tag core/\${version} ${option}`,
+      `npm run --no-workspaces changelog -- --tag core/\${version} ${option}`,
     );
     await expect(
       createReleaseItConfig({ cwd, changelogConfig: 'mine.toml' }),
@@ -236,7 +238,7 @@ describe('createReleaseItConfig', () => {
     });
     expect(config.hooks?.['after:init']).toEqual([
       'npx repo-tools check-siblings --requires "@acme/core" "sdk"',
-      'npm run verify',
+      'npm run --no-workspaces verify',
     ]);
   });
 
