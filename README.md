@@ -177,7 +177,7 @@ npm run check-siblings            # says which ranges leave a package's version 
 npm run check-siblings -- --fix   # raises them
 ```
 
-`--fix` checks that each version is published, raises the range in every dependency field that has it, keeping its `^` or `~`, and runs `npm install` at the repo root to update `package-lock.json`. It then prints the `git commit` command for the two files: a release refuses uncommitted changes, and never raises a range itself.
+`--fix` checks that each version is published, raises the range in every dependency field that has it, keeping its `^` or `~`, and runs `npm install` at the repo root to update `package-lock.json`. It then prints the git commands that commit the two files: a release refuses uncommitted changes, and never raises a range itself.
 
 - When npm doesn't show a version, `--fix` changes nothing. Release that package first; right after its release, wait, since npm can take several minutes to show it. For a restricted package, sign in to npm. A private package isn't looked for.
 - A package is looked for on the registry that `npm publish` sends it to. If that registry wants a token that only `.env.local` has, run `npx dotenvx run -f ../../.env.local -- npx repo-tools check-siblings --fix`.

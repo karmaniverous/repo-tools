@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -33,7 +34,7 @@ export interface RaisedRange extends SiblingRange {
 export interface SiblingsFix {
   /** The ranges raised; empty when there was none to raise. */
   raised: RaisedRange[];
-  /** The files changed, relative to the package directory. */
+  /** The files to commit, relative to the package directory. */
   files: string[];
 }
 
@@ -76,6 +77,13 @@ const requirePublished = (
     );
 };
 
+/** Whether git has a change to a file to commit: not when it is missing or ignored. */
+const hasChange = (dir: string, file: string): boolean =>
+  execFileSync('git', ['status', '--porcelain', '--', file], {
+    cwd: dir,
+    encoding: 'utf8',
+  }) !== '';
+
 /** Run `change`, putting the files back as they were, or removing the ones that weren't there, if it fails. */
 const orRestore = async (
   paths: readonly string[],
@@ -95,7 +103,7 @@ const orRestore = async (
         ? rm(path, { force: true })
         : writeFile(path, content));
     throw new Error(
-      `${messageOf(error)}\nNothing was changed: package.json and package-lock.json are as they were.`,
+      `${messageOf(error)}\npackage.json and package-lock.json are as they were.`,
       { cause: error },
     );
   }
@@ -142,7 +150,7 @@ export const fixSiblings = async (cwd = '.'): Promise<SiblingsFix> => {
       if (stale) npmOutput(install, root);
     },
   );
-  return { raised, files: files.filter((file) => existsSync(join(dir, file))) };
+  return { raised, files: files.filter((file) => hasChange(dir, file)) };
 };
 
 /**
@@ -159,6 +167,7 @@ export const formatFix = ({ raised, files }: SiblingsFix): string => {
     ...raised.map((r) => `${r.field}: ${r.sibling.name} ${r.range} -> ${r.to}`),
     '',
     'Commit this before you release:',
+    `  git add ${files.join(' ')}`,
     `  git commit -m "chore(deps): take ${[...taken].join(', ')}" ${files.join(' ')}`,
   ].join('\n');
 };

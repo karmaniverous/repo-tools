@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { gitRepoOf } from '../testing/gitRepo.ts';
+import { git, gitRepoOf } from '../testing/gitRepo.ts';
 import { registryToken, usePrivateRegistry } from '../testing/registry.ts';
 import { writeFiles } from '../testing/repoFiles.ts';
 import { useTempRepos } from '../testing/tempRepo.ts';
@@ -69,6 +69,7 @@ describe('fixSiblings', () => {
         'peerDependencies: core ~0.8.0 -> ~1.0.0',
         '',
         'Commit this before you release:',
+        '  git add package.json ../../package-lock.json',
         '  git commit -m "chore(deps): take core 1.0.0" package.json ../../package-lock.json',
       ].join('\n'),
     );
@@ -157,16 +158,33 @@ describe('fixSiblings', () => {
     );
     const before = [await read('package.json'), await read(lock)];
     await expect(fixSiblings(dir)).rejects.toThrow(
-      /\nNothing was changed: package\.json and package-lock\.json are as they were\.$/,
+      /\npackage\.json and package-lock\.json are as they were\.$/,
     );
     expect([await read('package.json'), await read(lock)]).toEqual(before);
+  });
+
+  it('names no lockfile that git ignores', async () => {
+    const { root, dir } = await setUp(
+      { version: '1.0.0' },
+      { dependencies: { core: '^0.9.0' } },
+    );
+    await writeFiles(root, { '.gitignore': 'package-lock.json\n' });
+    expect((await fixSiblings(dir)).files).toEqual(['package.json']);
   });
 
   it('names a lockfile it makes, and removes it when npm install fails', async () => {
     const sdk = { dependencies: { core: '^0.9.0' } };
     const made = await setUp({ version: '1.0.0' }, sdk);
     await rm(join(made.dir, lock));
-    expect((await fixSiblings(made.dir)).files).toEqual(['package.json', lock]);
+    const fix = await fixSiblings(made.dir);
+    expect(fix.files).toEqual(['package.json', lock]);
+
+    // The commands it prints must take a file git doesn't know yet.
+    const [, add, commit] = formatFix(fix).split(/\n {2}/);
+    expect(add).toMatch(/^git add /);
+    expect(commit).toMatch(/^git commit /);
+    git(made.dir, ...add.split(' ').slice(1));
+    git(made.dir, 'commit', '-m', 'x', ...fix.files);
 
     const failed = await setUp({ version: '1.0.0' }, sdk, {
       prepare: 'exit 1',
