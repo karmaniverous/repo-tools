@@ -108,7 +108,7 @@ const rangeProblem = (
   const remedy =
     raisedRange(range, version) === undefined
       ? `change the range by hand (such as ^${version})`
-      : 'run `npx repo-tools check-siblings --fix` in this folder';
+      : 'run `npx --no repo-tools check-siblings --fix` in this folder';
   return `has ${name} ${range}, which excludes ${version}, the version in this repo: release ${name} first if it isn't out, then ${remedy}`;
 };
 

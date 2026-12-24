@@ -4,9 +4,13 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { version } from '../../../package.json';
-import { gitRepoOf } from '../../testing/gitRepo.ts';
+import { awaitPublished } from '../../release/awaitPublished.ts';
+import { git, gitRepoOf } from '../../testing/gitRepo.ts';
+import { writeFiles } from '../../testing/repoFiles.ts';
 import { useTempRepos } from '../../testing/tempRepo.ts';
 import { createProgram, type ProgramOptions } from './program.ts';
+
+vi.mock('../../release/awaitPublished.ts', { spy: true });
 
 const repo = useTempRepos();
 
@@ -183,7 +187,66 @@ describe('repo-tools program', () => {
     );
     expect(again.out).toBe('No range to raise.\n');
     expect(problems).toMatch(/^x is required, but no/);
-    expect(process.exitCode).toBe(1);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('check-siblings --commit fixes and commits', async () => {
+    const root = await gitRepoOf(repo, {
+      '.gitignore': 'node_modules',
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/core/package.json': {
+        name: 'core',
+        version: '0.5.0',
+        private: true,
+      },
+      'packages/sdk/package.json': {
+        name: 'sdk',
+        devDependencies: { core: '^0.4.0' },
+      },
+    });
+    git(root, 'config', 'user.name', 't');
+    git(root, 'config', 'user.email', 't@example.com');
+    git(root, 'add', '.');
+    git(root, 'commit', '-m', 'first');
+    const sdk = join(root, 'packages/sdk');
+    vi.spyOn(process, 'cwd').mockReturnValue(sdk);
+    const { out } = await run(['check-siblings', '--commit'], sdk);
+    expect(out).toBe('devDependencies: core ^0.4.0 -> ^0.5.0\n');
+    // Fails when the tree has a change left.
+    git(root, 'diff', '--quiet', 'HEAD');
+
+    await writeFiles(sdk, {
+      'package.json': { name: 'sdk', devDependencies: { core: '^0.3.0' } },
+    });
+    const stopped = await run(['check-siblings', '--fix', '--commit'], sdk);
+    expect(stopped.out).toMatch(/already has a change/);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('check-siblings --fix ends without a failure when a version does not appear', async () => {
+    const core = { name: 'core', version: '0.5.0' };
+    vi.mocked(awaitPublished).mockResolvedValueOnce([core]);
+    const root = await gitRepoOf(repo, {
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/core/package.json': core,
+      'packages/sdk/package.json': {
+        name: 'sdk',
+        version: '1.0.0',
+        dependencies: { core: '^0.4.0' },
+      },
+    });
+    const problems = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const { out, err } = await run(
+      ['check-siblings', '--fix'],
+      join(root, 'packages/sdk'),
+    );
+    expect(out).toMatch(
+      /^npm doesn't show core 0\.5\.0\.\nNothing was changed/,
+    );
+    // The check would say to run the command that just ran.
+    expect(problems).not.toHaveBeenCalled();
+    expect(err).toBe('');
+    expect(process.exitCode).toBeUndefined();
   });
 
   it('pack-check passes with nothing published, and fails a package with an empty dist', async () => {

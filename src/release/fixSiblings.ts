@@ -2,7 +2,7 @@
  * `check-siblings --fix`: raises a workspace package's ranges that leave out
  * a sibling's version in the repo, once that version is published, and
  * updates the lockfile. Asks the registry, writes `package.json`, and runs
- * `npm install` at the repo root. Commits nothing.
+ * `npm install` at the repo root. Commits the two files when asked to.
  *
  * @module
  */
@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import type { PackageManifest } from '../detect/manifest.ts';
 import { parseJson, rewriteJson } from '../sync/json.ts';
 import { messageOf } from '../util/messageOf.ts';
-import { npmHasVersion, npmOutput } from '../util/npm.ts';
+import { npmOutput, type PublishedVersion } from '../util/npm.ts';
+import { type AwaitOptions, awaitPublished } from './awaitPublished.ts';
 import {
   raisedRange,
   readSiblings,
@@ -30,12 +31,22 @@ export interface RaisedRange extends SiblingRange {
   to: string;
 }
 
+/** Options for {@link fixSiblings}. */
+export interface FixOptions {
+  /** The files will be committed, so stop if one has a change already. */
+  commit?: boolean;
+  /** How to wait for a version to be published. */
+  wait?: AwaitOptions;
+}
+
 /** What a fix changed. */
 export interface SiblingsFix {
   /** The ranges raised; empty when there was none to raise. */
   raised: RaisedRange[];
   /** The files to commit, relative to the package directory. */
   files: string[];
+  /** Why nothing was changed, when something stood in the way. */
+  stopped?: string;
 }
 
 /** The ranges of a manifest that can be raised to take its siblings' versions. */
@@ -50,32 +61,17 @@ const raisable = (
     return to === undefined ? [] : [{ ...found, version, to }];
   });
 
-/** Fail unless each sibling to be taken is out; a private one is never published. */
-const requirePublished = (
-  raised: readonly RaisedRange[],
-  root: string,
-): void => {
-  const published = new Map(
+/** The versions to be taken that must be published: a private sibling never is. */
+const toPublish = (raised: readonly RaisedRange[]): PublishedVersion[] => [
+  ...new Map(
     raised
       .filter(({ sibling }) => sibling.private !== true)
       .map(({ sibling: { name, publishConfig }, version }) => [
         name,
         { name, version, publishConfig },
       ]),
-  );
-  const missing = [...published.values()].filter(
-    (p) => !npmHasVersion(p, root),
-  );
-  if (missing.length > 0)
-    throw new Error(
-      [
-        ...missing.map(
-          ({ name, version }) => `The registry shows no ${name} ${version}.`,
-        ),
-        'Nothing was changed. If it is not released, release it first. If it was released in the last few minutes, wait for it to appear, then run this again. If it is restricted, sign in to npm first.',
-      ].join('\n'),
-    );
-};
+  ).values(),
+];
 
 /** Whether git has a change to a file to commit: not when it is missing or ignored. */
 const hasChange = (dir: string, file: string): boolean =>
@@ -87,6 +83,15 @@ const hasChange = (dir: string, file: string): boolean =>
       encoding: 'utf8',
     },
   ) !== '';
+
+/** Why nothing was changed when versions aren't published. */
+const notPublished = (versions: readonly PublishedVersion[]): string =>
+  [
+    ...versions.map(
+      ({ name, version }) => `npm doesn't show ${name} ${version}.`,
+    ),
+    'Nothing was changed. If it is not released, release it first. If it is restricted, sign in to npm. Then run this again.',
+  ].join('\n');
 
 /** Run `change`, putting the files back as they were, or removing the ones that weren't there, if it fails. */
 const orRestore = async (
@@ -115,34 +120,50 @@ const orRestore = async (
 
 /**
  * Raise the ranges of the package in a directory that leave out a sibling's
- * version, and update the lockfile. All or nothing: when one of the versions
- * isn't published, or `npm install` fails, `package.json` and the lockfile
- * stay as they were.
+ * version, and update the lockfile. Waits for a version that the registry
+ * doesn't show yet. All or nothing: when it still doesn't, or `npm install`
+ * fails, `package.json` and the lockfile stay as they were.
  *
  * @param cwd - The package directory; the current directory by default.
+ * @param options - Whether the files will be committed, and how to wait.
  * @returns What changed. A problem that raising a range can't fix is left for `checkSiblings` to report.
- * @throws Error when a version isn't published, its registry gives no answer, or `npm install` fails.
+ * @throws Error when a registry gives no answer, or `npm install` fails.
  */
-export const fixSiblings = async (cwd = '.'): Promise<SiblingsFix> => {
+export const fixSiblings = async (
+  cwd = '.',
+  { commit = false, wait }: FixOptions = {},
+): Promise<SiblingsFix> => {
   const { dir, up, manifest, siblings } = await readSiblings(cwd);
-  const raised = raisable(manifest, siblings);
-  if (raised.length === 0) return { raised, files: [] };
+  const found = raisable(manifest, siblings);
+  if (found.length === 0) return { raised: found, files: [] };
   const root = join(dir, up);
-  requirePublished(raised, root);
-
   const files = ['package.json', `${up}/package-lock.json`];
+  const stop = (stopped: string) => ({ raised: [], files: [], stopped });
+  /** Whether the commit would take a change that was there before. */
+  const mixed = () => commit && files.some((file) => hasChange(dir, file));
+  const uncommitted =
+    'package.json or package-lock.json already has a change that is not committed. Nothing was changed. Commit or undo it, or run this without --commit.';
+
+  if (mixed()) return stop(uncommitted);
+  const missing = await awaitPublished(toPublish(found), root, wait);
+  if (missing.length > 0) return stop(notPublished(missing));
+  // The wait is long enough to edit a file in.
+  if (mixed()) return stop(uncommitted);
   const path = join(dir, 'package.json');
+  const text = await readFile(path, 'utf8');
+  const current = parseJson(text, path) as PackageManifest;
+  const raised = found.filter(
+    ({ field, sibling, range }) => current[field]?.[sibling.name] === range,
+  );
+  if (raised.length === 0) return { raised, files: [] };
+
   await orRestore(
     files.map((file) => join(dir, file)),
     async () => {
-      const text = await readFile(path, 'utf8');
-      const next = structuredClone(manifest);
+      const next = structuredClone(current);
       for (const { field, sibling, to } of raised)
         next[field] = { ...next[field], [sibling.name]: to };
-      await writeFile(
-        path,
-        await rewriteJson(text, parseJson(text, path), next, path),
-      );
+      await writeFile(path, await rewriteJson(text, current, next, path));
       const install = ['install', '--no-audit', '--no-fund'];
       npmOutput(install, root);
       // npm drops the registry's copy of the sibling, which the old range
@@ -157,25 +178,63 @@ export const fixSiblings = async (cwd = '.'): Promise<SiblingsFix> => {
   return { raised, files: files.filter((file) => hasChange(dir, file)) };
 };
 
+/** The message of the commit that takes the raised ranges. */
+const commitMessage = (raised: readonly RaisedRange[]): string => {
+  const taken = new Set(raised.map((r) => `${r.sibling.name} ${r.version}`));
+  return `chore(deps): take ${[...taken].join(', ')}`;
+};
+
+/** The commands that commit a fix. */
+const commitCommands = ({ raised, files }: SiblingsFix): string[] => [
+  `  git add ${files.join(' ')}`,
+  `  git commit -m "${commitMessage(raised)}" ${files.join(' ')}`,
+];
+
 /**
- * What `check-siblings --fix` prints: each range raised, and how to commit
- * them, since a release refuses uncommitted changes.
+ * What `check-siblings --fix` prints: why it stopped, or each range raised
+ * and, unless they are about to be committed, how to commit them, since a
+ * release refuses uncommitted changes.
  *
  * @param fix - What changed.
+ * @param commit - Whether {@link commitFix} follows.
  * @returns The text, with no final newline.
  */
-export const formatFix = ({ raised, files }: SiblingsFix): string => {
+export const formatFix = (fix: SiblingsFix, commit = false): string => {
+  const { raised, files, stopped } = fix;
+  if (stopped !== undefined) return stopped;
   if (raised.length === 0) return 'No range to raise.';
-  const taken = new Set(raised.map((r) => `${r.sibling.name} ${r.version}`));
   return [
     ...raised.map((r) => `${r.field}: ${r.sibling.name} ${r.range} -> ${r.to}`),
-    ...(files.length === 0
+    ...(files.length === 0 || commit
       ? []
-      : [
-          '',
-          'Commit this before you release:',
-          `  git add ${files.join(' ')}`,
-          `  git commit -m "chore(deps): take ${[...taken].join(', ')}" ${files.join(' ')}`,
-        ]),
+      : ['', 'Commit this before you release:', ...commitCommands(fix)]),
   ].join('\n');
+};
+
+/**
+ * Commit what a fix changed, and only that: anything else, staged or not,
+ * stays as it was. Runs the repo's git hooks. Does nothing when there is
+ * nothing to commit.
+ *
+ * @param fix - What changed.
+ * @param cwd - The package directory; the current directory by default.
+ * @throws Error when git refuses, a hook included. The ranges stay raised.
+ */
+export const commitFix = (fix: SiblingsFix, cwd = process.cwd()): void => {
+  const { raised, files } = fix;
+  if (files.length === 0) return;
+  const git = (...args: string[]) =>
+    execFileSync('git', [...args, '--', ...files], { cwd, stdio: 'inherit' });
+  try {
+    git('add');
+    git('commit', '-m', commitMessage(raised));
+  } catch (error) {
+    throw new Error(
+      [
+        'The ranges are raised, but git did not commit them. Once it can:',
+        ...commitCommands(fix),
+      ].join('\n'),
+      { cause: error },
+    );
+  }
 };

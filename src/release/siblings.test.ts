@@ -25,7 +25,7 @@ describe('siblingProblems', () => {
     expect(
       siblingProblems({ name: 'sdk', [field]: { core: '^0.3.0' } }, [core]),
     ).toEqual([
-      `${field} has core ^0.3.0, which excludes 0.4.0, the version in this repo: release core first if it isn't out, then run \`npx repo-tools check-siblings --fix\` in this folder`,
+      `${field} has core ^0.3.0, which excludes 0.4.0, the version in this repo: release core first if it isn't out, then run \`npx --no repo-tools check-siblings --fix\` in this folder`,
     ]);
   });
 

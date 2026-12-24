@@ -1,41 +1,16 @@
 import { existsSync } from 'node:fs';
-import { readFile, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { git, gitRepoOf } from '../testing/gitRepo.ts';
-import { registryToken, usePrivateRegistry } from '../testing/registry.ts';
+import { git } from '../testing/gitRepo.ts';
 import { writeFiles } from '../testing/repoFiles.ts';
-import { useTempRepos } from '../testing/tempRepo.ts';
+import { useSiblingRepos } from '../testing/siblingRepo.ts';
 import { npmOutput } from '../util/npm.ts';
 import { fixSiblings, formatFix } from './fixSiblings.ts';
 
-const repo = useTempRepos();
-const serve = usePrivateRegistry();
-
-/** A repo whose registry has `core` 1.0.0 alone, and whose `core` and `sdk` are as given. */
-const setUp = async (
-  core: object,
-  sdk: object,
-  scripts: Record<string, string> = {},
-) => {
-  const root = await gitRepoOf(repo, {
-    'package.json': { private: true, workspaces: ['packages/*'], scripts },
-    'packages/core/package.json': { name: 'core', ...core },
-    'packages/sdk/package.json': { name: 'sdk', version: '1.0.0', ...sdk },
-    'core.tgz': 'not opened',
-  });
-  const host = await serve(join(root, 'core.tgz'), 'core');
-  await writeFiles(root, {
-    '.npmrc': `registry=http://${host}/\n//${host}/:_authToken=${registryToken}\n`,
-    // As `npm install` leaves it when the ranges take their siblings.
-    'package-lock.json': { lockfileVersion: 3, packages: {} },
-  });
-  const dir = join(root, 'packages/sdk');
-  const read = (file: string) => readFile(join(dir, file), 'utf8');
-  return { root, dir, read };
-};
+const setUp = useSiblingRepos();
 
 const lock = '../../package-lock.json';
 
@@ -123,8 +98,12 @@ describe('fixSiblings', () => {
       'package.json': '{"name":"sdk","dependencies":{"core":"^0.9.0"}}',
     });
     const before = [await read('package.json'), await read(lock)];
-    await expect(fixSiblings(dir)).rejects.toThrow(
-      /^The registry shows no core 1\.1\.0\.\nNothing was changed\. .*release it first\. .*wait/,
+    const fix = await fixSiblings(dir, {
+      wait: { write: () => undefined, interval: 1, tries: 1 },
+    });
+    expect(fix).toMatchObject({ raised: [], files: [] });
+    expect(formatFix(fix)).toMatch(
+      /^npm doesn't show core 1\.1\.0\.\nNothing was changed\. .*release it first\. .*sign in/,
     );
     expect([await read('package.json'), await read(lock)]).toEqual(before);
   });

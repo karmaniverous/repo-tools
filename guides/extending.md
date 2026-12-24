@@ -313,7 +313,7 @@ Follow [Adopting](https://github.com/karmaniverous/repo-tools#adopting), with th
 
 1. Install `@acme/my-tools` along with everything step 1 lists, `@karmaniverous/repo-tools` included. If it is on GitHub Packages, write the registry lines into the repo's `.npmrc` first, even if `my-tools` ships that file, and have the token they name in your shell: npm doesn't read `.env.local`.
 2. **Before the first sync**, set the root's `sync` script: `npm pkg set scripts.sync="my-tools sync"`. `verify` runs `npm run sync -- --check`, and `sync` keeps the value the repo gives it. Left out, `sync` writes `repo-tools sync`, which would take the organization's lines and files as differences.
-3. Run `npx my-tools sync` wherever the README says `npx repo-tools sync`.
+3. Run `npx --no my-tools sync` wherever the README says `npx --no repo-tools sync`.
 4. Where your layer doesn't ship its own version of a seeded config, import from `@acme/my-tools` what it wraps. For a release branch other than `main`, that is `.release-it.ts` in each package:
 
    ```ts
@@ -324,7 +324,7 @@ Follow [Adopting](https://github.com/karmaniverous/repo-tools#adopting), with th
 
    Then, unless your layer ships them, change `.github/workflows/ci.yml`: add the branch to the `push` branches and, if the installs need `READ_PACKAGES_TOKEN`, [pass it by name](https://github.com/karmaniverous/ci#what-cant-be-set-from-a-workflow) in place of `secrets: inherit`, which works only within `karmaniverous`. If the repo is to call your organization's own workflow, name that under `uses` instead. Change `lefthook.yml` as [above](#git-hooks).
 
-5. Run `npx my-tools sync --check`, then `npm run verify`.
+5. Run `npx --no my-tools sync --check`, then `npm run verify`.
 
 A seeded file or a `scriptDefaults` script that a repo already has is never changed. So a repo that already has a config the organization likes, or its own CI caller, keeps it by not deleting it in Adopting's step 3. It must have the seeded file's exact name, such as `eslint.config.ts` or `.github/workflows/ci.yml`: `sync` writes its own beside one with another name. A `.release-it.ts` must still use `createReleaseItConfig`.
 
