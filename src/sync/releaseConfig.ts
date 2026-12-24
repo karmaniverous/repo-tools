@@ -11,9 +11,9 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { isPublished } from '../detect/kinds.ts';
 import { readManifest } from '../detect/manifest.ts';
 import type { Detection } from '../detect/schema.ts';
+import { isReleaseSynced } from './folders.ts';
 
 const configName = '.release-it.ts';
 const factory = 'createReleaseItConfig';
@@ -47,7 +47,7 @@ const changelogProblem = (
  * @returns A message per problem; empty when there is none.
  */
 export const releaseConfigProblems = async (
-  { root, packages }: Detection,
+  { root, shape, packages }: Detection,
   ownChangelog = false,
 ): Promise<string[]> => {
   const problems = await Promise.all(
@@ -55,8 +55,7 @@ export const releaseConfigProblems = async (
       if (!pkg.releases) return [];
       const { dir } = pkg;
       const manifest = await readManifest(join(root, dir));
-      // The packages whose templates name the script.
-      const synced = dir === '.' || isPublished(pkg);
+      const synced = isReleaseSynced(shape, pkg);
       const at = dir === '.' ? '' : `${dir}/`;
       const path = join(root, dir, configName);
       const shared =

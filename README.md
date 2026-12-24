@@ -54,8 +54,7 @@ Nothing is declared. `repo-tools` reads the facts a repo already states:
   - `app`: private and built with Vite (a `vite.config.*` file or a `vite` dependency).
 - **`bin`**: a package that declares one gets the CLI checks, without a kind of its own.
 - **API**: a package has one to document unless it declares a `bin` and nothing to import (no `exports`, `main`, `module` or `types`). A repo gets a docs build when it publishes a package with an API.
-
-- **Releases.** A package makes releases when it is published or has a `release` script.
+- **Releases**: a package makes them when it is published or has a `release` script.
 
 A published service is both `library` and `service`; a private package with no Vite has no kinds.
 
@@ -151,7 +150,7 @@ A release's notes cover everything since the last regular release, so a regular 
 
 An app, for example, can make GitHub releases and publish nothing. release-it then does all of the above but step 3.
 
-- **In a repo that is one package**, a `release` script says that it makes releases. Set the package's `version` and `repository`, install `release-it`, `git-cliff` and `@dotenvx/dotenvx`, run `npm pkg set scripts.release=release-it`, then `npx --no repo-tools sync`: it writes `.release-it.ts`, `.env.local.template` and the release scripts, that one included. A private repo without a `release` script gets none of these.
+- **In a repo that is one package**, a `release` script says that it makes releases. Set the package's `version` and `repository`, install `release-it`, `git-cliff` and `@dotenvx/dotenvx`, run `npm pkg set scripts.release=release-it`, then `npx --no repo-tools sync`: it writes `.release-it.ts`, `.env.local.template` and the release scripts, that one included. It replaces the `.env.local.template` the repo has, so read the diff for anything of your own in it. A private repo without a `release` script gets none of these.
 - **In a repo with workspaces**, `sync` leaves a private package's release to you. Set its `version` and `repository`, and add `.release-it.ts` and the scripts `release`, `release:pre` and `changelog`, copied from a published package or from [`templates/package-library`](https://github.com/karmaniverous/repo-tools/tree/main/templates/package-library) (`{{packageRoot}}` is the way up to the repo root). A repo that publishes nothing also needs the `.env.local.template`, from [`templates/release`](https://github.com/karmaniverous/repo-tools/tree/main/templates/release), and the three tools.
 
 To attach files to the GitHub release, such as an installer, build them after the version is bumped:
@@ -159,12 +158,12 @@ To attach files to the GitHub release, such as an installer, build them after th
 ```ts
 export default createReleaseItConfig({
   cwd: import.meta.dirname,
-  overrides: {
-    github: { assets: ['out/make/**/*.exe'] },
-    hooks: { 'before:github:release': ['npm run make'] },
-  },
+  afterBump: ['npm run make'],
+  overrides: { github: { assets: ['out/make/**/*.exe'] } },
 });
 ```
+
+[`afterBump`](#after-the-bump) runs before anything is committed, tagged or pushed, so a build that fails stops the release with nothing to undo there.
 
 ### Before the first release
 

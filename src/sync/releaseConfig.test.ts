@@ -77,4 +77,21 @@ describe('releaseConfigProblems', () => {
     expect(await problems()).toEqual([]);
     expect(await problems('git-cliff')).toEqual([own]);
   });
+
+  it('asks for the changelog script of a private root that is a workspace of its own', async () => {
+    const root = await repo({
+      'package.json': {
+        name: 'r',
+        private: true,
+        workspaces: ['.'],
+        scripts: { release: 'release-it' },
+      },
+      '.release-it.ts': 'export default createReleaseItConfig();\n',
+    });
+    expect(await releaseConfigProblems(await detectRepo(root))).toEqual([
+      expect.stringMatching(
+        /^package\.json has a release script but no changelog/,
+      ),
+    ]);
+  });
 });
