@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 import { gitRepoOf } from '../testing/gitRepo.ts';
 import { useTempRepos } from '../testing/tempRepo.ts';
-import { checkSiblings, missingSiblings, siblingProblems } from './siblings.ts';
+import {
+  checkSiblings,
+  missingSiblings,
+  raisedRange,
+  siblingProblems,
+} from './siblings.ts';
 
 const repo = useTempRepos();
 
@@ -20,7 +25,7 @@ describe('siblingProblems', () => {
     expect(
       siblingProblems({ name: 'sdk', [field]: { core: '^0.3.0' } }, [core]),
     ).toEqual([
-      `${field} has core ^0.3.0, which excludes 0.4.0, the version in this repo: release core first if it isn't out, then raise the range (such as ^0.4.0)`,
+      `${field} has core ^0.3.0, which excludes 0.4.0, the version in this repo: release core first if it isn't out, then run \`npx repo-tools check-siblings --fix\` in this folder`,
     ]);
   });
 
@@ -97,6 +102,45 @@ describe('siblingProblems', () => {
     ).toEqual([
       'dependencies has bare file:../bare, which is a path only this repo can resolve; use a range',
     ]);
+  });
+
+  it('leaves a range that --fix cannot raise to a person', () => {
+    expect(
+      siblingProblems({ name: 'sdk', dependencies: { core: '^1.0.0' } }, [
+        core,
+      ]),
+    ).toEqual([
+      "dependencies has core ^1.0.0, which excludes 0.4.0, the version in this repo: release core first if it isn't out, then change the range by hand (such as ^0.4.0)",
+    ]);
+  });
+});
+
+describe('raisedRange', () => {
+  it.each([
+    ['^0.9.0', '0.10.0', '^0.10.0'],
+    ['~0.9.0', '0.10.0', '~0.10.0'],
+    ['0.9.0', '0.10.0', '0.10.0'],
+    [' ^0.9 ', '0.10.0', '^0.10.0'],
+    ['^0.1.0-4', '0.2.0-0', '^0.2.0-0'],
+    // Inside the range by number, but npm takes no prerelease for it.
+    ['^0.5.0', '0.5.1-0', '^0.5.1-0'],
+  ])('raises %j to take %s', (range, version, raised) => {
+    expect(raisedRange(range, version)).toBe(raised);
+  });
+
+  it.each([
+    ['one that takes it already', '^0.9.0', '0.9.5'],
+    ['one for a newer version', '^2.0.0', '1.4.0'],
+    ['one for the release of a prerelease', '^0.5.0', '0.5.0-1'],
+    ['one of several parts', '^0.8.0 || ^0.9.0', '0.10.0'],
+    ['one of several parts, unspaced', '^0.8.0||^0.9.0', '0.10.0'],
+    ['one with an upper limit', '>=0.8.0 <0.10.0', '0.10.0'],
+    ['a partial version', '0.9', '0.10.0'],
+    ['any version', '*', '0.5.0-1'],
+    ['no range at all', '^1x.0', '1.0.0'],
+    ['a sibling whose version is not one', '^0.9.0', '0.10'],
+  ])('leaves %s: %j for %s', (_name, range, version) => {
+    expect(raisedRange(range, version)).toBeUndefined();
   });
 });
 

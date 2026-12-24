@@ -11,6 +11,7 @@ import { Command } from '@commander-js/extra-typings';
 import { version as ownVersion } from '../../../package.json';
 import { packCheckRepo } from '../../pack/packCheck.ts';
 import { writeChangelog } from '../../release/changelog.ts';
+import { fixSiblings, formatFix } from '../../release/fixSiblings.ts';
 import { writePluginVersion } from '../../release/pluginVersion.ts';
 import { checkSiblings } from '../../release/siblings.ts';
 import type { ExtensionInput } from '../../sync/extension.ts';
@@ -105,14 +106,19 @@ export const createProgram = ({
   program
     .command('check-siblings')
     .description(
-      'Check that the package in the current directory accepts the version each workspace package it depends on has in this repo.',
+      'Check that the package in the current directory accepts the version each workspace package it depends on has in this repo; with --fix, raise the ranges that leave one out.',
+    )
+    .option(
+      '--fix',
+      'raise those ranges once the versions are published, and run npm install',
     )
     .option(
       '--requires <names...>',
       'workspace packages it must depend on, by name',
     )
-    .action(({ requires }) =>
+    .action(({ fix = false, requires }) =>
       guarded(async () => {
+        if (fix) process.stdout.write(`${formatFix(await fixSiblings())}\n`);
         const problems = await checkSiblings('.', requires);
         for (const problem of problems) process.stderr.write(`${problem}\n`);
         return problems.length === 0;

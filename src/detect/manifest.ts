@@ -1,7 +1,7 @@
 /**
  * Reads and validates the `package.json` fields `repo-tools` relies on
  * (`name`, `version`, `private`, `workspaces`, `bin`, `scripts`,
- * dependencies); reads the file system.
+ * `publishConfig`, dependencies); reads the file system.
  *
  * @module
  */
@@ -25,6 +25,7 @@ const packageManifestSchema = z.looseObject({
     .optional(),
   bin: z.union([z.string(), z.record(z.string(), z.string())]).optional(),
   scripts: z.record(z.string(), z.string()).optional(),
+  publishConfig: z.record(z.string(), z.unknown()).optional(),
   dependencies: dependencyMapSchema.optional(),
   devDependencies: dependencyMapSchema.optional(),
   optionalDependencies: dependencyMapSchema.optional(),

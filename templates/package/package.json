@@ -5,6 +5,7 @@
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build --if-present"
   },
   "scriptDefaults": {
+    "check-siblings": "repo-tools check-siblings",
     "test": "vitest run",
     "typecheck": "tsc"
   }
