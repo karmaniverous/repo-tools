@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { version } from '../../../package.json';
 import { awaitPublished } from '../../release/awaitPublished.ts';
 import { git, gitRepoOf } from '../../testing/gitRepo.ts';
+import { writeFiles } from '../../testing/repoFiles.ts';
 import { useTempRepos } from '../../testing/tempRepo.ts';
 import { createProgram, type ProgramOptions } from './program.ts';
 
@@ -213,6 +214,13 @@ describe('repo-tools program', () => {
     expect(out).toBe('devDependencies: core ^0.4.0 -> ^0.5.0\n');
     // Fails when the tree has a change left.
     git(root, 'diff', '--quiet', 'HEAD');
+
+    await writeFiles(sdk, {
+      'package.json': { name: 'sdk', devDependencies: { core: '^0.3.0' } },
+    });
+    const stopped = await run(['check-siblings', '--fix', '--commit'], sdk);
+    expect(stopped.out).toMatch(/already has a change/);
+    expect(process.exitCode).toBeUndefined();
   });
 
   it('check-siblings --fix ends without a failure when a version does not appear', async () => {

@@ -230,7 +230,10 @@ describe('fixSiblings', () => {
       const { root, dir, ask } = await committed();
       const mine = `${await readFile(join(root, file), 'utf8')}\n`;
       await writeFiles(root, { [file]: mine });
+      vi.mocked(awaitPublished).mockClear();
       const fix = await fixSiblings(dir, { commit: true });
+      // It says so at once, not after a wait.
+      expect(awaitPublished).not.toHaveBeenCalled();
       expect(formatFix(fix, true)).toMatch(
         /already has a change .*--commit\.$/,
       );
@@ -247,7 +250,7 @@ describe('fixSiblings', () => {
       const { dir, read } = await committed();
       const edited = JSON.stringify({
         ...(JSON.parse(await read('package.json')) as object),
-        description: 'mine',
+        version: '1.0.1',
       });
       vi.mocked(awaitPublished).mockImplementationOnce(async () => {
         await writeFiles(dir, { 'package.json': edited });
@@ -257,7 +260,7 @@ describe('fixSiblings', () => {
       expect(raised).toHaveLength(commit ? 0 : 1);
       expect(stopped === undefined).toBe(!commit);
       expect(JSON.parse(await read('package.json'))).toMatchObject({
-        description: 'mine',
+        version: '1.0.1',
         dependencies: { core: commit ? '^0.9.0' : '^1.0.0' },
       });
     },
