@@ -1,7 +1,7 @@
 /**
  * Formats a detection as the lines every `sync` and `--check` run prints:
- * the shape, then one line per package with its kinds, `bin` and template
- * status; pure.
+ * the shape, then one line per package with its kinds, `bin`,
+ * releases and template status; pure.
  *
  * @module
  */
@@ -13,9 +13,15 @@ const formatPackage = ({
   kinds,
   bin,
   template,
+  releases,
 }: DetectedPackage): string => {
   const label = name === undefined ? dir : `${dir} (${name})`;
-  const traits = [...kinds, ...(bin ? ['bin'] : [])];
+  const traits = [
+    ...kinds,
+    ...(bin ? ['bin'] : []),
+    // A library always does.
+    ...(releases && !kinds.includes('library') ? ['releases'] : []),
+  ];
   const described = traits.length > 0 ? traits.join(', ') : 'no kinds';
   return `  ${label}: ${described}${template ? '; template package, no synced files' : ''}`;
 };

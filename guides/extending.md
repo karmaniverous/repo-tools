@@ -210,7 +210,7 @@ To change a script that `repo-tools` names, list it in `replacesScripts` and giv
 { "scripts": { "release": "release-it", "release:pre": null } }
 ```
 
-Put it in the folders where `repo-tools` names the script. These two are in `root-library` and `package-library`; in `base`, repos that publish nothing would get `release` too. If you change `changelog`, `sync --check` no longer checks that a release's changelog comes from `repo-tools changelog`. Keep it writing `CHANGELOG.md`, because the release runs it.
+Put it in the folders where `repo-tools` names the script. For a published package, that is `root-library` or `package-library`; in `base`, repos that publish nothing would get `release` too. After version 0.4.2, `repo-tools` has the first one's in `root-release`, which a repo that is one private package with a `release` script gets as well. Yours still work in `root-library`, but only `root-release` reaches such a repo. If you change `changelog`, `sync --check` no longer checks that a release's changelog comes from `repo-tools changelog`. Keep it writing `CHANGELOG.md`, because the release runs it.
 
 Within a layer, name a script once for any one repo or package. `service/packages/service/package.json` counts with the package folders, since the service gets the scripts of both. Which of those folders a package gets depends on the repo, so `sync` checks this, before it writes anything, and `checkExtensions` doesn't.
 

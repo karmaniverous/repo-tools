@@ -1,0 +1,11 @@
+{
+  "extends": [
+    "@karmaniverous/repo-tools/tsconfig/base.json",
+    "@karmaniverous/repo-tools/tsconfig/app.json"
+  ],
+  "compilerOptions": {
+    "tsBuildInfoFile": "./.tsbuildinfo"
+  },
+  "exclude": ["coverage", "dist", "docs", "node_modules"],
+  "include": ["**/*", ".release-it.ts"]
+}

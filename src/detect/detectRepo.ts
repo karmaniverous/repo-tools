@@ -1,6 +1,6 @@
 /**
- * Detects a repo's shape and each package's kinds, `bin` and template
- * status from the `package.json` files and layout it already has; reads the
+ * Detects a repo's shape and each package's kinds, `bin`, template status
+ * and releases from the `package.json` files and layout it already has; reads the
  * file system.
  *
  * @module
@@ -8,7 +8,13 @@
 import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { detectKinds, hasApi, hasBin, isTemplatePackage } from './kinds.ts';
+import {
+  detectKinds,
+  hasApi,
+  hasBin,
+  isTemplatePackage,
+  makesReleases,
+} from './kinds.ts';
 import { readManifest, workspacePatterns } from './manifest.ts';
 import type { DetectedPackage, Detection } from './schema.ts';
 import { resolveWorkspaceDirs } from './workspaces.ts';
@@ -22,17 +28,20 @@ const detectPackage = async (
   const path = join(root, dir);
   const manifest = await readManifest(path);
   const files = await readdir(path);
+  const kinds = detectKinds({
+    dir,
+    manifest,
+    hasViteConfig: files.some((f) => viteConfigPattern.test(f)),
+  });
+  const template = isTemplatePackage(files);
   return {
     dir,
     name: manifest.name,
-    kinds: detectKinds({
-      dir,
-      manifest,
-      hasViteConfig: files.some((f) => viteConfigPattern.test(f)),
-    }),
+    kinds,
     bin: hasBin(manifest),
     api: hasApi(manifest),
-    template: isTemplatePackage(files),
+    template,
+    releases: makesReleases({ kinds, template, manifest }),
   };
 };
 

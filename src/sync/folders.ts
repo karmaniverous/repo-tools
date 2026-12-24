@@ -18,8 +18,8 @@ import {
 /**
  * The template folders under `templates/`, in composition order. Written at
  * the repo root: every repo, then its shape, then each kind, then one that
- * publishes an API, then a shape that publishes, and one that publishes an
- * API. Written in each workspace package: every package, then a published
+ * publishes an API, then one that makes releases, then a shape that does one
+ * of these. Written in each workspace package: every package, then a published
  * one, then one published with an API.
  */
 export const folderSchema = z.enum([
@@ -30,8 +30,11 @@ export const folderSchema = z.enum([
   'service',
   'app',
   'api',
+  'release',
   'root-library',
   'workspaces-library',
+  'root-release',
+  'root-app',
   'root-api',
   'workspaces-api',
   'package',
@@ -79,10 +82,24 @@ const isDocumented = (pkg: DetectedPackage): boolean =>
   isPublished(pkg) && pkg.api;
 
 /**
+ * Whether `sync` gives a package what it needs to release: a published one,
+ * or the one private package of a repo when it makes releases. How a private
+ * workspace package releases is its repo's own.
+ *
+ * @param shape - The repo's shape.
+ * @param pkg - The package.
+ * @returns `true` when its release files and scripts come from templates.
+ */
+export const isReleaseSynced = (shape: Shape, pkg: DetectedPackage): boolean =>
+  isPublished(pkg) || (shape === 'root' && pkg.releases);
+
+/**
  * The folders a repo's root gets: `base`, its shape's folder, the folder of
  * every kind some package has, `<shape>-library` when some package is
- * published, and `api` and `<shape>-api` when one is published with an API
- * to document. A template package contributes no kinds.
+ * published, `api` and `<shape>-api` when one is published with an API to
+ * document. A repo gets `release` when `sync` gives a package what it needs to
+ * release, and `root-release` too when it is one package; one that is an `app`
+ * gets `root-app`. A template package contributes nothing.
  *
  * @param detection - The repo's detection.
  * @returns The folders, in composition order.
@@ -95,6 +112,10 @@ export const foldersFor = ({ shape, packages }: Detection): Folder[] => {
     ...own.flatMap((p) => p.kinds),
     ...(own.some(isPublished) ? [`${shape}-library`] : []),
     ...(own.some(isDocumented) ? ['api', `${shape}-api`] : []),
+    ...(own.some((p) => isReleaseSynced(shape, p))
+      ? ['release', `${shape}-release`]
+      : []),
+    ...(own.some((p) => p.kinds.includes('app')) ? [`${shape}-app`] : []),
   ]);
   return folderOrder.filter((folder) => names.has(folder));
 };

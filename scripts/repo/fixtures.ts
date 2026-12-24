@@ -1,6 +1,7 @@
 /**
- * The two repos `verify:repo` proves the tarball on: a library alone, and a
- * repo with workspaces whose packages depend on each other. Pure.
+ * The repos `verify:repo` proves the tarball on: a library alone, a repo with
+ * workspaces whose packages depend on each other, and an app that makes
+ * releases but isn't on npm. Pure.
  *
  * @module
  */
@@ -108,4 +109,55 @@ export const workspacesRepo: RepoFiles = {
     'package.json': { name: 'web', private: true, type: 'module' },
     ...source('up'),
   }),
+};
+
+/**
+ * A private app built with Vite, which a `release` script says makes
+ * releases. Its page needs the DOM's types and Vite's.
+ */
+export const appRepo: RepoFiles = {
+  'package.json': {
+    ...shared,
+    name: 'gadget',
+    version: '1.0.0',
+    private: true,
+    scripts: { build: 'vite build', release: 'release-it' },
+  },
+  'README.md': '# gadget\n',
+  'index.html':
+    '<!doctype html>\n<title>gadget</title>\n<script type="module" src="/src/main.tsx"></script>\n',
+  'src/main.tsx': `/**
+ * The app's page.
+ *
+ * @module
+ */
+import { next } from './next';
+
+document.title = \`\${import.meta.env.MODE} \${String(next(1))}\`;
+`,
+  'src/next.ts': `/**
+ * Counts.
+ *
+ * @module
+ */
+
+/** The number after one. */
+export const next = (a: number): number => a + 1;
+`,
+  'src/next.test.ts': `import { expect, it } from 'vitest';
+
+import { next } from './next';
+
+it('counts', () => {
+  expect(next(1)).toBe(2);
+});
+`,
+  // Its test needs no page, so no jsdom.
+  'vitest.config.ts': `import { createVitestConfig } from '@karmaniverous/repo-tools/vitest';
+
+export default createVitestConfig({
+  root: import.meta.dirname,
+  test: { environment: 'node' },
+});
+`,
 };

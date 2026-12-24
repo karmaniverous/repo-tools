@@ -6,7 +6,7 @@ An organization with rules of its own can put a package of its own on top: see [
 
 ## Adopting
 
-1. Install `repo-tools` and the tools the repo uses (see [Presets](#presets)). Every repo needs the first line, and one that publishes a package needs both. The versions given are the newest that `repo-tools` accepts:
+1. Install `repo-tools` and the tools the repo uses (see [Presets](#presets)). Every repo needs the first line, and one that publishes a package needs both. A repo that [makes releases but publishes nothing](#a-package-that-isnt-on-npm) needs `@dotenvx/dotenvx`, `git-cliff` and `release-it` from the second. The versions given are the newest that `repo-tools` accepts:
 
    ```bash
    npm install --save-dev @karmaniverous/repo-tools @types/node@24 @vitest/coverage-v8 eslint knip lefthook prettier typescript@6 vitest
@@ -15,7 +15,7 @@ An organization with rules of its own can put a package of its own on top: see [
 
 2. In `package.json`, set `"prettier": "@karmaniverous/repo-tools/prettier"`, `repository`, and `engines.node`. Every package that is published needs the last two as well. Move the repo's own checks from `verify`, if it has one, to `verify:repo`, and what the root of a repo with workspaces tests itself from `test` to `test:root`.
 3. Delete what the presets and [`ci`](https://github.com/karmaniverous/ci) replace: the old ESLint, Prettier, Vitest, Rollup, knip, TypeDoc, release-it, git-cliff and Lefthook configs (a `release-it` key in `package.json` counts, and installing Lefthook writes an example `lefthook.yml`; delete those too), the plugins only they used, the `changelog` script, and the workflows that ran the tests or published the docs. A config `sync` finds in place it leaves as it is, so delete one to get the seeded version, then add back what is the repo's own.
-4. Run `npx --no repo-tools sync` (without `--no`, npx downloads an unrelated `repo-tools` when this one isn't installed) and read the diff: it replaces [whole files](#synced-files), and adds its own lines to the rest. It prints every `package.json` script it replaces, so check that nothing the old one ran is lost. Then run `git add --renormalize .`, since `.gitattributes` now sets every file's line endings.
+4. Run `npx --no repo-tools sync` (without `--no`, npx offers to download an unrelated `repo-tools` when this one isn't installed) and read the diff: it replaces [whole files](#synced-files), and adds its own lines to the rest. It prints every `package.json` script it replaces, so check that nothing the old one ran is lost. Then run `git add --renormalize .`, since `.gitattributes` now sets every file's line endings.
 5. Run `npm run verify` until it passes. Fix what it finds; an override goes in the repo's own config file. Expect new lint errors: what the old config only warned about, such as bad TSDoc syntax, now fails. A repo with workspaces needs [a little more](#a-repo-with-workspaces).
 6. In `.github/workflows/ci.yml`, list the commands CI runs (the first version runs `verify`, and builds the docs of a repo that publishes a package). Open a pull request, and follow [`ci`'s adoption steps](https://github.com/karmaniverous/ci#adopting) for its settings, the first secret scan and the required check.
 
@@ -36,7 +36,7 @@ To take a new version later, install it, run `npx --no repo-tools sync` and comm
 
 - In the root's `workspaces`, name the packages others depend on first, such as `["packages/core", "packages/*"]`: npm runs a script in the packages in that order, and a package's checks need the ones it imports to be built.
 - `docs` is a root script only: docs are built once, from the root. The seeded `typedoc.json` documents every package in `packages/`; if one is private, or only a command, name the others instead.
-- Give a package that isn't published but makes releases the `.release-it.ts` and [release scripts](#releasing) a published one gets.
+- Give a package that isn't published but makes releases [what a published one gets to release with](#a-package-that-isnt-on-npm).
 - In a package that can't work without another package of the repo, name that one in [`siblings`](#packages-that-need-each-other).
 - A package with a command and no `src/index.ts` leaves `entries` out of its `rollup.config.ts`.
 - Repo-wide scripts, such as an end-to-end test, stay at the root. Run them from `verify:repo`, or add them to CI's commands.
@@ -54,6 +54,7 @@ Nothing is declared. `repo-tools` reads the facts a repo already states:
   - `app`: private and built with Vite (a `vite.config.*` file or a `vite` dependency).
 - **`bin`**: a package that declares one gets the CLI checks, without a kind of its own.
 - **API**: a package has one to document unless it declares a `bin` and nothing to import (no `exports`, `main`, `module` or `types`). A repo gets a docs build when it publishes a package with an API.
+- **Releases**: a package makes them when it is published or has a `release` script.
 
 A published service is both `library` and `service`; a private package with no Vite has no kinds.
 
@@ -95,7 +96,7 @@ export default createVitestConfig({ root: import.meta.dirname });
 
 ESLint passes when all it finds is warnings, so set your own rules to `error`: `createEslintConfig` refuses `warn` in `rules`, but can't check a block you add after it.
 
-The Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds `eslint.config.ts` and each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's. `sync` also writes `tsdoc.json`, which defines TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them, whether or not the repo has TypeDoc. The seeded `tsconfig.json` extends `base.json` only: add the kind bases your packages need.
+The Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds `eslint.config.ts` and each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's. `sync` also writes `tsdoc.json`, which defines TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them, whether or not the repo has TypeDoc. The seeded `tsconfig.json` extends `base.json`, and `app.json` too in a repo that is one `app`: add the other kind bases your packages need. An app also adds the folders its build writes, beyond the `dist` they all exclude, to `exclude` there, to `ignores` in `eslint.config.ts`, and to `.gitignore` and `.prettierignore`.
 
 <a id="documented-properties"></a>TypeDoc fails when something exported has no comment, a property included, except one that no source declares, such as a value of a `z.enum`. A package with many such properties can put that off: add `@karmaniverous/repo-tools/typedoc/optional-properties.json` to `extends`, after the base, in the `typedoc.json` of the package itself, and take it out once they have comments. A property whose type is written out as a function still needs its comment. In a repo with workspaces, the root's `typedoc.json` needs it too when the docs cover only that one package.
 
@@ -116,7 +117,7 @@ The Vitest and knip presets expect a package's sources in `src/`. For sources el
 | `knip`, `sync` | over the repo | over the repo |  |
 | **`docs`** | TypeDoc, if published with [an API](#detection) | TypeDoc, if a package is |  |
 | `check-siblings` |  |  | [the versions of the repo's other packages it accepts](#packages-that-need-each-other) |
-| **`release`**, **`release:pre`**, `changelog` | if published |  | if published; `changelog` is **fixed** |
+| **`release`**, **`release:pre`**, `changelog` | if it [makes releases](#detection) |  | if published; `changelog` is **fixed** |
 
 In a repo with workspaces, `X:root` covers what is outside the packages, and `X` is `X:root` and then every package's `X`. The packages can be anywhere: `sync` has `lint:root` leave out each one outside `packages/` too. Two seeded files know only `packages/`: add the other packages to `exclude` in `tsconfig.json`, and those with an API to `entryPoints` in `typedoc.json`.
 
@@ -143,16 +144,35 @@ npm run changelog            # rewrite CHANGELOG.md without releasing
 
 A release's notes cover everything since the last regular release, so a regular release includes what its prereleases brought, and `CHANGELOG.md` then has one section for all of it. A release of a workspace package lists only the commits that touched the package; with none, it says so. Dependency updates (`chore(deps): …`) are listed under their own heading, Dependencies, and a breaking change shows the text of its `BREAKING CHANGE:` footer.
 
-`sync` writes these scripts, and `.release-it.ts`, in every published package. `sync --check` fails when the `.release-it.ts` of a package that is published, or has a `release` script, doesn't use `createReleaseItConfig()`, or when its `changelog` script doesn't run `repo-tools changelog`.
+`sync` writes these scripts, and `.release-it.ts`, in every published package, and in a repo that is one private package [with a `release` script](#a-package-that-isnt-on-npm). `sync --check` fails when the `.release-it.ts` of a package that is published, or has a `release` script, doesn't use `createReleaseItConfig()`, or when its `changelog` script doesn't run `repo-tools changelog`.
+
+### A package that isn't on npm
+
+An app, for example, can make GitHub releases and publish nothing. release-it then does all of the above but step 3.
+
+- **In a repo that is one package**, a `release` script says that it makes releases. Set the package's `version` and `repository`, install `release-it`, `git-cliff` and `@dotenvx/dotenvx`, run `npm pkg set scripts.release=release-it`, then `npx --no repo-tools sync`: it writes `.release-it.ts`, `.env.local.template` and the release scripts, that one included. It replaces the `.env.local.template` the repo has, so read the diff for anything of your own in it. A private repo without a `release` script gets none of these.
+- **In a repo with workspaces**, `sync` leaves a private package's release to you. Set its `version` and `repository`, and add `.release-it.ts` and the scripts `release`, `release:pre` and `changelog`, copied from a published package or from [`templates/package-library`](https://github.com/karmaniverous/repo-tools/tree/main/templates/package-library) (`{{packageRoot}}` is the way up to the repo root). A repo that publishes nothing also needs the `.env.local.template`, from [`templates/release`](https://github.com/karmaniverous/repo-tools/tree/main/templates/release), and the three tools.
+
+To attach files to the GitHub release, such as an installer, build them after the version is bumped:
+
+```ts
+export default createReleaseItConfig({
+  cwd: import.meta.dirname,
+  afterBump: ['npm run make'],
+  overrides: { github: { assets: ['out/make/**/*.exe'] } },
+});
+```
+
+[`afterBump`](#after-the-bump) runs before anything is committed, tagged or pushed, so a build that fails stops the release with nothing to undo there.
 
 ### Before the first release
 
+- **Node.** `release-it` asks for Node 24.15 or later, though everything else here runs on any Node 24. npm only warns when yours is older; `.nvmrc` gives you the newest 24.
 - **Older tags.** The changelog and the notes know only tags written `x.y.z`, or `<folder>/x.y.z` in a workspace package. Tags in another form, such as `v1.2.3` or `core-v1.2.3`, are not seen, so the first release's notes would cover the whole history. Add a tag in the new form to the commit of the last release first: `git tag core/1.2.3 'core-v1.2.3^{}'`, then `git push origin core/1.2.3`. That commit must be in the history of the branch you release from. The push runs the workflows as they were at that commit, not the new ones, so check that none of them publishes on such a tag.
 - **An existing `CHANGELOG.md`.** The first release rewrites the whole file from git, so keep an old one under another name. It gets a section for each regular release that has a tag in the new form, and one without falls into the next that has.
 - **A branch other than `main`.** Pass `branch: 'dev'` to `createReleaseItConfig()`. The shared branch-name hook refuses a commit on any long-lived branch but `main`, and the release commits on the branch, so the repo also needs [a branch policy of its own](https://github.com/karmaniverous/repo-tools/blob/main/guides/extending.md#git-hooks). Add the branch to the caller's `push` branches as well.
 - **Another registry.** Set `publishConfig.registry` in the package, such as `https://npm.pkg.github.com`. `release` puts `GITHUB_TOKEN` from `.env.local` in the environment, so the repo's `.npmrc` can sign in with it: `//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}`. GitHub Packages takes only a classic personal access token, here one that can write packages and make releases (`write:packages` and `repo`).
 - **A private repo.** git-cliff asks GitHub about the commits, so it needs the token too. `release` gives it; for the changelog alone, run `npx @dotenvx/dotenvx run -f ../../.env.local -- npm run changelog` in the package (`-f .env.local` in a repo that is one package).
-- **A package that isn't published.** `sync` gives it nothing to release with. Set its `repository`, and add `.release-it.ts` and the scripts `release`, `release:pre` and `changelog`, copied from a published package or from [`templates/package-library`](https://github.com/karmaniverous/repo-tools/tree/main/templates/package-library) (`{{packageRoot}}` is the way up to the repo root). A repo that publishes nothing also needs the `.env.local.template`, from `templates/library`, and `release-it`, `git-cliff` and `@dotenvx/dotenvx`.
 - **Options** that the preset has none for go in `overrides`, by section (`git`, `github`, `npm`, `hooks`), as release-it documents them; any other name is an error. A hook you give replaces the generated one, so repeat what it ran.
 
 ### After the bump
@@ -222,9 +242,12 @@ The templates are real files under [`templates/`](https://github.com/karmanivero
 | `root`, `workspaces` | repos of that shape |
 | `library`, `service`, `app` | repos where some package has that kind |
 | `api` | repos that publish a package with [an API](#detection) |
+| `release` | repos that publish a package, or are one package that [makes releases](#detection) |
 | `root-library` | repos that are one published package |
 | `workspaces-library` | repos with workspaces that publish a package |
-| `root-api`, `workspaces-api` | the same two, when a published package has an API |
+| `root-release` | repos that are one package that makes releases, published or not |
+| `root-app` | repos that are one `app` |
+| `root-api`, `workspaces-api` | repos of that shape that publish a package with an API |
 | `package` | every package of a repo with workspaces |
 | `package-library` | every published package of a repo with workspaces |
 | `package-api` | those of them with an API |

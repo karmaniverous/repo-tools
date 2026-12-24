@@ -113,7 +113,7 @@ describe('discoverTemplates', () => {
   ])('fails on %s', async (_name, path) => {
     const root = await repo({ [path]: '' });
     await expect(discoverTemplates([testLayer(root)])).rejects.toThrow(
-      /a template must sit in one of the folders base, root, workspaces, library, service, app, api, root-library, workspaces-library, root-api, workspaces-api, package, package-library, package-api$/,
+      /a template must sit in one of the folders base, root, workspaces, library, service, app, api, release, root-library, workspaces-library, root-release, root-app, root-api, workspaces-api, package, package-library, package-api$/,
     );
   });
 

@@ -105,7 +105,7 @@ describe('the shipped templates', () => {
   });
 
   it.each([
-    ['root-library', 'package.json', '.env.local'],
+    ['root-release', 'package.json', '.env.local'],
     ['package-library', '<package>/package.json', '{{packageRoot}}/.env.local'],
   ])(
     'release a %s from the root’s .env.local, release:pre ending in a flag that takes no value',

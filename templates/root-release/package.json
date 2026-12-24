@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "release": "dotenvx run -f .env.local -- release-it",
+    "release:pre": "dotenvx run -f .env.local -- release-it --github.preRelease --preRelease --no-git.requireBranch"
+  },
+  "scriptDefaults": {
+    "changelog": "repo-tools changelog"
+  }
+}

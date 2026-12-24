@@ -14,6 +14,7 @@ const detection: SyncReport['detection'] = {
       bin: false,
       api: true,
       template: false,
+      releases: false,
     },
   ],
 };

@@ -16,6 +16,16 @@ describe('formatDetection', () => {
             bin: true,
             api: true,
             template: false,
+            releases: true,
+          },
+          {
+            dir: 'packages/web',
+            name: 'web',
+            kinds: ['app'],
+            bin: false,
+            api: true,
+            template: false,
+            releases: true,
           },
           {
             dir: 'packages/template',
@@ -23,6 +33,7 @@ describe('formatDetection', () => {
             bin: false,
             api: true,
             template: true,
+            releases: false,
           },
         ],
       }),
@@ -30,6 +41,7 @@ describe('formatDetection', () => {
       [
         'shape: workspaces',
         '  packages/service (svc): library, service, bin',
+        '  packages/web (web): app, releases',
         '  packages/template: no kinds; template package, no synced files',
       ].join('\n'),
     );

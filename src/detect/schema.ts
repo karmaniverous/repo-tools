@@ -1,7 +1,7 @@
 /**
  * Zod schemas for what detection reports: the repo's shape, and each
- * package's directory, name, additive kinds, whether it ships a `bin` and
- * whether it is a template package.
+ * package's directory, name, additive kinds, whether it ships a `bin`,
+ * whether it is a template package and whether it makes releases.
  *
  * @module
  */
@@ -33,6 +33,8 @@ export const detectedPackageSchema = z.object({
   api: z.boolean(),
   /** Whether it is a template package: undotted `gitignore`, `npmrc` or `nvmrc` beside its `package.json`; it gets no synced files. */
   template: z.boolean(),
+  /** Whether it makes releases: it is published, or has a `release` script. */
+  releases: z.boolean(),
 });
 
 /** One detected package. */

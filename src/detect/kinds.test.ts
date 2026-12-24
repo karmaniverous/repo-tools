@@ -6,6 +6,7 @@ import {
   hasBin,
   isPublished,
   isTemplatePackage,
+  makesReleases,
   type PackageFacts,
 } from './kinds.ts';
 
@@ -118,5 +119,34 @@ describe('isPublished', () => {
     [[], false, false],
   ] as const)('kinds %j, template %s: %s', (kinds, template, expected) => {
     expect(isPublished({ kinds, template })).toBe(expected);
+  });
+});
+
+describe('makesReleases', () => {
+  const releases = { scripts: { release: 'release-it' } };
+  it.each<[string, Parameters<typeof makesReleases>[0], boolean]>([
+    ['published', { kinds: ['library'], template: false, manifest: {} }, true],
+    ['private', { kinds: ['app'], template: false, manifest: {} }, false],
+    [
+      'private, with a release script',
+      { kinds: ['app'], template: false, manifest: releases },
+      true,
+    ],
+    [
+      'private, with only other scripts',
+      {
+        kinds: [],
+        template: false,
+        manifest: { scripts: { 'release:x': '' } },
+      },
+      false,
+    ],
+    [
+      'a template with a release script',
+      { kinds: ['library'], template: true, manifest: releases },
+      false,
+    ],
+  ])('%s: %s', (_name, facts, expected) => {
+    expect(makesReleases(facts)).toBe(expected);
   });
 });

@@ -11,9 +11,9 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { isPublished } from '../detect/kinds.ts';
 import { readManifest } from '../detect/manifest.ts';
 import type { Detection } from '../detect/schema.ts';
+import { isReleaseSynced } from './folders.ts';
 
 const configName = '.release-it.ts';
 const factory = 'createReleaseItConfig';
@@ -21,18 +21,18 @@ const factory = 'createReleaseItConfig';
 /** `repo-tools changelog`, installed or run from its own source. */
 const changelogCommand = /\brepo-tools\b.* changelog(\s|$)/;
 
-/** What is wrong with a package's `changelog` script. A missing one is sync's to write in a published package. */
+/** What is wrong with a package's `changelog` script. A missing one is reported unless `sync` writes it. */
 const changelogProblem = (
   changelog: string | undefined,
-  published: boolean,
+  synced: boolean,
 ): string | undefined => {
   if (changelog === undefined)
-    return published
+    return synced
       ? undefined
       : 'has a release script but no changelog script, which the release runs; add "changelog": "repo-tools changelog"';
   return changelogCommand.test(changelog)
     ? undefined
-    : published
+    : synced
       ? 'has a changelog script of its own; delete it, and sync writes the one releases need'
       : 'has a changelog script of its own; make it "repo-tools changelog", which releases need';
 };
@@ -47,23 +47,22 @@ const changelogProblem = (
  * @returns A message per problem; empty when there is none.
  */
 export const releaseConfigProblems = async (
-  { root, packages }: Detection,
+  { root, shape, packages }: Detection,
   ownChangelog = false,
 ): Promise<string[]> => {
   const problems = await Promise.all(
     packages.map(async (pkg) => {
-      const { dir, template } = pkg;
-      const published = isPublished(pkg);
+      if (!pkg.releases) return [];
+      const { dir } = pkg;
       const manifest = await readManifest(join(root, dir));
-      if (template || !(published || manifest.scripts?.release !== undefined))
-        return [];
+      const synced = isReleaseSynced(shape, pkg);
       const at = dir === '.' ? '' : `${dir}/`;
       const path = join(root, dir, configName);
       const shared =
         existsSync(path) && (await readFile(path, 'utf8')).includes(factory);
       const changelog = ownChangelog
         ? undefined
-        : changelogProblem(manifest.scripts?.changelog, published);
+        : changelogProblem(manifest.scripts?.changelog, synced);
       return [
         ...(shared
           ? []
