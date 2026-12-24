@@ -163,6 +163,21 @@ describe('fixSiblings', () => {
     expect([await read('package.json'), await read(lock)]).toEqual(before);
   });
 
+  it('asks for no commit when the fix only undoes a change', async () => {
+    const { root, dir, read } = await setUp(
+      { version: '1.0.0' },
+      { dependencies: { core: '^0.9.0' } },
+    );
+    await fixSiblings(dir);
+    git(root, 'add', '.');
+    git(root, 'commit', '-m', 'x');
+    const lowered = (await read('package.json')).replace('^1.0.0', '^0.9.0');
+    await writeFiles(dir, { 'package.json': lowered });
+    expect(formatFix(await fixSiblings(dir))).toBe(
+      'dependencies: core ^0.9.0 -> ^1.0.0',
+    );
+  });
+
   it('names no lockfile that git ignores', async () => {
     const { root, dir } = await setUp(
       { version: '1.0.0' },
@@ -176,6 +191,7 @@ describe('fixSiblings', () => {
     const sdk = { dependencies: { core: '^0.9.0' } };
     const made = await setUp({ version: '1.0.0' }, sdk);
     await rm(join(made.dir, lock));
+    git(made.root, 'config', 'status.showUntrackedFiles', 'no');
     const fix = await fixSiblings(made.dir);
     expect(fix.files).toEqual(['package.json', lock]);
 

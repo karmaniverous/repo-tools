@@ -79,10 +79,14 @@ const requirePublished = (
 
 /** Whether git has a change to a file to commit: not when it is missing or ignored. */
 const hasChange = (dir: string, file: string): boolean =>
-  execFileSync('git', ['status', '--porcelain', '--', file], {
-    cwd: dir,
-    encoding: 'utf8',
-  }) !== '';
+  execFileSync(
+    'git',
+    ['status', '--porcelain', '--untracked-files=normal', '--', file],
+    {
+      cwd: dir,
+      encoding: 'utf8',
+    },
+  ) !== '';
 
 /** Run `change`, putting the files back as they were, or removing the ones that weren't there, if it fails. */
 const orRestore = async (
@@ -165,9 +169,13 @@ export const formatFix = ({ raised, files }: SiblingsFix): string => {
   const taken = new Set(raised.map((r) => `${r.sibling.name} ${r.version}`));
   return [
     ...raised.map((r) => `${r.field}: ${r.sibling.name} ${r.range} -> ${r.to}`),
-    '',
-    'Commit this before you release:',
-    `  git add ${files.join(' ')}`,
-    `  git commit -m "chore(deps): take ${[...taken].join(', ')}" ${files.join(' ')}`,
+    ...(files.length === 0
+      ? []
+      : [
+          '',
+          'Commit this before you release:',
+          `  git add ${files.join(' ')}`,
+          `  git commit -m "chore(deps): take ${[...taken].join(', ')}" ${files.join(' ')}`,
+        ]),
   ].join('\n');
 };
