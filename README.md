@@ -15,7 +15,7 @@ An organization with rules of its own can put a package of its own on top: see [
 
 2. In `package.json`, set `"prettier": "@karmaniverous/repo-tools/prettier"`, `repository`, and `engines.node`. Every package that is published needs the last two as well. Move the repo's own checks from `verify`, if it has one, to `verify:repo`, and what the root of a repo with workspaces tests itself from `test` to `test:root`.
 3. Delete what the presets and [`ci`](https://github.com/karmaniverous/ci) replace: the old ESLint, Prettier, Vitest, Rollup, knip, TypeDoc, release-it, git-cliff and Lefthook configs (a `release-it` key in `package.json` counts, and installing Lefthook writes an example `lefthook.yml`; delete those too), the plugins only they used, the `changelog` script, and the workflows that ran the tests or published the docs. A config `sync` finds in place it leaves as it is, so delete one to get the seeded version, then add back what is the repo's own.
-4. Run `npx repo-tools sync` and read the diff: it replaces [whole files](#synced-files), and adds its own lines to the rest. It prints every `package.json` script it replaces, so check that nothing the old one ran is lost. Then run `git add --renormalize .`, since `.gitattributes` now sets every file's line endings.
+4. Run `npx --no repo-tools sync` (without `--no`, npx downloads an unrelated `repo-tools` when this one isn't installed) and read the diff: it replaces [whole files](#synced-files), and adds its own lines to the rest. It prints every `package.json` script it replaces, so check that nothing the old one ran is lost. Then run `git add --renormalize .`, since `.gitattributes` now sets every file's line endings.
 5. Run `npm run verify` until it passes. Fix what it finds; an override goes in the repo's own config file. Expect new lint errors: what the old config only warned about, such as bad TSDoc syntax, now fails. A repo with workspaces needs [a little more](#a-repo-with-workspaces).
 6. In `.github/workflows/ci.yml`, list the commands CI runs (the first version runs `verify`, and builds the docs of a repo that publishes a package). Open a pull request, and follow [`ci`'s adoption steps](https://github.com/karmaniverous/ci#adopting) for its settings, the first secret scan and the required check.
 
@@ -28,7 +28,7 @@ What `sync` adds sits beside what the repo had, so look for these in steps 4 and
 - **Tests**: Vitest's globals are off, so a test imports `describe`, `it` and `expect` from `vitest`.
 - **JavaScript**: `tsc` leaves it alone, since `allowJs` and `checkJs` are off.
 
-To take a new version later, install it, run `npx repo-tools sync` and commit both together: `sync --check` fails until the synced files match the installed version.
+To take a new version later, install it, run `npx --no repo-tools sync` and commit both together: `sync --check` fails until the synced files match the installed version.
 
 ### A repo with workspaces
 
@@ -151,7 +151,7 @@ A release's notes cover everything since the last regular release, so a regular 
 - **An existing `CHANGELOG.md`.** The first release rewrites the whole file from git, so keep an old one under another name. It gets a section for each regular release that has a tag in the new form, and one without falls into the next that has.
 - **A branch other than `main`.** Pass `branch: 'dev'` to `createReleaseItConfig()`. The shared branch-name hook refuses a commit on any long-lived branch but `main`, and the release commits on the branch, so the repo also needs [a branch policy of its own](https://github.com/karmaniverous/repo-tools/blob/main/guides/extending.md#git-hooks). Add the branch to the caller's `push` branches as well.
 - **Another registry.** Set `publishConfig.registry` in the package, such as `https://npm.pkg.github.com`. `release` puts `GITHUB_TOKEN` from `.env.local` in the environment, so the repo's `.npmrc` can sign in with it: `//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}`. GitHub Packages takes only a classic personal access token, here one that can write packages and make releases (`write:packages` and `repo`).
-- **A private repo.** git-cliff asks GitHub about the commits, so it needs the token too. `release` gives it; for the changelog alone, run `npx dotenvx run -f ../../.env.local -- npm run changelog` in the package (`-f .env.local` in a repo that is one package).
+- **A private repo.** git-cliff asks GitHub about the commits, so it needs the token too. `release` gives it; for the changelog alone, run `npx @dotenvx/dotenvx run -f ../../.env.local -- npm run changelog` in the package (`-f .env.local` in a repo that is one package).
 - **A package that isn't published.** `sync` gives it nothing to release with. Set its `repository`, and add `.release-it.ts` and the scripts `release`, `release:pre` and `changelog`, copied from a published package or from [`templates/package-library`](https://github.com/karmaniverous/repo-tools/tree/main/templates/package-library) (`{{packageRoot}}` is the way up to the repo root). A repo that publishes nothing also needs the `.env.local.template`, from `templates/library`, and `release-it`, `git-cliff` and `@dotenvx/dotenvx`.
 - **Options** that the preset has none for go in `overrides`, by section (`git`, `github`, `npm`, `hooks`), as release-it documents them; any other name is an error. A hook you give replaces the generated one, so repeat what it ran.
 
@@ -183,7 +183,7 @@ npm run check-siblings -- --fix --commit   # raises and commits them
 - npm can take several minutes to show a new release, so `--fix` looks for it for about 10 minutes. You can stop it with Ctrl+C: until it finds every version, it changes nothing. A package that isn't released yet has to be released first, and a restricted one needs you to sign in to npm. A private package isn't looked for.
 - `--commit` commits only those two files, with the message `chore(deps): take <package> <version>`, and leaves everything else as it was. It runs the repo's git hooks and doesn't push. If one of the two files already has a change of yours, it stops before it changes anything. If git refuses the commit, because a hook fails for example, the ranges stay raised, it exits with 1, and it prints the commands to run.
 - When `--fix` can't raise a range, it says why and exits with 0, so that npm prints no error block under it. `check-siblings` on its own still fails, and so does the release.
-- A package is looked for on the registry that `npm publish` sends it to. If that registry wants a token that only `.env.local` has, run `npx dotenvx run -f ../../.env.local -- npx repo-tools check-siblings --fix`.
+- A package is looked for on the registry that `npm publish` sends it to. If that registry wants a token that only `.env.local` has, run `npx @dotenvx/dotenvx run -f ../../.env.local -- npx --no repo-tools check-siblings --fix`.
 - It raises `^x`, `~x` and an exact version. Any other form, such as `^0.8.0 || ^0.9.0`, is left to you, and so is a range for a newer version than the repo has, since your checkout may be behind.
 
 The check covers only the ranges a package has. To stop a release of a package that doesn't list another package of the repo at all, name that one in `siblings`:
@@ -293,7 +293,7 @@ An entry point is loaded once for each file a consumer can reach: the one its `i
 
 `packCheckRepo(root)` does the same from code.
 
-The scratch consumer gets the registries and sign-in settings of the root `.npmrc`, so a package can depend on a private one, or on one from another registry. A line that names an environment variable you haven't set is left out, and your user-level npm config (`~/.npmrc`) then applies; if that has no token either, the check fails with a 401 or 404. For a token in `.env.local`, run `npx dotenvx run -f .env.local -- npx repo-tools pack-check`. [`ci`'s guide](https://github.com/karmaniverous/ci/blob/main/guides/actions.md#private-packages) covers workflows.
+The scratch consumer gets the registries and sign-in settings of the root `.npmrc`, so a package can depend on a private one, or on one from another registry. A line that names an environment variable you haven't set is left out, and your user-level npm config (`~/.npmrc`) then applies; if that has no token either, the check fails with a 401 or 404. For a token in `.env.local`, run `npx @dotenvx/dotenvx run -f .env.local -- npx --no repo-tools pack-check`. [`ci`'s guide](https://github.com/karmaniverous/ci/blob/main/guides/actions.md#private-packages) covers workflows.
 
 ## Development
 

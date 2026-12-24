@@ -78,7 +78,7 @@ describe('createReleaseItConfig', () => {
       afterBump: ['npm run openapi'],
     });
     expect(config.hooks?.['after:bump']).toEqual([
-      'npx repo-tools plugin-version',
+      'npx --no repo-tools plugin-version',
       'npm run openapi',
       'npm run --no-workspaces build',
       'npm run --no-workspaces changelog -- --tag ${version}',
@@ -166,7 +166,7 @@ describe('createReleaseItConfig', () => {
       'git switch ${branchName}',
     ]);
     expect(config.hooks?.['after:init']).toEqual([
-      'npx repo-tools check-siblings',
+      'npx --no repo-tools check-siblings',
       'npm run --no-workspaces verify',
     ]);
     expect(config.hooks?.['after:bump']).toEqual([
@@ -237,7 +237,7 @@ describe('createReleaseItConfig', () => {
       siblings: ['@acme/core', 'sdk'],
     });
     expect(config.hooks?.['after:init']).toEqual([
-      'npx repo-tools check-siblings --requires "@acme/core" "sdk"',
+      'npx --no repo-tools check-siblings --requires "@acme/core" "sdk"',
       'npm run --no-workspaces verify',
     ]);
   });

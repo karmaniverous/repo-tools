@@ -121,13 +121,13 @@ export const createReleaseItConfig = async (
     hooks: {
       'after:init': [
         ...(workspace || siblings.length > 0
-          ? [['npx repo-tools check-siblings', ...required].join(' ')]
+          ? [['npx --no repo-tools check-siblings', ...required].join(' ')]
           : []),
         `${npmRun} verify`,
       ],
       'after:bump': [
         ...(existsSync(join(dir, pluginManifest))
-          ? ['npx repo-tools plugin-version']
+          ? ['npx --no repo-tools plugin-version']
           : []),
         ...afterBump,
         // The build verify made carries the old version, if it carries one.

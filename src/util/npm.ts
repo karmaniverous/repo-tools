@@ -48,7 +48,7 @@ export const npmCli = (): string => {
   ).find((c) => existsSync(c));
   if (found === undefined)
     throw new Error(
-      'Cannot find npm: run repo-tools through npm (npx repo-tools)',
+      'Cannot find npm: run repo-tools through npm (npx --no repo-tools)',
     );
   return found;
 };
