@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.1] - 2026-12-24
+
+### 🚀 Features
+
+- Check-siblings --fix raises the ranges and updates the lockfile
+
+### 🐛 Bug Fixes
+
+- Ask the registry npm publishes to, and survive a bad range
+- Print commit commands that take a new or ignored lockfile
+- Print no commit command when there is nothing to commit
+
+### 🧪 Testing
+
+- Leave a sibling with no version alone
+
+### ⚙️ Chores
+
+- [**breaking**] Require Node 24
+
+Node 22 is no longer supported.
+
+
+
 ## [0.4.0] - 2026-12-23
 
 ### 🚀 Features
