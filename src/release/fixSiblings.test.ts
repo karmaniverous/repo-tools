@@ -160,11 +160,13 @@ describe('fixSiblings', () => {
     expect([await read('package.json'), await read(lock)]).toEqual(before);
   });
 
-  it('does nothing when there is no range to raise', async () => {
-    const { dir, read } = await setUp(
-      { version: '1.0.0' },
-      { dependencies: { core: '^2.0.0' } },
-    );
+  it.each([
+    ['a range for a newer version', { version: '1.0.0' }],
+    ['a sibling with no version', {}],
+  ])('leaves %s alone', async (_name, core) => {
+    const { dir, read } = await setUp(core, {
+      dependencies: { core: '^2.0.0' },
+    });
     const before = await read('package.json');
     expect(formatFix(await fixSiblings(dir))).toBe('No range to raise.');
     expect(await read('package.json')).toBe(before);
