@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.2] - 2026-12-24
+
+### 🚀 Features
+
+- Check-siblings --fix waits for npm, and explained failures stay clean
+- Check-siblings --fix --commit commits what it raised
+
+### 🐛 Bug Fixes
+
+- End quietly on Ctrl+C while waiting for npm
+- Hear a Ctrl+C during the first look at npm, and say how to finish
+- Npx never downloads another package named repo-tools or dotenvx
+
+### 🧪 Testing
+
+- Cover what mutants of --commit survived
+- Split the tests of --fix from those of --commit
+
 ## [0.4.1] - 2026-12-24
 
 ### 🚀 Features
