@@ -60,4 +60,21 @@ describe('releaseConfigProblems', () => {
     expect(await releaseConfigProblems(detection)).toEqual(problems);
     expect(await releaseConfigProblems(detection, true)).toEqual([]);
   });
+
+  it('leaves the changelog script of a private repo that is one package to sync', async () => {
+    const problems = async (changelog?: string) =>
+      releaseConfigProblems(
+        await detectRepo(
+          await repo({
+            'package.json': {
+              private: true,
+              scripts: { release: 'release-it', changelog },
+            },
+            '.release-it.ts': 'export default createReleaseItConfig();\n',
+          }),
+        ),
+      );
+    expect(await problems()).toEqual([]);
+    expect(await problems('git-cliff')).toEqual([own]);
+  });
 });
