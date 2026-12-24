@@ -96,24 +96,31 @@ export interface PublishedVersion {
   name: string;
   /** The version. */
   version: string;
-  /** The registry it is published to; where the npm config in `cwd` looks for the package when absent. */
-  registry?: string;
+  /** Its `publishConfig`, which may name the registry it is published to. */
+  publishConfig?: Readonly<Record<string, unknown>>;
 }
 
 /**
- * Whether a registry has a version of a package. Asks it anew rather than
- * npm's cache, as `npm view` does.
+ * Whether the registry a package is published to has a version of it. Finds
+ * the registry as `npm publish` does: the package's scope in `publishConfig`,
+ * the scope in the npm config, then `registry` in either. Asks it anew rather
+ * than npm's cache, as `npm view` does.
  *
- * @param published - The version, and its registry.
+ * @param published - The version, and the package's `publishConfig`.
  * @param cwd - The directory whose npm config signs in.
- * @returns `false` when the registry says it has no such version.
+ * @returns `false` when the registry says it has no such version, or none that this sign-in may see.
  * @throws Error when it gives no answer: it can't be reached, or refuses the sign-in.
  */
 export const npmHasVersion = (
-  { name, version, registry }: PublishedVersion,
+  { name, version, publishConfig = {} }: PublishedVersion,
   cwd: string,
 ): boolean => {
-  const scope = name.startsWith('@') ? `${name.split('/')[0]}:` : '';
+  const flags = ['registry', `${name.split('/')[0]}:registry`].flatMap(
+    (key) => {
+      const registry = publishConfig[key];
+      return typeof registry === 'string' ? [`--${key}=${registry}`] : [];
+    },
+  );
   const {
     error: unspawned,
     status,
@@ -121,21 +128,14 @@ export const npmHasVersion = (
     stderr,
   } = spawnSync(
     process.execPath,
-    [
-      npmCli(),
-      'view',
-      `${name}@${version}`,
-      'version',
-      '--json',
-      ...(registry === undefined ? [] : [`--${scope}registry=${registry}`]),
-    ],
+    [npmCli(), 'view', `${name}@${version}`, 'version', '--json', ...flags],
     { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   );
   if (unspawned !== undefined) throw unspawned;
-  if (status === 0) return stdout.trim() !== '';
+  if (status === 0) return true;
   const error = npmErrorOf(stdout);
   if (error?.code === 'E404') return false;
   throw new Error(
-    `Cannot ask ${registry ?? 'npm'} for ${name} ${version}: ${error?.summary ?? stderr.trim()}`,
+    `Cannot ask the registry for ${name} ${version}: ${error?.summary ?? stderr.trim()}`,
   );
 };

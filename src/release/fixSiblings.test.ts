@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -123,7 +123,7 @@ describe('fixSiblings', () => {
     });
     const before = [await read('package.json'), await read(lock)];
     await expect(fixSiblings(dir)).rejects.toThrow(
-      /^core 1\.1\.0 is not on npm\.\nNothing was changed\. .*release it first\. .*wait/,
+      /^The registry shows no core 1\.1\.0\.\nNothing was changed\. .*release it first\. .*wait/,
     );
     expect([await read('package.json'), await read(lock)]).toEqual(before);
   });
@@ -136,7 +136,7 @@ describe('fixSiblings', () => {
     );
     await writeFiles(join(dir, '../..'), { '.npmrc': 'fetch-retries=0\n' });
     await expect(fixSiblings(dir)).rejects.toThrow(
-      `Cannot ask ${registry} for core 1.0.0`,
+      /^Cannot ask the registry for core 1\.0\.0: .*127\.0\.0\.1:1/,
     );
   });
 
@@ -156,8 +156,24 @@ describe('fixSiblings', () => {
       { prepare: 'exit 1' },
     );
     const before = [await read('package.json'), await read(lock)];
-    await expect(fixSiblings(dir)).rejects.toThrow();
+    await expect(fixSiblings(dir)).rejects.toThrow(
+      /\nNothing was changed: package\.json and package-lock\.json are as they were\.$/,
+    );
     expect([await read('package.json'), await read(lock)]).toEqual(before);
+  });
+
+  it('names a lockfile it makes, and removes it when npm install fails', async () => {
+    const sdk = { dependencies: { core: '^0.9.0' } };
+    const made = await setUp({ version: '1.0.0' }, sdk);
+    await rm(join(made.dir, lock));
+    expect((await fixSiblings(made.dir)).files).toEqual(['package.json', lock]);
+
+    const failed = await setUp({ version: '1.0.0' }, sdk, {
+      prepare: 'exit 1',
+    });
+    await rm(join(failed.dir, lock));
+    await expect(fixSiblings(failed.dir)).rejects.toThrow();
+    expect(existsSync(join(failed.dir, lock))).toBe(false);
   });
 
   it.each([

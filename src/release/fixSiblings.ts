@@ -7,11 +7,12 @@
  * @module
  */
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { PackageManifest } from '../detect/manifest.ts';
 import { parseJson, rewriteJson } from '../sync/json.ts';
+import { messageOf } from '../util/messageOf.ts';
 import { npmHasVersion, npmOutput } from '../util/npm.ts';
 import {
   raisedRange,
@@ -58,7 +59,7 @@ const requirePublished = (
       .filter(({ sibling }) => sibling.private !== true)
       .map(({ sibling: { name, publishConfig }, version }) => [
         name,
-        { name, version, registry: publishConfig?.registry },
+        { name, version, publishConfig },
       ]),
   );
   const missing = [...published.values()].filter(
@@ -68,27 +69,35 @@ const requirePublished = (
     throw new Error(
       [
         ...missing.map(
-          ({ name, version, registry }) =>
-            `${name} ${version} is not on ${registry ?? 'npm'}.`,
+          ({ name, version }) => `The registry shows no ${name} ${version}.`,
         ),
-        'Nothing was changed. If it is not released, release it first. If it was released in the last few minutes, wait for it to appear, then run this again.',
+        'Nothing was changed. If it is not released, release it first. If it was released in the last few minutes, wait for it to appear, then run this again. If it is restricted, sign in to npm first.',
       ].join('\n'),
     );
 };
 
-/** Run `change`, putting the files back as they were if it fails. */
+/** Run `change`, putting the files back as they were, or removing the ones that weren't there, if it fails. */
 const orRestore = async (
   paths: readonly string[],
   change: () => Promise<void>,
 ): Promise<void> => {
   const before = await Promise.all(
-    paths.map(async (path) => [path, await readFile(path)] as const),
+    paths.map(
+      async (path) =>
+        [path, existsSync(path) ? await readFile(path) : undefined] as const,
+    ),
   );
   try {
     await change();
   } catch (error) {
-    for (const [path, content] of before) await writeFile(path, content);
-    throw error;
+    for (const [path, content] of before)
+      await (content === undefined
+        ? rm(path, { force: true })
+        : writeFile(path, content));
+    throw new Error(
+      `${messageOf(error)}\nNothing was changed: package.json and package-lock.json are as they were.`,
+      { cause: error },
+    );
   }
 };
 
@@ -109,9 +118,7 @@ export const fixSiblings = async (cwd = '.'): Promise<SiblingsFix> => {
   const root = join(dir, up);
   requirePublished(raised, root);
 
-  const files = ['package.json', `${up}/package-lock.json`].filter((file) =>
-    existsSync(join(dir, file)),
-  );
+  const files = ['package.json', `${up}/package-lock.json`];
   const path = join(dir, 'package.json');
   await orRestore(
     files.map((file) => join(dir, file)),
@@ -135,7 +142,7 @@ export const fixSiblings = async (cwd = '.'): Promise<SiblingsFix> => {
       if (stale) npmOutput(install, root);
     },
   );
-  return { raised, files };
+  return { raised, files: files.filter((file) => existsSync(join(dir, file))) };
 };
 
 /**

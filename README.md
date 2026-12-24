@@ -179,9 +179,9 @@ npm run check-siblings -- --fix   # raises them
 
 `--fix` checks that each version is published, raises the range in every dependency field that has it, keeping its `^` or `~`, and runs `npm install` at the repo root to update `package-lock.json`. It then prints the `git commit` command for the two files: a release refuses uncommitted changes, and never raises a range itself.
 
-- When a version isn't on npm, `--fix` changes nothing. Release that package first; right after its release, wait, since npm can take several minutes to show it. A private package isn't looked for.
-- A package with a `publishConfig.registry` is looked for there. If that registry wants a token that only `.env.local` has, run `npx dotenvx run -f ../../.env.local -- npx repo-tools check-siblings --fix`.
-- It leaves some ranges to you, and says so: one for a newer version than the repo has (your checkout may be behind), one of several parts, such as `^0.8.0 || ^0.9.0`, and a path or a tag.
+- When npm doesn't show a version, `--fix` changes nothing. Release that package first; right after its release, wait, since npm can take several minutes to show it. For a restricted package, sign in to npm. A private package isn't looked for.
+- A package is looked for on the registry that `npm publish` sends it to. If that registry wants a token that only `.env.local` has, run `npx dotenvx run -f ../../.env.local -- npx repo-tools check-siblings --fix`.
+- It raises `^x`, `~x` and an exact version. Any other form, such as `^0.8.0 || ^0.9.0`, is left to you, and so is a range for a newer version than the repo has, since your checkout may be behind.
 
 The check covers only the ranges a package has. To stop a release of a package that doesn't list another package of the repo at all, name that one in `siblings`:
 

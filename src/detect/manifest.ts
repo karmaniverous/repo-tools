@@ -25,7 +25,7 @@ const packageManifestSchema = z.looseObject({
     .optional(),
   bin: z.union([z.string(), z.record(z.string(), z.string())]).optional(),
   scripts: z.record(z.string(), z.string()).optional(),
-  publishConfig: z.looseObject({ registry: z.string().optional() }).optional(),
+  publishConfig: z.record(z.string(), z.unknown()).optional(),
   dependencies: dependencyMapSchema.optional(),
   devDependencies: dependencyMapSchema.optional(),
   optionalDependencies: dependencyMapSchema.optional(),

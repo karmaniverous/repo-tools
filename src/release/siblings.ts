@@ -76,6 +76,7 @@ export const raisedRange = (
   range: string,
   version: string,
 ): string | undefined => {
+  if (validRange(range) === null || valid(version) === null) return undefined;
   if (accepts(range, version)) return undefined;
   const operator = simpleRange.exec(range)?.[1];
   if (operator === undefined || (operator === '' && valid(range) === null))

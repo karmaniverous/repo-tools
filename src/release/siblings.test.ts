@@ -137,6 +137,8 @@ describe('raisedRange', () => {
     ['one with an upper limit', '>=0.8.0 <0.10.0', '0.10.0'],
     ['a partial version', '0.9', '0.10.0'],
     ['any version', '*', '0.5.0-1'],
+    ['no range at all', '^1x.0', '1.0.0'],
+    ['a sibling whose version is not one', '^0.9.0', '0.10'],
   ])('leaves %s: %j for %s', (_name, range, version) => {
     expect(raisedRange(range, version)).toBeUndefined();
   });
