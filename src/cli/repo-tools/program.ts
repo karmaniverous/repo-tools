@@ -6,12 +6,16 @@
  *
  * @module
  */
-import { Command } from '@commander-js/extra-typings';
+import { Command, Option } from '@commander-js/extra-typings';
 
 import { version as ownVersion } from '../../../package.json';
 import { packCheckRepo } from '../../pack/packCheck.ts';
 import { writeChangelog } from '../../release/changelog.ts';
-import { fixSiblings, formatFix } from '../../release/fixSiblings.ts';
+import {
+  commitFix,
+  fixSiblings,
+  formatFix,
+} from '../../release/fixSiblings.ts';
 import { writePluginVersion } from '../../release/pluginVersion.ts';
 import { checkSiblings } from '../../release/siblings.ts';
 import type { ExtensionInput } from '../../sync/extension.ts';
@@ -112,16 +116,23 @@ export const createProgram = ({
       '--fix',
       'raise those ranges, waiting for npm to show the versions, and run npm install; what it cannot raise it reports, without failing',
     )
+    .addOption(
+      new Option(
+        '--commit',
+        'with --fix, also commit package.json and package-lock.json',
+      ).implies({ fix: true }),
+    )
     .option(
       '--requires <names...>',
       'workspace packages it must depend on, by name',
     )
-    .action(({ fix = false, requires }) =>
+    .action(({ fix = false, commit = false, requires }) =>
       guarded(async () => {
         if (fix) {
-          const fixed = await fixSiblings();
-          process.stdout.write(`${formatFix(fixed)}\n`);
-          if (fixed.unpublished.length > 0) return true;
+          const fixed = await fixSiblings('.', { commit });
+          process.stdout.write(`${formatFix(fixed, commit)}\n`);
+          if (fixed.stopped !== undefined) return true;
+          if (commit) commitFix(fixed);
         }
         const problems = await checkSiblings('.', requires);
         for (const problem of problems) process.stderr.write(`${problem}\n`);

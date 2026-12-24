@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -86,6 +87,28 @@ describe('awaitPublished', () => {
     await wait;
     expect(process.listeners('SIGINT')).toEqual(before);
   });
+
+  // Node can't send a Ctrl+C to one process on Windows.
+  it.skipIf(process.platform === 'win32')(
+    'hears a Ctrl+C that comes while npm runs, though npm then finds the version',
+    async () => {
+      const dir = await repo({
+        'npm-cli.js': "process.kill(process.ppid, 'SIGINT');",
+        'run.mjs': `
+          import { awaitPublished } from ${JSON.stringify(join(import.meta.dirname, 'awaitPublished.ts'))};
+          await awaitPublished([{ name: 'core', version: '1.1.0' }], '.');
+          console.log('went on');
+        `,
+      });
+      const { status, stdout } = spawnSync(process.execPath, ['run.mjs'], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { ...process.env, npm_execpath: join(dir, 'npm-cli.js') },
+      });
+      expect(stdout).toBe('\nStopped. Nothing was changed.\n');
+      expect(status).toBe(0);
+    },
+  );
 
   it('waits 15 seconds between tries, for about 10 minutes', async () => {
     const { dir, versions, write, out, calls } = await setUp('late');

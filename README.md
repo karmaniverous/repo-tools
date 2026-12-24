@@ -175,11 +175,13 @@ Below 1.0, `^0.9.0` leaves out `0.10.0`, so once you release one package of the 
 ```bash
 npm run check-siblings            # says which ranges leave a package's version out
 npm run check-siblings -- --fix   # raises them
+npm run check-siblings -- --fix --commit   # raises and commits them
 ```
 
-`--fix` waits until npm shows each version, raises the range in every dependency field that has it, keeping its `^` or `~`, and runs `npm install` at the repo root to update `package-lock.json`. It then prints the git commands that commit the two files: a release refuses uncommitted changes, and never raises a range itself.
+`--fix` waits until npm shows each version, raises the range in every dependency field that has it, keeping its `^` or `~`, and runs `npm install` at the repo root to update `package-lock.json`. It then prints the git commands that commit the two files, or runs them with `--commit`: a release refuses uncommitted changes, and never raises a range itself.
 
 - npm can take several minutes to show a new release, so `--fix` looks for it for about 10 minutes. You can stop it with Ctrl+C: until it finds every version, it changes nothing. A package that isn't released yet has to be released first, and a restricted one needs you to sign in to npm. A private package isn't looked for.
+- `--commit` commits only those two files, with the message `chore(deps): take <package> <version>`, and leaves everything else as it was. It runs the repo's git hooks and doesn't push. If one of the two files already has a change of yours, it stops before it changes anything.
 - When `--fix` can't raise a range, it says why and exits with 0, so that npm prints no error block under it. `check-siblings` on its own still fails, and so does the release.
 - A package is looked for on the registry that `npm publish` sends it to. If that registry wants a token that only `.env.local` has, run `npx dotenvx run -f ../../.env.local -- npx repo-tools check-siblings --fix`.
 - It raises `^x`, `~x` and an exact version. Any other form, such as `^0.8.0 || ^0.9.0`, is left to you, and so is a range for a newer version than the repo has, since your checkout may be behind.

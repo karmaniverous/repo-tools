@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { version } from '../../../package.json';
 import { awaitPublished } from '../../release/awaitPublished.ts';
-import { gitRepoOf } from '../../testing/gitRepo.ts';
+import { git, gitRepoOf } from '../../testing/gitRepo.ts';
 import { useTempRepos } from '../../testing/tempRepo.ts';
 import { createProgram, type ProgramOptions } from './program.ts';
 
@@ -187,6 +187,32 @@ describe('repo-tools program', () => {
     expect(again.out).toBe('No range to raise.\n');
     expect(problems).toMatch(/^x is required, but no/);
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it('check-siblings --commit fixes and commits', async () => {
+    const root = await gitRepoOf(repo, {
+      '.gitignore': 'node_modules',
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/core/package.json': {
+        name: 'core',
+        version: '0.5.0',
+        private: true,
+      },
+      'packages/sdk/package.json': {
+        name: 'sdk',
+        devDependencies: { core: '^0.4.0' },
+      },
+    });
+    git(root, 'config', 'user.name', 't');
+    git(root, 'config', 'user.email', 't@example.com');
+    git(root, 'add', '.');
+    git(root, 'commit', '-m', 'first');
+    const sdk = join(root, 'packages/sdk');
+    vi.spyOn(process, 'cwd').mockReturnValue(sdk);
+    const { out } = await run(['check-siblings', '--commit'], sdk);
+    expect(out).toBe('devDependencies: core ^0.4.0 -> ^0.5.0\n');
+    // Fails when the tree has a change left.
+    git(root, 'diff', '--quiet', 'HEAD');
   });
 
   it('check-siblings --fix ends without a failure when a version does not appear', async () => {

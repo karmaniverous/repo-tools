@@ -30,8 +30,7 @@ const stopping = (write: (text: string) => void) => () => {
 
 /**
  * Wait until the registry shows every version, or the tries run out. Writes
- * nothing when it shows them all at once. Ctrl+C during the wait ends the
- * process.
+ * nothing when it shows them all at once. Ctrl+C meanwhile ends the process.
  *
  * @param versions - The versions to look for.
  * @param cwd - The directory whose npm config signs in.
@@ -50,28 +49,29 @@ export const awaitPublished = async (
 ): Promise<PublishedVersion[]> => {
   const notShown = (among: readonly PublishedVersion[]) =>
     among.filter((version) => !npmHasVersion(version, cwd));
-  let missing = notShown(versions);
-  if (missing.length === 0) return missing;
-
-  const minutes = String(Math.ceil((interval * tries) / 60_000));
-  write(
-    [
-      `npm doesn't show ${listed(missing)} yet. A new release can take several minutes to appear.`,
-      `Looking again for up to ${minutes} min. Nothing has been changed, so you can stop with Ctrl+C.`,
-      '',
-    ].join('\n'),
-  );
   const stop = stopping(write);
   process.once('SIGINT', stop);
   try {
+    let missing = notShown(versions);
+    if (missing.length === 0) return missing;
+    const minutes = String(Math.ceil((interval * tries) / 60_000));
+    write(
+      [
+        `npm doesn't show ${listed(missing)} yet. A new release can take several minutes to appear.`,
+        `Looking again for up to ${minutes} min. Nothing has been changed, so you can stop with Ctrl+C.`,
+        '',
+      ].join('\n'),
+    );
     for (let left = tries; left > 0 && missing.length > 0; left--) {
       await new Promise((resolve) => setTimeout(resolve, interval));
       write('.');
       missing = notShown(missing);
     }
-  } finally {
-    process.off('SIGINT', stop);
     write('\n');
+    return missing;
+  } finally {
+    // A Ctrl+C while npm ran, which blocks this process, is only heard now.
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off('SIGINT', stop);
   }
-  return missing;
 };
