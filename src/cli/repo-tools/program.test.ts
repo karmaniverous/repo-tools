@@ -150,6 +150,42 @@ describe('repo-tools program', () => {
     },
   );
 
+  it('check-siblings --fix raises a range, and reports what it cannot fix', async () => {
+    const root = await gitRepoOf(repo, {
+      'package.json': { private: true, workspaces: ['packages/*'] },
+      'packages/core/package.json': {
+        name: 'core',
+        version: '0.5.0',
+        private: true,
+      },
+      'packages/sdk/package.json': {
+        name: 'sdk',
+        version: '1.0.0',
+        devDependencies: { core: '^0.4.0' },
+      },
+    });
+    let problems = '';
+    vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+      problems += String(s);
+      return true;
+    });
+    const sdk = join(root, 'packages/sdk');
+    const fixed = await run(['check-siblings', '--fix'], sdk);
+    expect(fixed.out).toMatch(
+      /^devDependencies: core \^0\.4\.0 -> \^0\.5\.0\n/,
+    );
+    expect(problems).toBe('');
+    expect(process.exitCode).toBeUndefined();
+
+    const again = await run(
+      ['check-siblings', '--fix', '--requires', 'x'],
+      sdk,
+    );
+    expect(again.out).toBe('No range to raise.\n');
+    expect(problems).toMatch(/^x is required, but no/);
+    expect(process.exitCode).toBe(1);
+  });
+
   it('pack-check passes with nothing published, and fails a package with an empty dist', async () => {
     const quiet = await repo({
       'package.json': { name: 'app', private: true },

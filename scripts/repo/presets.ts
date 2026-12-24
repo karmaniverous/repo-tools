@@ -79,6 +79,8 @@ interface Proof {
   release: { dir: string; tagName: string };
   /** What its docs home page must say, and must not. */
   home: { says: string[]; omits: string[] };
+  /** Whether that package gets the `check-siblings` script. */
+  siblings?: boolean;
 }
 
 const proofs: Proof[] = [
@@ -96,6 +98,7 @@ const proofs: Proof[] = [
       says: ['releases/tag/core/1.0.0', 'releases/tag/client/1.0.0'],
       omits: ['Left out of the docs', 'TYPEDOC_EXCLUDE'],
     },
+    siblings: true,
   },
 ];
 
@@ -113,7 +116,7 @@ const passes = (run: () => unknown): boolean => {
 const prove = async (
   dir: string,
   specs: string[],
-  { label, files, release, home }: Proof,
+  { label, files, release, home, siblings = false }: Proof,
 ): Promise<void> => {
   await writeFiles(dir, files);
   git(['init', '--quiet'], dir);
@@ -162,8 +165,11 @@ const prove = async (
   );
   if (config.git.tagName !== release.tagName)
     fail(`${label}: release-it tags ${config.git.tagName}`);
-  exec('repo-tools', ['check-siblings'], join(dir, release.dir));
   step(`${label}: release-it loads the seeded config and publishes`);
+
+  if (!siblings) return;
+  npm(['run', 'check-siblings'], join(dir, release.dir));
+  step(`${label}: the synced check-siblings script passes`);
 };
 
 /**

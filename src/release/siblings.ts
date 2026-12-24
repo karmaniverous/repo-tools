@@ -10,7 +10,7 @@
  */
 import { resolve } from 'node:path';
 
-import { satisfies, validRange } from 'semver';
+import { gt, minVersion, satisfies, valid, validRange } from 'semver';
 
 import { detectRepo } from '../detect/detectRepo.ts';
 import { type PackageManifest, readManifest } from '../detect/manifest.ts';
@@ -23,9 +23,68 @@ const fields = [
   'devDependencies',
 ] as const;
 
+/** A range that a package has for a sibling. */
+export interface SiblingRange {
+  /** The `package.json` field it is in. */
+  field: (typeof fields)[number];
+  /** The range. */
+  range: string;
+  /** The sibling's manifest. */
+  sibling: PackageManifest & { name: string };
+}
+
+/**
+ * Every range a package has for a sibling.
+ *
+ * @param manifest - The package.
+ * @param siblings - The repo's workspace packages; the package itself is ignored.
+ * @returns The ranges, by sibling and then by field.
+ */
+export const siblingRanges = (
+  manifest: PackageManifest,
+  siblings: readonly PackageManifest[],
+): SiblingRange[] =>
+  siblings.flatMap((sibling) => {
+    const { name } = sibling;
+    if (name === undefined || name === manifest.name) return [];
+    return fields.flatMap((field) => {
+      const range = manifest[field]?.[name];
+      return range === undefined
+        ? []
+        : [{ field, range, sibling: { ...sibling, name } }];
+    });
+  });
+
 /** Whether npm takes `version` for `range`: `*`, or nothing, is any version, prereleases too, which semver leaves out. */
 const accepts = (range: string, version: string): boolean =>
   ['', '*'].includes(range.trim()) || satisfies(version, range);
+
+/** A range that `check-siblings --fix` can raise by itself: `^1.2`, `~1.2.3` or `1.2.3`. */
+const simpleRange = /^\s*([~^]?)v?\d[^\s|]*\s*$/;
+
+/**
+ * The range to replace one with, of the same form, so it accepts a sibling's
+ * version. Only a range for an older version has one: a range for a newer
+ * version may mean the checkout is behind, and one of several parts, such as
+ * `^1.0.0 || ^2.0.0`, says more than which version is current.
+ *
+ * @param range - The range.
+ * @param version - The sibling's version.
+ * @returns The new range; `undefined` when there is nothing to raise, or a person must choose.
+ */
+export const raisedRange = (
+  range: string,
+  version: string,
+): string | undefined => {
+  if (accepts(range, version)) return undefined;
+  const operator = simpleRange.exec(range)?.[1];
+  if (operator === undefined || (operator === '' && valid(range) === null))
+    return undefined;
+  const lowest = minVersion(range);
+  return lowest !== null && gt(version, lowest)
+    ? `${operator}${version}`
+    : undefined;
+};
 
 /** What is wrong with one range for a sibling, if anything; `installed` says whether whoever installs the package gets the sibling too. */
 const rangeProblem = (
@@ -44,9 +103,12 @@ const rangeProblem = (
     const such = version === undefined ? '' : ` (such as ^${version})`;
     return `has ${name} ${range}, which is ${why}; use a range${such}`;
   }
-  return version === undefined || accepts(range, version)
-    ? undefined
-    : `has ${name} ${range}, which excludes ${version}, the version in this repo: release ${name} first if it isn't out, then raise the range (such as ^${version})`;
+  if (version === undefined || accepts(range, version)) return undefined;
+  const remedy =
+    raisedRange(range, version) === undefined
+      ? `change the range by hand (such as ^${version})`
+      : 'run `npx repo-tools check-siblings --fix` in this folder';
+  return `has ${name} ${range}, which excludes ${version}, the version in this repo: release ${name} first if it isn't out, then ${remedy}`;
 };
 
 /**
@@ -61,18 +123,16 @@ export const siblingProblems = (
   manifest: PackageManifest,
   siblings: readonly PackageManifest[],
 ): string[] =>
-  siblings.flatMap(({ name, version }) =>
-    name === undefined || name === manifest.name
-      ? []
-      : fields.flatMap((field) => {
-          const range = manifest[field]?.[name];
-          if (range === undefined) return [];
-          const installed =
-            field !== 'devDependencies' && manifest.private !== true;
-          const problem = rangeProblem(range, name, version, installed);
-          return problem === undefined ? [] : [`${field} ${problem}`];
-        }),
-  );
+  siblingRanges(manifest, siblings).flatMap(({ field, range, sibling }) => {
+    const installed = field !== 'devDependencies' && manifest.private !== true;
+    const problem = rangeProblem(
+      range,
+      sibling.name,
+      sibling.version,
+      installed,
+    );
+    return problem === undefined ? [] : [`${field} ${problem}`];
+  });
 
 /**
  * Check that a manifest lists the siblings it is said to need.
@@ -97,6 +157,40 @@ export const missingSiblings = (
       : [`package.json does not list ${name}, which this package requires`];
   });
 
+/** A package and the workspace packages of its repo. */
+export interface PackageSiblings {
+  /** The package directory, absolute. */
+  dir: string;
+  /** The way from it up to the repo root, as git gives it; `.` at the root. */
+  up: string;
+  /** The package's manifest. */
+  manifest: PackageManifest;
+  /** The manifests of the repo's workspace packages, the package's own too. */
+  siblings: PackageManifest[];
+}
+
+/**
+ * Read the package in a directory and its repo's workspace packages.
+ *
+ * @param cwd - The package directory.
+ * @returns The manifests, and where the repo root is.
+ * @throws Error when detection fails or a `package.json` is invalid.
+ */
+export const readSiblings = async (cwd: string): Promise<PackageSiblings> => {
+  const dir = resolve(cwd);
+  const up = gitPlace(dir).root;
+  const root = resolve(dir, up);
+  const { packages } = await detectRepo(root);
+  return {
+    dir,
+    up,
+    manifest: await readManifest(dir),
+    siblings: await Promise.all(
+      packages.map((p) => readManifest(resolve(root, p.dir))),
+    ),
+  };
+};
+
 /**
  * Check the package in a directory against its repo's workspace packages.
  *
@@ -109,13 +203,7 @@ export const checkSiblings = async (
   cwd = '.',
   required: readonly string[] = [],
 ): Promise<string[]> => {
-  const dir = resolve(cwd);
-  const root = resolve(dir, gitPlace(dir).root);
-  const { packages } = await detectRepo(root);
-  const manifest = await readManifest(dir);
-  const siblings = await Promise.all(
-    packages.map((p) => readManifest(resolve(root, p.dir))),
-  );
+  const { manifest, siblings } = await readSiblings(cwd);
   return [
     ...missingSiblings(manifest, siblings, required),
     ...siblingProblems(manifest, siblings),

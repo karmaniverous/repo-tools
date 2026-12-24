@@ -115,6 +115,7 @@ The Vitest and knip presets expect a package's sources in `src/`. For sources el
 | `build` | Rollup, if published | each package's | Rollup, if published |
 | `knip`, `sync` | over the repo | over the repo |  |
 | **`docs`** | TypeDoc, if published with [an API](#detection) | TypeDoc, if a package is |  |
+| `check-siblings` |  |  | [the versions of the repo's other packages it accepts](#packages-that-need-each-other) |
 | **`release`**, **`release:pre`**, `changelog` | if published |  | if published; `changelog` is **fixed** |
 
 In a repo with workspaces, `X:root` covers what is outside the packages, and `X` is `X:root` and then every package's `X`. The packages can be anywhere: `sync` has `lint:root` leave out each one outside `packages/` too. Two seeded files know only `packages/`: add the other packages to `exclude` in `tsconfig.json`, and those with an API to `entryPoints` in `typedoc.json`.
@@ -134,7 +135,7 @@ npm run changelog            # rewrite CHANGELOG.md without releasing
 
 `release` loads the token with `dotenvx` and runs `release-it`, which:
 
-1. checks the package: its own `verify` and, in a repo with workspaces, that it accepts the version each package it depends on has in the repo (`repo-tools check-siblings`), so it can't ship with a range that leaves out the code it was built against, or a published one with a path only this repo can resolve, such as `file:../core` (`*` accepts any version, a prerelease too, as it does for npm);
+1. checks the package: its own `verify` and, in a repo with workspaces, that it accepts the version each package it depends on has in the repo (`repo-tools check-siblings`; [`--fix`](#packages-that-need-each-other) raises a range that stops it), so it can't ship with a range that leaves out the code it was built against, or a published one with a path only this repo can resolve, such as `file:../core` (`*` accepts any version, a prerelease too, as it does for npm);
 2. bumps the version, runs the package's [own commands](#after-the-bump), builds a published package again so that the build carries the new version, and writes `CHANGELOG.md`;
 3. publishes a `library` to npm;
 4. commits (`chore: release v1.2.3`, or `chore: release @scope/core v1.2.3` in a workspace package), tags and pushes, and makes a GitHub release named after the package, such as `core@1.2.3`;
@@ -169,7 +170,20 @@ A package with an `openclaw.plugin.json` needs nothing: the version is written i
 
 ### Packages that need each other
 
-`check-siblings` checks the ranges a package has. To stop a release of a package that doesn't list another package of the repo at all, name that one in `siblings`:
+Below 1.0, `^0.9.0` leaves out `0.10.0`, so once you release one package of the repo, the release of the next one that depends on it stops until its range is raised. In that package's folder:
+
+```bash
+npm run check-siblings            # says which ranges leave a package's version out
+npm run check-siblings -- --fix   # raises them
+```
+
+`--fix` checks that each version is published, raises the range in every dependency field that has it, keeping its `^` or `~`, and runs `npm install` at the repo root to update `package-lock.json`. It then prints the `git commit` command for the two files: a release refuses uncommitted changes, and never raises a range itself.
+
+- When a version isn't on npm, `--fix` changes nothing. Release that package first; right after its release, wait, since npm can take several minutes to show it. A private package isn't looked for.
+- A package with a `publishConfig.registry` is looked for there. If that registry wants a token that only `.env.local` has, run `npx dotenvx run -f ../../.env.local -- npx repo-tools check-siblings --fix`.
+- It leaves some ranges to you, and says so: one for a newer version than the repo has (your checkout may be behind), one of several parts, such as `^0.8.0 || ^0.9.0`, and a path or a tag.
+
+The check covers only the ranges a package has. To stop a release of a package that doesn't list another package of the repo at all, name that one in `siblings`:
 
 ```ts
 export default createReleaseItConfig({

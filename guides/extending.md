@@ -149,7 +149,7 @@ await program.parseAsync();
 
 The program is a [Commander](https://github.com/tj/commander.js) one with every `repo-tools` command on it, under the name and version you give. A failed `sync --check` says to run `my-tools sync`. The source has no `#!` line, because `createRollupConfig` adds it, and a file with two doesn't run.
 
-The synced scripts and the release hooks still call `repo-tools` itself (`repo-tools changelog`, `npx repo-tools check-siblings`), which works because the repo installs both.
+The synced scripts and the release hooks still call `repo-tools` itself (`repo-tools changelog`, `repo-tools check-siblings`), which works because the repo installs both.
 
 ### Templates
 
