@@ -71,6 +71,16 @@ describe('createEslintConfig', () => {
     },
   );
 
+  it('can be used twice in one config', async () => {
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: [...createEslintConfig(), ...createEslintConfig()],
+    });
+    await expect(
+      eslint.calculateConfigForFile('src/a.ts'),
+    ).resolves.toBeDefined();
+  });
+
   it.each(['src/a.ts', 'src/a.test.ts', 'src/a.spec.tsx', 'a.js'])(
     'makes every finding in %s an error, because ESLint passes on warnings',
     async (file) => {

@@ -32,6 +32,9 @@ const defaultIgnores = [
 /** The extensions of the files linted as TypeScript. */
 const typeScript = '{ts,tsx,mts,cts}';
 
+/** One object for every config: ESLint refuses a second plugin of the same name. */
+const ownPlugin = { rules: { 'no-unchecked-assertion': uncheckedAssertions } };
+
 /** A rule's entry, without `warn`: ESLint passes when all it has is warnings. */
 const ruleEntrySchema = z.custom<Linter.RuleEntry>(
   (value) =>
@@ -97,9 +100,7 @@ export const createEslintConfig = (
       },
       plugins: {
         prettier: prettierPlugin,
-        'repo-tools': {
-          rules: { 'no-unchecked-assertion': uncheckedAssertions },
-        },
+        'repo-tools': ownPlugin,
         'simple-import-sort': simpleImportSortPlugin,
         tsdoc: tsdocPlugin,
       },
