@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0] - 2026-12-29
+
+### 🚀 Features
+
+- Sync sets up releases, and an app's tsconfig.json, in a private repo that is one package
+- The shared ESLint config bans unchecked type assertions
+- A lint rule that wants every test to say why it exists
+- Vitest measures coverage only when asked to
+- Keep the harms a test may prevent in AGENTS.md alone
+- Outage and unwanted-run are shared harms
+
+### 🐛 Bug Fixes
+
+- One rule for whose releases sync sets up, and docs for a safer installer build
+- CreateEslintConfig can be used twice in one config
+- An assertion on `as const` is refused too
+- Justify-tests follows renamed tests, and the guide says how to use it
+- Justify-tests checks tests built on an imported fixture
+
+### 📚 Documentation
+
+- Type assertions come last in Presets, with the limits of @ts-expect-error
+- Check a test by its bug, and a deletion by what it caught
+- Name one place for the harms, and who approves a rule
+
+### 🧪 Testing
+
+- A private repo's changelog script is sync's to write
+
 ## [0.4.2] - 2026-12-24
 
 ### 🚀 Features
