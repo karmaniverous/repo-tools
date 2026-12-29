@@ -163,7 +163,6 @@ const prove = async (
       '--no-audit',
       '--no-fund',
       '--ignore-scripts',
-      '--prefer-offline',
       ...specs,
     ],
     dir,
