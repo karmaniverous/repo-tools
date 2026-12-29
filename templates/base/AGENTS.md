@@ -10,8 +10,8 @@ Synced files are written by `npm run sync`. Edit only the lines outside a manage
 
 How this repository decides which tests to have. The [guide](https://github.com/karmaniverous/repo-tools/blob/main/guides/tests.md) has examples.
 
-- A bug that another part of `npm run verify` catches needs no test. Where a rule, a type or a schema could catch a whole kind of bug, propose that instead of tests.
+- A bug that another part of `npm run verify` catches needs no test. Where a stricter type or a schema could catch a whole kind of bug, make it instead of tests; where a lint rule could, propose the rule.
 - Give the reason for every test: the harm it prevents, and the bug it catches in one concrete sentence. If `eslint.config.ts` sets `justifyTests`, they go in the test's `meta`, or in that of a `describe` around it, as `harm` and `catches`. Otherwise they go in the pull request.
 - If no `harm` on the list fits, first doubt the test. If the harm is real, propose adding it.
 - Extend the checks in this repository's own `eslint.config.ts`: a harm under `justifyTests.harms`, a rule under `rules`. A person approves each extension before you apply it. Say in a comment beside it what happened that made it necessary, and list it separately in the pull request.
-- When several repositories have added the same extension, propose moving it into `repo-tools`.
+- When several repositories have added the same extension, propose moving it into `repo-tools`, for a person to approve as well. Propose removing one that hasn't earned its place.

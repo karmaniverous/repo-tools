@@ -19,9 +19,6 @@ const findings = (code: string) =>
     )
     .map(({ messageId, message }) => messageId ?? message);
 
-const both = ['harm', 'catches'];
-const meta = "{ meta: { harm: 'access', catches: 'a bug' } }";
-
 describe(
   'justifyTests',
   {
@@ -32,17 +29,15 @@ describe(
   },
   () => {
     it.each([
-      ["it('a', () => {});", both],
-      ["it.each([1])('a %s', () => {});", both],
-      ["it.each`a\n${1}`('a', () => {});", both],
-      ["it.skipIf(x).each([1])('a', () => {});", both],
-      ["import { it } from './fixtures'; it('a', () => {});", both],
-      ["const it = base.extend({}); it('a', () => {});", both],
-      ["it('a', options, () => {});", both],
-      ["it('a', { meta: { harm: 'other', catches: ' ' } }, () => {});", both],
-      [`describe('d', ${meta}, () => {}); it('a', () => {});`, both],
-    ])('refuses %s', (code, expected) => {
-      expect(findings(code)).toEqual(expected);
+      "it.each`a\n${1}`('a', () => {});",
+      "it.skipIf(x).each([1])('a', () => {});",
+      "import { it } from './fixtures'; it('a', () => {});",
+      "import { it as base } from 'vitest'; base('a', () => {});",
+      "const dbTest = it.extend({}).override({}); dbTest('a', () => {});",
+      "it('a', options, () => {});",
+      "it('a', { meta: { harm: 'other', catches: ' ' } }, () => {});",
+    ])('refuses %s', (code) => {
+      expect(findings(code)).toEqual(['harm', 'catches']);
     });
   },
 );

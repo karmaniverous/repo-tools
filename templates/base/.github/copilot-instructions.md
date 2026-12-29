@@ -12,7 +12,7 @@ The presumption is that any issue you find has survived the project's existing q
 
 ### No Lint/Check Suppression
 
-Never suggest disabling linting or type-checking rules. This includes `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `noqa`, `noinspection`, or any language/framework equivalent. The code must be fixed, not suppressed. If a rule fires, the code is wrong. One exception: `// @ts-expect-error -- <why>` in a test that passes something wrong on purpose.
+Never suggest disabling linting or type-checking rules. This includes `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `noqa`, `noinspection`, or any language/framework equivalent. The code must be fixed, not suppressed. If a rule fires, the code is wrong.
 
 For test mocks: suggest properly typed partial objects (`Partial<RealType>`, typed mock interfaces) instead of `any` or type-suppression comments. Tests are production code.
 
@@ -66,7 +66,7 @@ If `package.json` (or equivalent manifest) is modified but the lock file is not 
 ### Testing
 
 - **Missing tests.** Never ask for a test only because a module, a branch or a line has none. Ask for one when you can name the bug that would ship and the harm it would do (lost data, leaked access or secrets, wrong money, a broken upgrade, a silent failure), and the compiler, lint, the unused-code check or the build can't catch it. If a lint rule, a stricter type or a schema could catch it, suggest that instead.
-- **Tests to delete.** Flag a test for a bug that another check or another test already catches, and one that makes someone maintain the same content in two places: the wording of a text, or a declared constant, default or list. Flag a test whose mock only returns what it was told to.
+- **Tests to delete.** Flag a test for a bug that another check or another test already catches, and one that makes someone maintain the same content in two places: the wording of a text, or a declared constant, default or list, except a value that alone decides access, secrets, deleting data or changing live systems. Flag a test whose mock only returns what it was told to.
 - **Table-driven cases.** When the same logic is tested with multiple inputs, suggest table-driven patterns over copy-pasted test blocks.
 
 ### Style

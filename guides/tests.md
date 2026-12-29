@@ -12,7 +12,7 @@ A test has to be run, read and changed for as long as it exists. This guide show
 
 ## Why a test exists
 
-With `createEslintConfig({ justifyTests: {} })`, ESLint refuses a test that doesn't say why it exists. It says so in Vitest's `meta`: `harm`, what goes wrong for someone if the bug ships, and `catches`, that bug in one concrete sentence.
+With `createEslintConfig({ justifyTests: {} })`, ESLint refuses a test, in a `*.test.ts` or `*.spec.ts` file, that doesn't say why it exists. It says so in Vitest's `meta`: `harm`, what goes wrong for someone if the bug ships, and `catches`, that bug in one concrete sentence.
 
 ```ts
 describe('scoped keys', { meta: { harm: 'access' } }, () => {
@@ -27,8 +27,16 @@ describe('scoped keys', { meta: { harm: 'access' } }, () => {
 - Vitest passes a `describe`'s `meta` down, so either field can stand there once for all its tests.
 - `harm` is one of a fixed list, which ESLint names when a test has none of them. The shared ones and their meanings are in [`testHarms.ts`](https://github.com/karmaniverous/repo-tools/blob/main/src/presets/testHarms.ts).
 - Write both fields in place, as plain text: ESLint doesn't look inside a variable, so a `meta` kept in one counts as missing.
+- TypeScript knows both fields from the Vitest preset, which the seeded `vitest.config.ts` imports. If a package's tests have a tsconfig of their own that leaves out `vitest.config.ts`, add a file it includes, such as `src/vitest.d.ts`, with `import type {} from '@karmaniverous/repo-tools/vitest';`.
 
-ESLint can tell that a reason is there, not that it is true. That is for the review: put the bug that `catches` names into the code, and see that only this test fails.
+ESLint can tell that a reason is there, not that it is true. That is for the review, which tries to get rid of each new test:
+
+1. Put the bug that `catches` names into the code.
+2. Run the rest of `verify` without the tests. If something complains, delete the test.
+3. Run the test. If it passes, delete it: it doesn't catch what it says.
+4. Run the other tests. If one of them fails too, delete one of the two, or say why both stay.
+
+`npx vitest run --coverage` shows which code no test reaches. It is off otherwise, and it is a place to look, not a target: code that no test reaches needs one only for a bug you would mind.
 
 In a repo without `justifyTests`, give the harm and the bug of each new test in the pull request.
 
@@ -45,10 +53,10 @@ export default createEslintConfig({
     },
   },
   rules: {
-    // Three tests checked by hand that no default export came back.
-    'no-restricted-exports': [
+    // Two jobs ended before their last log lines were written.
+    'no-restricted-properties': [
       'error',
-      { restrictDefaultExports: { direct: true } },
+      { object: 'process', property: 'exit', message: 'Set process.exitCode.' },
     ],
   },
   tsconfigRootDir: import.meta.dirname,
@@ -60,4 +68,4 @@ export default createEslintConfig({
 
 Claude and other agents propose an extension, and a person approves it before it is applied. The proposal says what happened that the present checks don't cover. Once approved, that goes in a comment beside the extension, and the pull request lists the extension separately.
 
-An extension belongs to the repo that needs it. When several repos have added the same one, propose moving it into `repo-tools`.
+An extension belongs to the repo that needs it. When several repos have added the same one, propose moving it into `repo-tools`, for a person to approve as well. Propose removing an extension that hasn't earned its place.

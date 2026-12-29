@@ -2,12 +2,14 @@
  * ESLint rule that wants every Vitest test to say why it exists: `harm` and
  * `catches` in its `meta`, or in that of a `describe` around it, whose `meta`
  * Vitest passes down. It reads what is written in place: a `meta` in a
- * variable counts as missing. Whether `catches` is true is the reviewer's to
+ * variable counts as missing. It follows a renamed import and a variable made
+ * from `it`, but not `import *` or the `it` that a `describe` hands to its
+ * callback. Whether `catches` is true is the reviewer's to
  * say.
  *
  * @module
  */
-import type { Rule, SourceCode } from 'eslint';
+import type { Rule, Scope, SourceCode } from 'eslint';
 
 import { justifyTestsSchema, sharedHarms } from './testHarms.ts';
 
@@ -18,10 +20,9 @@ type Call = Extract<
 type Node = Call['callee'] | Call['arguments'][number];
 
 const suites = ['describe', 'suite'];
-const tests = ['it', 'test'];
 
 /** What takes an argument first, and returns the function that defines the test. */
-const parameterized = ['each', 'for', 'runIf', 'skipIf'];
+const parameterized = ['each', 'extend', 'for', 'override', 'runIf', 'skipIf'];
 
 /** Every member a definition may go through: `it.concurrent.each(…)(…)`. */
 const modifiers = [
@@ -33,9 +34,10 @@ const modifiers = [
   'sequential',
   'shuffle',
   'skip',
+  'todo',
 ];
 
-/** The name a call starts from and the members it goes through, outermost last. */
+/** The expression a call starts from and the members it goes through, outermost last. */
 const chainOf = (node: Node): { root: Node; members: string[] } => {
   if (node.type === 'CallExpression') return chainOf(node.callee);
   if (node.type === 'TaggedTemplateExpression') return chainOf(node.tag);
@@ -45,45 +47,66 @@ const chainOf = (node: Node): { root: Node; members: string[] } => {
   return { root, members: [...members, name] };
 };
 
-/** Whether a name is Vitest's: imported, global, or made with `.extend`; not a variable that happens to be called `it`. */
-const isVitest = (
-  root: Extract<Node, { type: 'Identifier' }>,
-  { sourceCode }: Rule.RuleContext,
-  at: Call,
-): boolean => {
-  for (let scope = sourceCode.getScope(at); ;) {
-    const def = scope.set.get(root.name)?.defs.at(0);
-    if (def)
-      return (
-        def.type === 'ImportBinding' ||
-        (def.type === 'Variable' &&
-          def.node.init?.type === 'CallExpression' &&
-          chainOf(def.node.init).members.at(-1) === 'extend')
-      );
-    if (!scope.upper) return true;
-    scope = scope.upper;
+/** The definition of a name in the innermost scope that has it; a global has none. */
+const definedAs = (name: string, from: Scope.Scope) => {
+  for (let scope: Scope.Scope | null = from; scope; scope = scope.upper) {
+    const variable = scope.set.get(name);
+    if (variable) return variable.defs.at(0);
   }
+  return undefined;
+};
+
+/**
+ * What an expression is of Vitest's: `it.only.each` is `['it', 'only', 'each']`,
+ * also when `it` was imported under another name, or is a variable made from
+ * it. Nothing for anything else, such as a variable that happens to be
+ * called `it`.
+ */
+const vitestPath = (
+  node: Node,
+  scope: Scope.Scope,
+  seen: readonly string[] = [],
+): string[] | undefined => {
+  const { root, members } = chainOf(node);
+  if (
+    root.type !== 'Identifier' ||
+    seen.includes(root.name) ||
+    !members.every((name) => modifiers.includes(name))
+  )
+    return undefined;
+  const def = definedAs(root.name, scope);
+  if (def?.type === 'Variable') {
+    if (def.node.id.type !== 'Identifier' || !def.node.init) return undefined;
+    const from = vitestPath(def.node.init, scope, [...seen, root.name]);
+    return from && [...from, ...members];
+  }
+  if (def && def.type !== 'ImportBinding') return undefined;
+  const name =
+    def?.node.type === 'ImportSpecifier' &&
+    def.node.imported.type === 'Identifier'
+      ? def.node.imported.name
+      : root.name;
+  return ['it', 'test', ...suites].includes(name)
+    ? [name, ...members]
+    : undefined;
 };
 
 /** What a call defines, if anything. */
 const definitionOf = (
   call: Call,
-  context: Rule.RuleContext,
+  { sourceCode }: Rule.RuleContext,
 ): 'suite' | 'test' | undefined => {
-  const { root, members } = chainOf(call.callee);
+  const path = vitestPath(call.callee, sourceCode.getScope(call));
   if (
-    root.type !== 'Identifier' ||
-    ![...suites, ...tests].includes(root.name) ||
-    !members.every((name) => modifiers.includes(name)) ||
+    !path ||
     // `it.each(cases)` alone defines nothing yet; the call after it does.
     (call.callee.type === 'MemberExpression' &&
-      parameterized.includes(members.at(-1) ?? '')) ||
-    !isVitest(root, context, call)
+      parameterized.includes(path.at(-1) ?? ''))
   )
     return undefined;
-  return [root.name, ...members].some((name) => suites.includes(name))
-    ? 'suite'
-    : 'test';
+  if (path.some((name) => suites.includes(name))) return 'suite';
+  // `it.todo('a')` has no test yet.
+  return path.includes('todo') ? undefined : 'test';
 };
 
 /** The value of a property written out in an object literal. */
@@ -92,6 +115,7 @@ const valueOf = (object: Node | undefined, name: string): Node | undefined => {
   for (const property of object.properties)
     if (
       property.type === 'Property' &&
+      !property.computed &&
       property.key.type === 'Identifier' &&
       property.key.name === name
     )
@@ -116,7 +140,7 @@ export const justifyTests: Rule.RuleModule = {
     docs: { description: 'Require every test to say why it exists' },
     messages: {
       catches:
-        'Say which bug this test catches, in one concrete sentence: `catches` in its `meta`, or in that of a `describe` around it.',
+        'Say which bug this test catches, in one concrete sentence of plain text: `catches` in its `meta`, or in that of a `describe` around it.',
       harm: 'Say what goes wrong for someone if the bug ships: `harm` in the `meta` of this test, or of a `describe` around it. One of: {{ harms }}. If none fits, the test may not be worth having.',
     },
     // The options are checked by the schema they are parsed with.

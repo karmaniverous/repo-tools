@@ -106,14 +106,18 @@ describe('createEslintConfig', () => {
   });
 
   it('makes tests say why they exist only when asked to, and nothing but tests', async () => {
-    const on = { justifyTests: {} };
-    const severity = async (file: string, options?: typeof on) =>
-      (await resolvedConfig(file, options)).rules[
-        'repo-tools/justify-tests'
-      ]?.[0];
-    expect(await severity('src/a.test.ts', on)).toBe(2);
-    expect(await severity('src/a.ts', on)).toBeUndefined();
-    expect(await severity('src/a.test.ts')).toBeUndefined();
+    const justifyTests = { harms: { 'wrong-invoice': 'a client pays twice' } };
+    const entry = async (
+      file: string,
+      options?: Parameters<typeof createEslintConfig>[0],
+    ) =>
+      (await resolvedConfig(file, options)).rules['repo-tools/justify-tests'];
+    expect(await entry('src/a.test.ts', { justifyTests })).toEqual([
+      2,
+      justifyTests,
+    ]);
+    expect(await entry('src/a.ts', { justifyTests })).toBeUndefined();
+    expect(await entry('src/a.test.ts')).toBeUndefined();
   });
 
   it('limits code lines when maxLines is set', () => {
