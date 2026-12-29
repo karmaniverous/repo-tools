@@ -19,6 +19,7 @@ import tseslint from 'typescript-eslint';
 import { z } from 'zod';
 
 import { parseOrThrow } from '../util/parseOrThrow.ts';
+import { justifyTests } from './justifyTests.ts';
 import { uncheckedAssertions } from './uncheckedAssertions.ts';
 
 /** Build and tool output no repo lints. */
@@ -34,7 +35,12 @@ const defaultIgnores = [
 const typeScript = '{ts,tsx,mts,cts}';
 
 /** One object for every config: ESLint refuses a second plugin of the same name. */
-const ownPlugin = { rules: { 'no-unchecked-assertion': uncheckedAssertions } };
+const ownPlugin = {
+  rules: {
+    'justify-tests': justifyTests,
+    'no-unchecked-assertion': uncheckedAssertions,
+  },
+};
 
 /** A rule's entry, without `warn`: ESLint passes when all it has is warnings. */
 const ruleEntrySchema = z.custom<Linter.RuleEntry>(
@@ -49,6 +55,8 @@ const ruleEntrySchema = z.custom<Linter.RuleEntry>(
 export const eslintOptionsSchema = z.strictObject({
   /** The most code lines a file may have (blank lines and comments not counted); no limit when absent. */
   maxLines: z.int().positive().optional(),
+  /** Whether every test must say in its `meta` which harm it prevents and which bug it catches; off by default. */
+  justifyTests: z.boolean().default(false),
   /** Globs ignored besides build and tool output. */
   ignores: z.array(z.string()).default([]),
   /** Rules for TypeScript files, applied after the level's own. */
@@ -63,7 +71,8 @@ export type EslintOptions = z.input<typeof eslintOptionsSchema>;
 /**
  * Build a repo's flat ESLint config.
  *
- * @param options - An optional line limit, extra ignores and rules.
+ * @param options - An optional line limit, whether tests must say why they
+ * exist, extra ignores and rules.
  * @returns The config array; append the repo's own blocks after it, with
  * their findings as errors too.
  * @throws Error on an unknown option, or a rule set to `warn`.
@@ -76,11 +85,13 @@ export type EslintOptions = z.input<typeof eslintOptionsSchema>;
 export const createEslintConfig = (
   options: EslintOptions = {},
 ): Linter.Config[] => {
-  const { maxLines, ignores, rules, tsconfigRootDir } = parseOrThrow(
-    eslintOptionsSchema,
-    options,
-    'createEslintConfig',
-  );
+  const {
+    maxLines,
+    justifyTests: justify,
+    ignores,
+    rules,
+    tsconfigRootDir,
+  } = parseOrThrow(eslintOptionsSchema, options, 'createEslintConfig');
 
   return defineConfig(
     { ignores: [...defaultIgnores, ...ignores] },
@@ -137,7 +148,10 @@ export const createEslintConfig = (
     {
       files: [`**/*.{test,spec}.${typeScript}`],
       extends: [vitest.configs.recommended],
-      rules: { 'vitest/no-disabled-tests': 'error' },
+      rules: {
+        'vitest/no-disabled-tests': 'error',
+        ...(justify ? { 'repo-tools/justify-tests': 'error' } : {}),
+      },
     },
     prettierConfig,
   );

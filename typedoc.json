@@ -14,5 +14,5 @@
     "GitHub": "https://github.com/karmaniverous/repo-tools"
   },
   "out": "./docs/",
-  "projectDocuments": ["./guides/extending.md"]
+  "projectDocuments": ["./guides/extending.md", "./guides/tests.md"]
 }

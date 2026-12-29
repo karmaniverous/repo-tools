@@ -1,12 +1,14 @@
 /**
- * `createVitestConfig`: Vitest with V8 coverage reported (not gated) over
- * `src/` on every run; `app` runs in jsdom and covers `.tsx`. Its time limits
- * allow for a busy machine. Tests in `dist/` and `.rollup.cache/` don't run.
- * The repo's own options merge over it. Loaded by Vitest, so it imports
- * `vitest` (a peer).
+ * `createVitestConfig`: Vitest, with V8 coverage over `src/` set up for
+ * `vitest run --coverage` but off otherwise; `app` runs in jsdom and covers
+ * `.tsx`. Its time limits allow for a busy machine. Tests in `dist/` and
+ * `.rollup.cache/` don't run. The repo's own options merge over it. Loaded by
+ * Vitest, so it imports `vitest` (a peer).
  *
  * @module
  */
+import './testMeta.ts';
+
 import {
   configDefaults,
   defineConfig,
@@ -68,7 +70,8 @@ export const createVitestConfig = async (
       // never passes then reports its own assertion, not a timeout.
       expect: { poll: { timeout: 10_000 } },
       coverage: {
-        enabled: true,
+        // For `vitest run --coverage`: no run reports it unasked.
+        enabled: false,
         provider: 'v8',
         reporter: ['text', 'lcov'],
         include: [sources],

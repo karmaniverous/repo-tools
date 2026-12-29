@@ -31,9 +31,13 @@ export const ${name} = (a: number): number => ${body};
 
 import { ${name} } from './index';
 
-it('adds', () => {
-  expect(${name}(1)).toBe(${String(adds + 1)});
-});
+it(
+  'adds',
+  { meta: { harm: 'silent-failure', catches: 'a sum that is off by one' } },
+  () => {
+    expect(${name}(1)).toBe(${String(adds + 1)});
+  },
+);
 `,
 });
 
@@ -66,6 +70,15 @@ export const libraryRepo: RepoFiles = {
   },
   'README.md': '# widget\n',
   ...source('next'),
+  // The test's `meta` compiles only with the types from the Vitest preset: the
+  // repo's verify fails if the tarball loses them.
+  'eslint.config.ts': `import { createEslintConfig } from '@karmaniverous/repo-tools/eslint';
+
+export default createEslintConfig({
+  justifyTests: true,
+  tsconfigRootDir: import.meta.dirname,
+});
+`,
 };
 
 /**

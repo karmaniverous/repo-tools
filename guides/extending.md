@@ -191,7 +191,7 @@ What happens where both layers have the same file depends on that ownership:
 
 A repo that doesn't get the folder your version of a replaced file or block is in keeps `repo-tools`' own, so put a version for every repo in `base`.
 
-To change one line of `.gitignore`, `.prettierignore` or `.gitattributes`, you needn't replace the block. Your lines come after `repo-tools`', and there a later line wins: `!docs/` in your `gitignore` template undoes its `docs/`. Replace `AGENTS.md` if your repos don't change shared content in `repo-tools`, or if your `verify` differs: its block describes both.
+To change one line of `.gitignore`, `.prettierignore` or `.gitattributes`, you needn't replace the block. Your lines come after `repo-tools`', and there a later line wins: `!docs/` in your `gitignore` template undoes its `docs/`. Replace `AGENTS.md` if your repos don't change shared content in `repo-tools`, or if your `verify` differs: its block describes both. Carry over the "Tests" section, with its list of harms, from [the original](https://github.com/karmaniverous/repo-tools/blob/main/templates/base/AGENTS.md): it is in no other file.
 
 ### Scripts
 

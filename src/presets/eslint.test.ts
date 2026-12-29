@@ -12,10 +12,13 @@ const levelBlock = (config: Linter.Config[]): Linter.Config => {
 };
 
 /** What ESLint applies to a file under the preset. */
-const resolvedConfig = async (file: string) => {
+const resolvedConfig = async (
+  file: string,
+  options?: Parameters<typeof createEslintConfig>[0],
+) => {
   const eslint = new ESLint({
     overrideConfigFile: true,
-    overrideConfig: createEslintConfig(),
+    overrideConfig: createEslintConfig(options),
   });
   return (await eslint.calculateConfigForFile(file)) as {
     rules: Partial<Record<string, [number, ...unknown[]]>>;
@@ -101,6 +104,25 @@ describe('createEslintConfig', () => {
     const { rules } = await resolvedConfig(file);
     expect(rules['vitest/no-disabled-tests']?.[0]).toBe(severity);
   });
+
+  it(
+    'makes tests say why they exist only when asked to, and nothing but tests',
+    {
+      meta: {
+        harm: 'broken-upgrade',
+        catches: 'every test of a repo that never asked for it fails lint',
+      },
+    },
+    async () => {
+      const entry = async (file: string, justifyTests?: boolean) =>
+        (await resolvedConfig(file, { justifyTests })).rules[
+          'repo-tools/justify-tests'
+        ];
+      expect(await entry('src/a.test.ts', true)).toEqual([2]);
+      expect(await entry('src/a.ts', true)).toBeUndefined();
+      expect(await entry('src/a.test.ts')).toBeUndefined();
+    },
+  );
 
   it('limits code lines when maxLines is set', () => {
     expect(levelBlock(createEslintConfig({ maxLines: 300 })).rules).toEqual(
