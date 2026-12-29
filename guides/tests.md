@@ -29,16 +29,21 @@ describe('scoped keys', { meta: { harm: 'access' } }, () => {
 - Write both fields in place, as plain text: ESLint doesn't look inside a variable, so a `meta` kept in one counts as missing. Nor does it know a test function imported under a name of its own, such as `dbTest`: import it as `it` or `test`.
 - TypeScript knows both fields from the Vitest preset, which the seeded `vitest.config.ts` imports. If a package's tests have a tsconfig of their own that leaves out `vitest.config.ts`, add a file it includes, such as `src/vitest.d.ts`, with `import type {} from '@karmaniverous/repo-tools/vitest';`.
 
-ESLint can tell that both fields are filled in, not that the harm is on the list or that the reason is true. That is for the review, which looks the harm up in `AGENTS.md` and tries to get rid of each new test:
+ESLint can tell that both fields are filled in, not that the harm is on the list or that the reason is true. A test that doesn't catch its bug can look fine, so the review looks the harm up in `AGENTS.md` and then tries each new test out:
 
-1. Put the bug that `catches` names into the code.
-2. Run the rest of `verify` without the tests. If something complains, delete the test.
-3. Run the test. If it passes, delete it: it doesn't catch what it says.
-4. Run the other tests. If one of them fails too, delete one of the two, or say why both stay.
+1. Put the bug that `catches` names into the code, and run the test. If it passes, it doesn't catch what it says: fix it or delete it. This is the step that matters most, because nothing in the text shows it.
+2. Run the rest of `verify` without the tests. If something there refuses the bug, write the bug as someone would by accident, without the unused variable or the type error that gave it away. Delete the test only if every likely form of the bug is refused.
+3. Run the other tests. If one of them fails too, delete one of the two, or say why both stay.
+
+A `describe` with both fields speaks for every test in it, also for a hundred that `it.each` makes from a table or a folder of files. ESLint can't tell whether each of them earns its place: the review asks which of them would fail alone.
 
 `npx vitest run --coverage` shows which code no test reaches. It is off otherwise, and it is a place to look, not a target: code that no test reaches needs one only for a bug you would mind.
 
 In a repo without `justifyTests`, give the harm and the bug of each new test in the pull request.
+
+## Deleting tests
+
+A deleted test may have been the only one to catch a bug you would mind. Where the tests to delete touch a harm on the list, put the bug they caught into the code and run what is left. If nothing fails, keep one test for it, or make a rule. Have someone other than the author of the deletion look for such bugs as well.
 
 ## Harms
 
