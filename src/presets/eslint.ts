@@ -1,8 +1,8 @@
 /**
  * `createEslintConfig`: the one ESLint level for every karmaniverous repo
  * (strict and stylistic type-checked TypeScript, TSDoc syntax, sorted
- * imports, Prettier), Vitest rules for tests, and an optional file-length
- * limit. Loaded by ESLint itself, so it imports `eslint` (a peer).
+ * imports, no unchecked type assertions, Prettier), Vitest rules for tests,
+ * and an optional file-length limit. Loaded by ESLint itself, so it imports `eslint` (a peer).
  *
  * @module
  */
@@ -18,6 +18,7 @@ import tseslint from 'typescript-eslint';
 import { z } from 'zod';
 
 import { parseOrThrow } from '../util/parseOrThrow.ts';
+import { uncheckedAssertions } from './uncheckedAssertions.ts';
 
 /** Build and tool output no repo lints. */
 const defaultIgnores = [
@@ -96,10 +97,18 @@ export const createEslintConfig = (
       },
       plugins: {
         prettier: prettierPlugin,
+        'repo-tools': {
+          rules: { 'no-unchecked-assertion': uncheckedAssertions },
+        },
         'simple-import-sort': simpleImportSortPlugin,
         tsdoc: tsdocPlugin,
       },
       rules: {
+        // `{ … } as T` hides a missing property: annotate, or use `satisfies`.
+        '@typescript-eslint/consistent-type-assertions': [
+          'error',
+          { assertionStyle: 'as', objectLiteralTypeAssertions: 'never' },
+        ],
         '@typescript-eslint/consistent-type-imports': 'error',
         // `map.get(key)!` is allowed; one that changes nothing is still an error.
         '@typescript-eslint/no-non-null-assertion': 'off',
@@ -107,6 +116,7 @@ export const createEslintConfig = (
           'error',
           { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
         ],
+        'repo-tools/no-unchecked-assertion': 'error',
         'simple-import-sort/imports': 'error',
         'simple-import-sort/exports': 'error',
         'tsdoc/syntax': 'error',

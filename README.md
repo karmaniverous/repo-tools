@@ -78,7 +78,7 @@ The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/
 | TypeScript | `tsconfig/base.json`, plus `library.json`, `service.json` and `app.json` (JSX and the DOM) to compose after it | `tsconfig.json`: `extends`, `include` |
 | TypeDoc | `typedoc/base.json`, with no paths: leaves out what a page marks with `<!-- TYPEDOC_EXCLUDE -->` … `<!-- /TYPEDOC_EXCLUDE -->`, shows each published package's current release under the home page's title, and [wants a comment on everything exported](#documented-properties) | `typedoc.json` at the root: `extends`, `entryPoints`, `out` |
 | Prettier | `@karmaniverous/repo-tools/prettier`: single quotes, and Markdown paragraphs on one line | `"prettier": "@karmaniverous/repo-tools/prettier"` in `package.json` |
-| ESLint | `createEslintConfig()`: every strict and stylistic type-checked TypeScript rule except `no-non-null-assertion`, TSDoc syntax, sorted imports, Prettier, Vitest rules for tests, every finding an error; options `maxLines` (code lines, not counting blanks and comments), `ignores`, `rules` (`error` or `off`), `tsconfigRootDir` | `eslint.config.ts` |
+| ESLint | `createEslintConfig()`: every strict and stylistic type-checked TypeScript rule except `no-non-null-assertion`, no [unchecked type assertions](#type-assertions), TSDoc syntax, sorted imports, Prettier, Vitest rules for tests, every finding an error; options `maxLines` (code lines, not counting blanks and comments), `ignores`, `rules` (`error` or `off`), `tsconfigRootDir` | `eslint.config.ts` |
 | Vitest | `createVitestConfig({ root })`: V8 coverage over `src/`, reported and not gated; no tests from `dist/` or `.rollup.cache/`; 30 seconds for a test, a hook and the shutdown, and 10 for `expect.poll`; jsdom for an `app`; any Vitest config merges over it | `vitest.config.ts` |
 | Rollup | `createRollupConfig({ entries, bin, plugins })`: ESM and `.d.ts` per entry, a CLI with a shebang per `bin` (`dist/cli/<name>/index.js`), dependencies and peers external; `plugins`, a function, adds the package's own to each JavaScript build | `rollup.config.ts` |
 | knip | `createKnipConfig({ root, overrides })`: a workspace per package, entries and project files found by layout, an export used only in its own file accepted; `overrides` merge per workspace directory | `knip.config.ts` |
@@ -95,6 +95,18 @@ export default createVitestConfig({ root: import.meta.dirname });
 ```
 
 ESLint passes when all it finds is warnings, so set your own rules to `error`: `createEslintConfig` refuses `warn` in `rules`, but can't check a block you add after it.
+
+### Type assertions
+
+ESLint refuses the assertions that hide a value of the wrong type, in tests too, because code that has one still compiles after the type has changed:
+
+| Refused | By |
+| --- | --- |
+| `x as unknown as T`, and any other assertion made on an assertion | `repo-tools/no-unchecked-assertion` |
+| `x as never` | `repo-tools/no-unchecked-assertion` |
+| `{} as T` and `{ a: 1 } as T` | `@typescript-eslint/consistent-type-assertions` |
+
+Give the value its type instead: `const x: T = { … }`, `satisfies T`, a factory that returns a complete `T`, or a schema's `parse`. Where a function needs only part of a large type, let it ask for that part (`Pick<T, 'send'>`). For a test that passes something wrong on purpose, put `// @ts-expect-error -- <why>` on the line above: it fails once TypeScript accepts the value.
 
 The Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds `eslint.config.ts` and each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's. `sync` also writes `tsdoc.json`, which defines TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them, whether or not the repo has TypeDoc. The seeded `tsconfig.json` extends `base.json`, and `app.json` too in a repo that is one `app`: add the other kind bases your packages need. An app also adds the folders its build writes, beyond the `dist` they all exclude, to `exclude` there, to `ignores` in `eslint.config.ts`, and to `.gitignore` and `.prettierignore`.
 

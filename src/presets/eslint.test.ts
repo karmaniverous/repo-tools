@@ -59,6 +59,18 @@ describe('createEslintConfig', () => {
     },
   );
 
+  it.each(['src/a.ts', 'src/a.test.ts', 'src/a.spec.tsx'])(
+    'bans unchecked type assertions in %s',
+    async (file) => {
+      const { rules } = await resolvedConfig(file);
+      expect(rules['repo-tools/no-unchecked-assertion']?.[0]).toBe(2);
+      expect(rules['@typescript-eslint/consistent-type-assertions']).toEqual([
+        2,
+        { assertionStyle: 'as', objectLiteralTypeAssertions: 'never' },
+      ]);
+    },
+  );
+
   it.each(['src/a.ts', 'src/a.test.ts', 'src/a.spec.tsx', 'a.js'])(
     'makes every finding in %s an error, because ESLint passes on warnings',
     async (file) => {

@@ -56,7 +56,8 @@ describe('createVitestConfig', () => {
 
   it('refuses an unknown kind', async () => {
     await expect(
-      createVitestConfig({ kinds: ['site'] as unknown as ['app'] }),
+      // @ts-expect-error -- not a kind
+      createVitestConfig({ kinds: ['site'] }),
     ).rejects.toThrow(/createVitestConfig: kinds/);
   });
 });
