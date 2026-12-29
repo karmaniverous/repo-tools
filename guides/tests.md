@@ -43,7 +43,7 @@ In a repo without `justifyTests`, give the harm and the bug of each new test in 
 
 ## Deleting tests
 
-A deleted test may have been the only one to catch a bug you would mind. Where the tests to delete touch a harm on the list, put the bug they caught into the code and run what is left. If nothing fails, keep one test for it, or make a rule. Have someone other than the author of the deletion look for such bugs as well.
+A deleted test may have been the only one to catch a bug you would mind. Where the tests to delete touch a harm on the list, put the bug they caught into the code and run what is left. If nothing fails, keep one test for it, at least until a person approves a rule that replaces it. Have someone other than the author of the deletion look for such bugs as well.
 
 ## Harms
 
@@ -52,7 +52,7 @@ The list of harms lives in `AGENTS.md` at the repo's root, and nowhere else. `sy
 ```text
 ## Harms
 
-- `wrong-invoice`: a client is billed the wrong amount. Prompted by 1.4.0, which billed two clients twice.
+- `missed-deadline`: someone hears of a deadline too late to meet it. Prompted by 1.4.0, which sent its reminders a day late.
 
 ## Harms we accept
 
