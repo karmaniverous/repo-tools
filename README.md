@@ -96,23 +96,23 @@ export default createVitestConfig({ root: import.meta.dirname });
 
 ESLint passes when all it finds is warnings, so set your own rules to `error`: `createEslintConfig` refuses `warn` in `rules`, but can't check a block you add after it.
 
+The Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds `eslint.config.ts` and each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's. `sync` also writes `tsdoc.json`, which defines TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them, whether or not the repo has TypeDoc. The seeded `tsconfig.json` extends `base.json`, and `app.json` too in a repo that is one `app`: add the other kind bases your packages need. An app also adds the folders its build writes, beyond the `dist` they all exclude, to `exclude` there, to `ignores` in `eslint.config.ts`, and to `.gitignore` and `.prettierignore`.
+
+<a id="documented-properties"></a>TypeDoc fails when something exported has no comment, a property included, except one that no source declares, such as a value of a `z.enum`. A package with many such properties can put that off: add `@karmaniverous/repo-tools/typedoc/optional-properties.json` to `extends`, after the base, in the `typedoc.json` of the package itself, and take it out once they have comments. A property whose type is written out as a function still needs its comment. In a repo with workspaces, the root's `typedoc.json` needs it too when the docs cover only that one package.
+
+The Vitest and knip presets expect a package's sources in `src/`. For sources elsewhere, pass the folders in Vitest's `test.coverage.include` and in knip's `overrides` for that package (`project`, and `entry` for the files that nothing imports; [an example](https://github.com/karmaniverous/repo-tools/blob/main/guides/extending.md#a-repo-whose-checks-need-more-than-npm)). `vi.waitFor` and `vi.waitUntil` have no setting for their limit of 1 second: pass a `timeout` where a busy machine could take longer. A repo that gives a test 10 seconds or less should lower `expect.poll.timeout` too, or a poll that never passes ends as a timeout, without its assertion.
+
 ### Type assertions
 
 ESLint refuses the assertions that hide a value of the wrong type, in tests too, because code that has one still compiles after the type has changed:
 
 | Refused | By |
 | --- | --- |
-| `x as unknown as T`, and any other assertion made on an assertion | `repo-tools/no-unchecked-assertion` |
+| `x as unknown as T`, and any other assertion made on an assertion, `as const` included | `repo-tools/no-unchecked-assertion` |
 | `x as never` | `repo-tools/no-unchecked-assertion` |
 | `{} as T` and `{ a: 1 } as T` | `@typescript-eslint/consistent-type-assertions` |
 
-Give the value its type instead: `const x: T = { … }`, `satisfies T`, a factory that returns a complete `T`, or a schema's `parse`. Where a function needs only part of a large type, let it ask for that part (`Pick<T, 'send'>`). For a test that passes something wrong on purpose, put `// @ts-expect-error -- <why>` on the line above: it fails once TypeScript accepts the value.
-
-The Vitest, knip and release-it factories return promises, which each tool accepts as a config file's default export. `sync` seeds `eslint.config.ts` and each of these config files once, passing its own folder and no `kinds`, and after that it is the repo's. `sync` also writes `tsdoc.json`, which defines TypeDoc's tags (`@module`, `@category`, …) so the TSDoc lint rule accepts them, whether or not the repo has TypeDoc. The seeded `tsconfig.json` extends `base.json`, and `app.json` too in a repo that is one `app`: add the other kind bases your packages need. An app also adds the folders its build writes, beyond the `dist` they all exclude, to `exclude` there, to `ignores` in `eslint.config.ts`, and to `.gitignore` and `.prettierignore`.
-
-<a id="documented-properties"></a>TypeDoc fails when something exported has no comment, a property included, except one that no source declares, such as a value of a `z.enum`. A package with many such properties can put that off: add `@karmaniverous/repo-tools/typedoc/optional-properties.json` to `extends`, after the base, in the `typedoc.json` of the package itself, and take it out once they have comments. A property whose type is written out as a function still needs its comment. In a repo with workspaces, the root's `typedoc.json` needs it too when the docs cover only that one package.
-
-The Vitest and knip presets expect a package's sources in `src/`. For sources elsewhere, pass the folders in Vitest's `test.coverage.include` and in knip's `overrides` for that package (`project`, and `entry` for the files that nothing imports; [an example](https://github.com/karmaniverous/repo-tools/blob/main/guides/extending.md#a-repo-whose-checks-need-more-than-npm)). `vi.waitFor` and `vi.waitUntil` have no setting for their limit of 1 second: pass a `timeout` where a busy machine could take longer. A repo that gives a test 10 seconds or less should lower `expect.poll.timeout` too, or a poll that never passes ends as a timeout, without its assertion.
+Give the value its type instead: `const x: T = { … }`, `satisfies T`, a factory that returns a complete `T`, or a schema's `parse`. Where a function needs only part of a large type, let it ask for that part (`Pick<T, 'send'>`). For a test that passes something wrong on purpose, put `// @ts-expect-error -- <why>` right above the line with the error, with a reason of a few words (ESLint wants at least 10 characters): it fails once TypeScript accepts the value.
 
 ## Scripts
 

@@ -2,7 +2,8 @@
  * `createEslintConfig`: the one ESLint level for every karmaniverous repo
  * (strict and stylistic type-checked TypeScript, TSDoc syntax, sorted
  * imports, no unchecked type assertions, Prettier), Vitest rules for tests,
- * and an optional file-length limit. Loaded by ESLint itself, so it imports `eslint` (a peer).
+ * and an optional file-length limit. Loaded by ESLint itself, so it imports
+ * `eslint` (a peer).
  *
  * @module
  */
