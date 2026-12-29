@@ -8,7 +8,7 @@ A test has to be run, read and changed for as long as it exists. This guide show
 
 ## Before writing one
 
-`npm run verify` runs the compiler, ESLint, knip, `sync --check`, the build and the docs as well as the tests. A bug that one of them catches needs no test, and a kind of bug that one of them could catch needs a rule rather than many tests: see [Extending the checks](#extending-the-checks).
+`npm run verify` runs the compiler, ESLint, knip, `sync --check`, the build and the docs as well as the tests. A bug that one of them catches needs no test. For a kind of bug that one of them could catch, make a stricter type or a schema instead of tests, or propose a lint rule: see [Extending the checks](#extending-the-checks).
 
 ## Why a test exists
 
@@ -26,7 +26,7 @@ describe('scoped keys', { meta: { harm: 'access' } }, () => {
 
 - Vitest passes a `describe`'s `meta` down, so either field can stand there once for all its tests.
 - `harm` is one of a fixed list, which ESLint names when a test has none of them. The shared ones and their meanings are in [`testHarms.ts`](https://github.com/karmaniverous/repo-tools/blob/main/src/presets/testHarms.ts).
-- Write both fields in place, as plain text: ESLint doesn't look inside a variable, so a `meta` kept in one counts as missing.
+- Write both fields in place, as plain text: ESLint doesn't look inside a variable, so a `meta` kept in one counts as missing. Nor does it know a test function imported under a name of its own, such as `dbTest`: import it as `it` or `test`.
 - TypeScript knows both fields from the Vitest preset, which the seeded `vitest.config.ts` imports. If a package's tests have a tsconfig of their own that leaves out `vitest.config.ts`, add a file it includes, such as `src/vitest.d.ts`, with `import type {} from '@karmaniverous/repo-tools/vitest';`.
 
 ESLint can tell that a reason is there, not that it is true. That is for the review, which tries to get rid of each new test:

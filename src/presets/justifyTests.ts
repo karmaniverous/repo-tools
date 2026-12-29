@@ -3,9 +3,9 @@
  * `catches` in its `meta`, or in that of a `describe` around it, whose `meta`
  * Vitest passes down. It reads what is written in place: a `meta` in a
  * variable counts as missing. It follows a renamed import and a variable made
- * from `it`, but not `import *` or the `it` that a `describe` hands to its
- * callback. Whether `catches` is true is the reviewer's to
- * say.
+ * from `it`, but not `import *`, a test function imported under a name of its
+ * own (`dbTest`), or the `it` that a `describe` hands to its callback. Whether
+ * `catches` is true is the reviewer's to say.
  *
  * @module
  */
@@ -20,6 +20,7 @@ type Call = Extract<
 type Node = Call['callee'] | Call['arguments'][number];
 
 const suites = ['describe', 'suite'];
+const tests = ['it', 'test'];
 
 /** What takes an argument first, and returns the function that defines the test. */
 const parameterized = ['each', 'extend', 'for', 'override', 'runIf', 'skipIf'];
@@ -47,11 +48,14 @@ const chainOf = (node: Node): { root: Node; members: string[] } => {
   return { root, members: [...members, name] };
 };
 
-/** The definition of a name in the innermost scope that has it; a global has none. */
-const definedAs = (name: string, from: Scope.Scope) => {
+/** A name's variable in the innermost scope that has it; a global has none. */
+const variableOf = (
+  name: string,
+  from: Scope.Scope,
+): Scope.Variable | undefined => {
   for (let scope: Scope.Scope | null = from; scope; scope = scope.upper) {
     const variable = scope.set.get(name);
-    if (variable) return variable.defs.at(0);
+    if (variable) return variable;
   }
   return undefined;
 };
@@ -65,19 +69,26 @@ const definedAs = (name: string, from: Scope.Scope) => {
 const vitestPath = (
   node: Node,
   scope: Scope.Scope,
-  seen: readonly string[] = [],
+  seen: readonly Scope.Variable[] = [],
 ): string[] | undefined => {
   const { root, members } = chainOf(node);
   if (
     root.type !== 'Identifier' ||
-    seen.includes(root.name) ||
     !members.every((name) => modifiers.includes(name))
   )
     return undefined;
-  const def = definedAs(root.name, scope);
-  if (def?.type === 'Variable') {
-    if (def.node.id.type !== 'Identifier' || !def.node.init) return undefined;
-    const from = vitestPath(def.node.init, scope, [...seen, root.name]);
+  const variable = variableOf(root.name, scope);
+  const def = variable?.defs.at(0);
+  if (variable && def?.type === 'Variable') {
+    const { id, init } = def.node;
+    if (id.type !== 'Identifier' || !init || seen.includes(variable))
+      return undefined;
+    const from =
+      vitestPath(init, variable.scope, [...seen, variable]) ??
+      // `const it = dbTest.extend(…)`: whatever `dbTest` is, this is a test.
+      (tests.includes(root.name) && chainOf(init).members.includes('extend')
+        ? [root.name]
+        : undefined);
     return from && [...from, ...members];
   }
   if (def && def.type !== 'ImportBinding') return undefined;
@@ -86,9 +97,7 @@ const vitestPath = (
     def.node.imported.type === 'Identifier'
       ? def.node.imported.name
       : root.name;
-  return ['it', 'test', ...suites].includes(name)
-    ? [name, ...members]
-    : undefined;
+  return [...tests, ...suites].includes(name) ? [name, ...members] : undefined;
 };
 
 /** What a call defines, if anything. */

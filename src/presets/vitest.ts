@@ -1,9 +1,9 @@
 /**
  * `createVitestConfig`: Vitest, with V8 coverage over `src/` set up for
  * `vitest run --coverage` but off otherwise; `app` runs in jsdom and covers
- * `.tsx`. Its time limits allow for a busy machine. Tests in `dist/` and `.rollup.cache/` don't run.
- * The repo's own options merge over it. Loaded by Vitest, so it imports
- * `vitest` (a peer).
+ * `.tsx`. Its time limits allow for a busy machine. Tests in `dist/` and
+ * `.rollup.cache/` don't run. The repo's own options merge over it. Loaded by
+ * Vitest, so it imports `vitest` (a peer).
  *
  * @module
  */

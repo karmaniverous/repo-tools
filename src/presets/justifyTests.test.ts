@@ -34,6 +34,7 @@ describe(
       "import { it } from './fixtures'; it('a', () => {});",
       "import { it as base } from 'vitest'; base('a', () => {});",
       "const dbTest = it.extend({}).override({}); dbTest('a', () => {});",
+      "import { base } from './fixtures'; const it = base.extend({}); it('a', () => {});",
       "it('a', options, () => {});",
       "it('a', { meta: { harm: 'other', catches: ' ' } }, () => {});",
     ])('refuses %s', (code) => {
