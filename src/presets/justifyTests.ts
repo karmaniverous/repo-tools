@@ -5,13 +5,12 @@
  * variable counts as missing. It follows a renamed import and a variable made
  * from `it`, but not `import *`, a test function imported under a name of its
  * own (`dbTest`), or the `it` that a `describe` hands to its callback. Whether
- * `catches` is true is the reviewer's to say.
+ * the harm is a real one, listed in the repo's `AGENTS.md`, and `catches` is
+ * true, is the reviewer's to say.
  *
  * @module
  */
 import type { Rule, Scope, SourceCode } from 'eslint';
-
-import { justifyTestsSchema, sharedHarms } from './testHarms.ts';
 
 type Call = Extract<
   Parameters<SourceCode['getScope']>[0],
@@ -142,7 +141,7 @@ const textOf = (value: Node | undefined): string | undefined => {
     : undefined;
 };
 
-/** Wants `harm` and `catches` for every test; its one option adds harms to the shared ones. */
+/** Wants `harm` and `catches` for every test. */
 export const justifyTests: Rule.RuleModule = {
   meta: {
     type: 'problem',
@@ -150,39 +149,26 @@ export const justifyTests: Rule.RuleModule = {
     messages: {
       catches:
         'Say which bug this test catches, in one concrete sentence of plain text: `catches` in its `meta`, or in that of a `describe` around it.',
-      harm: 'Say what goes wrong for someone if the bug ships: `harm` in the `meta` of this test, or of a `describe` around it. One of: {{ harms }}. If none fits, the test may not be worth having.',
+      harm: 'Say what goes wrong for someone if the bug ships: `harm` in the `meta` of this test, or of a `describe` around it. AGENTS.md lists the harms. If none fits, the test may not be worth having.',
     },
-    // The options are checked by the schema they are parsed with.
-    schema: false,
+    schema: [],
   },
-  create: (context) => {
-    const harms = {
-      ...sharedHarms,
-      ...justifyTestsSchema.parse(context.options[0] ?? {}).harms,
-    };
-    return {
-      CallExpression: (node) => {
-        if (definitionOf(node, context) !== 'test') return;
-        const metas = [node, ...context.sourceCode.getAncestors(node).reverse()]
-          .filter((n) => n.type === 'CallExpression')
-          .filter((n) => n === node || definitionOf(n, context) === 'suite')
-          .map((n) => valueOf(n.arguments[1], 'meta'));
-        /** A field's text from the innermost `meta` that has it, as Vitest merges them. */
-        const field = (name: string) =>
-          textOf(
-            metas
-              .map((meta) => valueOf(meta, name))
-              .find((value) => value !== undefined),
-          );
-        if (!Object.hasOwn(harms, field('harm') ?? ''))
-          context.report({
-            node: node.callee,
-            messageId: 'harm',
-            data: { harms: Object.keys(harms).join(', ') },
-          });
-        if (!field('catches'))
-          context.report({ node: node.callee, messageId: 'catches' });
-      },
-    };
-  },
+  create: (context) => ({
+    CallExpression: (node) => {
+      if (definitionOf(node, context) !== 'test') return;
+      const metas = [node, ...context.sourceCode.getAncestors(node).reverse()]
+        .filter((n) => n.type === 'CallExpression')
+        .filter((n) => n === node || definitionOf(n, context) === 'suite')
+        .map((n) => valueOf(n.arguments[1], 'meta'));
+      /** A field's text from the innermost `meta` that has it, as Vitest merges them. */
+      const field = (name: string) =>
+        textOf(
+          metas
+            .map((meta) => valueOf(meta, name))
+            .find((value) => value !== undefined),
+        );
+      for (const messageId of ['harm', 'catches'])
+        if (!field(messageId)) context.report({ node: node.callee, messageId });
+    },
+  }),
 };

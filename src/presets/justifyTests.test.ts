@@ -36,7 +36,7 @@ describe(
       "const dbTest = it.extend({}).override({}); dbTest('a', () => {});",
       "import { base } from './fixtures'; const it = base.extend({}); it('a', () => {});",
       "it('a', options, () => {});",
-      "it('a', { meta: { harm: 'other', catches: ' ' } }, () => {});",
+      "it('a', { meta: { harm: '', catches: ' ' } }, () => {});",
     ])('refuses %s', (code) => {
       expect(findings(code)).toEqual(['harm', 'catches']);
     });

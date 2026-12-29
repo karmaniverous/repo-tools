@@ -20,7 +20,6 @@ import { z } from 'zod';
 
 import { parseOrThrow } from '../util/parseOrThrow.ts';
 import { justifyTests } from './justifyTests.ts';
-import { justifyTestsSchema } from './testHarms.ts';
 import { uncheckedAssertions } from './uncheckedAssertions.ts';
 
 /** Build and tool output no repo lints. */
@@ -56,8 +55,8 @@ const ruleEntrySchema = z.custom<Linter.RuleEntry>(
 export const eslintOptionsSchema = z.strictObject({
   /** The most code lines a file may have (blank lines and comments not counted); no limit when absent. */
   maxLines: z.int().positive().optional(),
-  /** Every test must say in its `meta` which harm it prevents and which bug it catches; `harms` adds the repo's own to the shared ones. Off when absent. */
-  justifyTests: justifyTestsSchema.optional(),
+  /** Whether every test must say in its `meta` which harm it prevents and which bug it catches; off by default. */
+  justifyTests: z.boolean().default(false),
   /** Globs ignored besides build and tool output. */
   ignores: z.array(z.string()).default([]),
   /** Rules for TypeScript files, applied after the level's own. */
@@ -151,7 +150,7 @@ export const createEslintConfig = (
       extends: [vitest.configs.recommended],
       rules: {
         'vitest/no-disabled-tests': 'error',
-        ...(justify ? { 'repo-tools/justify-tests': ['error', justify] } : {}),
+        ...(justify ? { 'repo-tools/justify-tests': 'error' } : {}),
       },
     },
     prettierConfig,

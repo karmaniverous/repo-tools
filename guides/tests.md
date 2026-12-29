@@ -12,7 +12,7 @@ A test has to be run, read and changed for as long as it exists. This guide show
 
 ## Why a test exists
 
-With `createEslintConfig({ justifyTests: {} })`, ESLint refuses a test, in a `*.test.ts` or `*.spec.ts` file, that doesn't say why it exists. It says so in Vitest's `meta`: `harm`, what goes wrong for someone if the bug ships, and `catches`, that bug in one concrete sentence.
+With `createEslintConfig({ justifyTests: true })`, ESLint refuses a test, in a `*.test.ts` or `*.spec.ts` file, that doesn't say why it exists. It says so in Vitest's `meta`: `harm`, what goes wrong for someone if the bug ships, and `catches`, that bug in one concrete sentence.
 
 ```ts
 describe('scoped keys', { meta: { harm: 'access' } }, () => {
@@ -25,11 +25,11 @@ describe('scoped keys', { meta: { harm: 'access' } }, () => {
 ```
 
 - Vitest passes a `describe`'s `meta` down, so either field can stand there once for all its tests.
-- `harm` is one of a fixed list, which ESLint names when a test has none of them. The shared ones and their meanings are in [`testHarms.ts`](https://github.com/karmaniverous/repo-tools/blob/main/src/presets/testHarms.ts).
+- `harm` is one of the names that the repo's `AGENTS.md` lists: see [Harms](#harms).
 - Write both fields in place, as plain text: ESLint doesn't look inside a variable, so a `meta` kept in one counts as missing. Nor does it know a test function imported under a name of its own, such as `dbTest`: import it as `it` or `test`.
 - TypeScript knows both fields from the Vitest preset, which the seeded `vitest.config.ts` imports. If a package's tests have a tsconfig of their own that leaves out `vitest.config.ts`, add a file it includes, such as `src/vitest.d.ts`, with `import type {} from '@karmaniverous/repo-tools/vitest';`.
 
-ESLint can tell that a reason is there, not that it is true. That is for the review, which tries to get rid of each new test:
+ESLint can tell that both fields are filled in, not that the harm is on the list or that the reason is true. That is for the review, which looks the harm up in `AGENTS.md` and tries to get rid of each new test:
 
 1. Put the bug that `catches` names into the code.
 2. Run the rest of `verify` without the tests. If something complains, delete the test.
@@ -40,18 +40,29 @@ ESLint can tell that a reason is there, not that it is true. That is for the rev
 
 In a repo without `justifyTests`, give the harm and the bug of each new test in the pull request.
 
+## Harms
+
+The list of harms lives in `AGENTS.md` at the repo's root, and nowhere else. `sync` writes the shared harms in its block, under "Harms". The repo's own go outside the block, under a heading of the same name:
+
+```text
+## Harms
+
+- `wrong-invoice`: a client is billed the wrong amount. Prompted by 1.4.0, which billed two clients twice.
+
+## Harms we accept
+
+- A label in the admin page is misspelled: we see it soon, and it costs nothing.
+```
+
+When it is unclear whether a bug would matter, Claude or another agent asks a person, and keeps the answer in one of these two sections. A no is worth keeping too: nobody has to ask again.
+
 ## Extending the checks
 
-A repo extends the checks in its own `eslint.config.ts`, without a change to `repo-tools`:
+A repo adds lint rules in its own `eslint.config.ts`, without a change to `repo-tools`:
 
 ```ts
 export default createEslintConfig({
-  justifyTests: {
-    harms: {
-      // 1.4.0 billed two clients twice; nothing on the shared list fits.
-      'wrong-invoice': 'a client is billed the wrong amount',
-    },
-  },
+  justifyTests: true,
   rules: {
     // Two jobs ended before their last log lines were written.
     'no-restricted-properties': [
@@ -63,9 +74,8 @@ export default createEslintConfig({
 });
 ```
 
-- **Harms** are added to the shared ones, each with what it means. A name that is already shared is an error, so when a harm moves into the shared list, ESLint tells the repo to take out its own.
-- **Rules** in `rules` are for TypeScript files; add a block after the config for anything else. ESLint replaces a rule's options rather than merging them, so before setting a rule that the shared level sets too, look up its options with `npx eslint --print-config <file>` and repeat the ones to keep.
+`rules` are for TypeScript files; add a block after the config for anything else. ESLint replaces a rule's options rather than merging them, so before setting a rule that the shared level sets too, look up its options with `npx eslint --print-config <file>` and repeat the ones to keep.
 
-Claude and other agents propose an extension, and a person approves it before it is applied. The proposal says what happened that the present checks don't cover. Once approved, that goes in a comment beside the extension, and the pull request lists the extension separately.
+Claude and other agents propose a rule or a harm, and a person approves it before it is applied. The proposal says what happened that the present checks don't cover. For a rule, that then goes in a comment beside it. The pull request lists each one separately.
 
-An extension belongs to the repo that needs it. When several repos have added the same one, propose moving it into `repo-tools`, for a person to approve as well. Propose removing an extension that hasn't earned its place.
+A harm or a rule belongs to the repo that needs it. When several repos have added the same one, propose moving it into `repo-tools`, for a person to approve as well. Propose removing one that hasn't earned its place.

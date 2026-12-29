@@ -105,20 +105,24 @@ describe('createEslintConfig', () => {
     expect(rules['vitest/no-disabled-tests']?.[0]).toBe(severity);
   });
 
-  it('makes tests say why they exist only when asked to, and nothing but tests', async () => {
-    const justifyTests = { harms: { 'wrong-invoice': 'a client pays twice' } };
-    const entry = async (
-      file: string,
-      options?: Parameters<typeof createEslintConfig>[0],
-    ) =>
-      (await resolvedConfig(file, options)).rules['repo-tools/justify-tests'];
-    expect(await entry('src/a.test.ts', { justifyTests })).toEqual([
-      2,
-      justifyTests,
-    ]);
-    expect(await entry('src/a.ts', { justifyTests })).toBeUndefined();
-    expect(await entry('src/a.test.ts')).toBeUndefined();
-  });
+  it(
+    'makes tests say why they exist only when asked to, and nothing but tests',
+    {
+      meta: {
+        harm: 'broken-upgrade',
+        catches: 'every test of a repo that never asked for it fails lint',
+      },
+    },
+    async () => {
+      const entry = async (file: string, justifyTests?: boolean) =>
+        (await resolvedConfig(file, { justifyTests })).rules[
+          'repo-tools/justify-tests'
+        ];
+      expect(await entry('src/a.test.ts', true)).toEqual([2]);
+      expect(await entry('src/a.ts', true)).toBeUndefined();
+      expect(await entry('src/a.test.ts')).toBeUndefined();
+    },
+  );
 
   it('limits code lines when maxLines is set', () => {
     expect(levelBlock(createEslintConfig({ maxLines: 300 })).rules).toEqual(
@@ -157,7 +161,6 @@ describe('createEslintConfig', () => {
 
   it.each([
     [{ maxLines: 0 }, /maxLines/],
-    [{ justifyTests: { harms: { access: 'x' } } }, /already a shared harm/],
     [{ rules: { x: {} } }, /a rule entry/],
     [{ rules: { x: 'warn' } }, /a rule entry/],
     [{ rules: { x: 1 } }, /a rule entry/],

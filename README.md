@@ -116,7 +116,7 @@ Give the value its type instead: `const x: T = { … }`, `satisfies T`, a factor
 
 ### Tests
 
-With `createEslintConfig({ justifyTests: {} })`, ESLint refuses a test that doesn't say in its `meta` which harm it prevents and which bug it catches. [Tests in a repo that uses repo-tools](https://github.com/karmaniverous/repo-tools/blob/main/guides/tests.md) has the details, and how a repo adds harms and rules of its own.
+With `createEslintConfig({ justifyTests: true })`, ESLint refuses a test that doesn't say in its `meta` which harm it prevents and which bug it catches. [Tests in a repo that uses repo-tools](https://github.com/karmaniverous/repo-tools/blob/main/guides/tests.md) has the details, and how a repo adds harms, in its `AGENTS.md`, and rules of its own.
 
 ## Scripts
 

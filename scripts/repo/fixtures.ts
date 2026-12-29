@@ -31,9 +31,13 @@ export const ${name} = (a: number): number => ${body};
 
 import { ${name} } from './index';
 
-it('adds', () => {
-  expect(${name}(1)).toBe(${String(adds + 1)});
-});
+it(
+  'adds',
+  { meta: { harm: 'silent-failure', catches: 'a sum that is off by one' } },
+  () => {
+    expect(${name}(1)).toBe(${String(adds + 1)});
+  },
+);
 `,
 });
 
@@ -66,19 +70,14 @@ export const libraryRepo: RepoFiles = {
   },
   'README.md': '# widget\n',
   ...source('next'),
-  // The compiler knows `harm` only through the preset's types, so this file
-  // fails the repo's typecheck if the tarball loses them.
-  'src/reason.test.ts': `import { expect, it } from 'vitest';
+  // The test's `meta` compiles only with the types from the Vitest preset: the
+  // repo's verify fails if the tarball loses them.
+  'eslint.config.ts': `import { createEslintConfig } from '@karmaniverous/repo-tools/eslint';
 
-import { next } from './index';
-
-it(
-  'says why it exists',
-  { meta: { harm: 'silent-failure', catches: 'a sum that is off by one' } },
-  () => {
-    expect(next(2)).toBe(3);
-  },
-);
+export default createEslintConfig({
+  justifyTests: true,
+  tsconfigRootDir: import.meta.dirname,
+});
 `,
 };
 
