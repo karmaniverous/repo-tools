@@ -26,7 +26,9 @@ What goes wrong for someone if the bug ships:
 - `broken-upgrade`: a working installation stops working after an update.
 - `data-loss`: data is lost, overwritten or damaged.
 - `money`: something costs money that it shouldn't.
+- `outage`: a running system stops working, for a reason other than an update.
 - `secrets`: a password, key or token gets out.
 - `silent-failure`: something doesn't work, and nothing says so.
+- `unwanted-run`: something runs twice, or runs when it was switched off, such as a mail that goes out again. If all the extra run does is cost money, it is `money`.
 
 <!-- repo-tools: managed block end -->
