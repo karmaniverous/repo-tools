@@ -53,13 +53,16 @@ export const npmCli = (): string => {
   return found;
 };
 
-/** The flags for installing into a scratch consumer: quiet, offline-first, no scripts and no lockfile. */
+/**
+ * The flags for installing into a scratch consumer: quiet, no scripts and no
+ * lockfile. Not `--prefer-offline`: npm then trusts a version list in its
+ * cache however old it is, and fails on a version that is newer.
+ */
 export const scratchInstallFlags: readonly string[] = [
   '--no-audit',
   '--no-fund',
   '--ignore-scripts',
   '--no-package-lock',
-  '--prefer-offline',
 ];
 
 /**
