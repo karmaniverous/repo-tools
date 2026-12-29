@@ -11,8 +11,8 @@ import type { Rule } from 'eslint';
 
 const assertion = ':matches(TSAsExpression, TSTypeAssertion)';
 
-/** An assertion made straight on another one; `as const` changes no check. */
-const double = `${assertion}[expression.type=/^TS(AsExpression|TypeAssertion)$/]:not([expression.typeAnnotation.typeName.name='const'])`;
+/** An assertion made straight on another one, `as const` included: `{} as const as T` is no safer than `{} as T`. */
+const double = `${assertion}[expression.type=/^TS(AsExpression|TypeAssertion)$/]`;
 
 /** Bans double assertions and `as never`; it takes no options. */
 export const uncheckedAssertions: Rule.RuleModule = {
