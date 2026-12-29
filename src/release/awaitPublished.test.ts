@@ -76,7 +76,7 @@ describe('awaitPublished', () => {
     const before = process.listeners('SIGINT');
     const exit = vi
       .spyOn(process, 'exit')
-      .mockImplementation(() => undefined as never);
+      .mockImplementation(vi.fn<typeof process.exit>());
     const wait = awaitPublished(versions, dir, { write, interval: 1 });
     const [stop] = process
       .listeners('SIGINT')

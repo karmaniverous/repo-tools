@@ -231,7 +231,8 @@ describe('createKnipConfig', () => {
 
   it('refuses an unknown option', async () => {
     await expect(
-      createKnipConfig({ other: 1 } as Parameters<typeof createKnipConfig>[0]),
+      // @ts-expect-error -- not an option
+      createKnipConfig({ other: 1 }),
     ).rejects.toThrow(/other/);
   });
 });

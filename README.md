@@ -78,7 +78,7 @@ The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/
 | TypeScript | `tsconfig/base.json`, plus `library.json`, `service.json` and `app.json` (JSX and the DOM) to compose after it | `tsconfig.json`: `extends`, `include` |
 | TypeDoc | `typedoc/base.json`, with no paths: leaves out what a page marks with `<!-- TYPEDOC_EXCLUDE -->` … `<!-- /TYPEDOC_EXCLUDE -->`, shows each published package's current release under the home page's title, and [wants a comment on everything exported](#documented-properties) | `typedoc.json` at the root: `extends`, `entryPoints`, `out` |
 | Prettier | `@karmaniverous/repo-tools/prettier`: single quotes, and Markdown paragraphs on one line | `"prettier": "@karmaniverous/repo-tools/prettier"` in `package.json` |
-| ESLint | `createEslintConfig()`: every strict and stylistic type-checked TypeScript rule except `no-non-null-assertion`, TSDoc syntax, sorted imports, Prettier, Vitest rules for tests, every finding an error; options `maxLines` (code lines, not counting blanks and comments), `ignores`, `rules` (`error` or `off`), `tsconfigRootDir` | `eslint.config.ts` |
+| ESLint | `createEslintConfig()`: every strict and stylistic type-checked TypeScript rule except `no-non-null-assertion`, no [unchecked type assertions](#type-assertions), TSDoc syntax, sorted imports, Prettier, Vitest rules for tests, every finding an error; options `maxLines` (code lines, not counting blanks and comments), `ignores`, `rules` (`error` or `off`), `tsconfigRootDir` | `eslint.config.ts` |
 | Vitest | `createVitestConfig({ root })`: V8 coverage over `src/`, reported and not gated; no tests from `dist/` or `.rollup.cache/`; 30 seconds for a test, a hook and the shutdown, and 10 for `expect.poll`; jsdom for an `app`; any Vitest config merges over it | `vitest.config.ts` |
 | Rollup | `createRollupConfig({ entries, bin, plugins })`: ESM and `.d.ts` per entry, a CLI with a shebang per `bin` (`dist/cli/<name>/index.js`), dependencies and peers external; `plugins`, a function, adds the package's own to each JavaScript build | `rollup.config.ts` |
 | knip | `createKnipConfig({ root, overrides })`: a workspace per package, entries and project files found by layout, an export used only in its own file accepted; `overrides` merge per workspace directory | `knip.config.ts` |
@@ -101,6 +101,18 @@ The Vitest, knip and release-it factories return promises, which each tool accep
 <a id="documented-properties"></a>TypeDoc fails when something exported has no comment, a property included, except one that no source declares, such as a value of a `z.enum`. A package with many such properties can put that off: add `@karmaniverous/repo-tools/typedoc/optional-properties.json` to `extends`, after the base, in the `typedoc.json` of the package itself, and take it out once they have comments. A property whose type is written out as a function still needs its comment. In a repo with workspaces, the root's `typedoc.json` needs it too when the docs cover only that one package.
 
 The Vitest and knip presets expect a package's sources in `src/`. For sources elsewhere, pass the folders in Vitest's `test.coverage.include` and in knip's `overrides` for that package (`project`, and `entry` for the files that nothing imports; [an example](https://github.com/karmaniverous/repo-tools/blob/main/guides/extending.md#a-repo-whose-checks-need-more-than-npm)). `vi.waitFor` and `vi.waitUntil` have no setting for their limit of 1 second: pass a `timeout` where a busy machine could take longer. A repo that gives a test 10 seconds or less should lower `expect.poll.timeout` too, or a poll that never passes ends as a timeout, without its assertion.
+
+### Type assertions
+
+ESLint refuses the assertions that hide a value of the wrong type, in tests too, because code that has one still compiles after the type has changed:
+
+| Refused | By |
+| --- | --- |
+| `x as unknown as T`, and any other assertion made on an assertion, `as const` included | `repo-tools/no-unchecked-assertion` |
+| `x as never` | `repo-tools/no-unchecked-assertion` |
+| `{} as T` and `{ a: 1 } as T` | `@typescript-eslint/consistent-type-assertions` |
+
+Give the value its type instead: `const x: T = { … }`, `satisfies T`, a factory that returns a complete `T`, or a schema's `parse`. Where a function needs only part of a large type, let it ask for that part (`Pick<T, 'send'>`). For a test that passes something wrong on purpose, put `// @ts-expect-error -- <why>` right above the line with the error, with a reason of a few words (ESLint wants at least 10 characters): it fails once TypeScript accepts the value.
 
 ## Scripts
 
