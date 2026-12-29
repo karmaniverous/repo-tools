@@ -1,7 +1,6 @@
 /**
  * Vitest config: the shared preset from `createVitestConfig`, imported from
- * `src/` by relative path. Coverage is reported, not gated: cover decisions
- * and error paths, not a percentage.
+ * `src/` by relative path.
  *
  * @module
  */

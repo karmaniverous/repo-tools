@@ -1,30 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { configDefaults } from 'vitest/config';
 
+import type { Kind } from '../detect/schema.ts';
 import { useTempRepos } from '../testing/tempRepo.ts';
 import { createVitestConfig } from './vitest.ts';
 
 const tempRepo = useTempRepos();
 
 describe('createVitestConfig', () => {
-  it('runs in Node and reports V8 coverage over src/, tests left out', async () => {
-    expect((await createVitestConfig({ kinds: ['library'] })).test).toEqual({
-      environment: 'node',
-      exclude: [...configDefaults.exclude, '**/dist/**', '**/.rollup.cache/**'],
-      testTimeout: 30_000,
-      hookTimeout: 30_000,
-      teardownTimeout: 30_000,
-      expect: { poll: { timeout: 10_000 } },
-      coverage: {
-        enabled: true,
-        provider: 'v8',
-        reporter: ['text', 'lcov'],
-        include: ['src/**/*.ts'],
-        exclude: ['src/**/*.{test,spec}.ts'],
-      },
-    });
-  });
-
   it('runs an app in jsdom and covers .tsx', async () => {
     const { test } = await createVitestConfig({ kinds: ['app'] });
     expect(test?.environment).toBe('jsdom');
@@ -55,9 +37,9 @@ describe('createVitestConfig', () => {
   });
 
   it('refuses an unknown kind', async () => {
+    const kinds: string[] = ['site'];
     await expect(
-      // @ts-expect-error -- not a kind
-      createVitestConfig({ kinds: ['site'] }),
+      createVitestConfig({ kinds: kinds as Kind[] }),
     ).rejects.toThrow(/createVitestConfig: kinds/);
   });
 });

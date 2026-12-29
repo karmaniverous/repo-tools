@@ -230,9 +230,7 @@ describe('createKnipConfig', () => {
   });
 
   it('refuses an unknown option', async () => {
-    await expect(
-      // @ts-expect-error -- not an option
-      createKnipConfig({ other: 1 }),
-    ).rejects.toThrow(/other/);
+    const options = { root: '.', other: 1 };
+    await expect(createKnipConfig(options)).rejects.toThrow(/other/);
   });
 });
