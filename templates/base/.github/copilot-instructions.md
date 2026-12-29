@@ -12,7 +12,7 @@ The presumption is that any issue you find has survived the project's existing q
 
 ### No Lint/Check Suppression
 
-Never suggest disabling linting or type-checking rules. This includes `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `noqa`, `noinspection`, or any language/framework equivalent. The code must be fixed, not suppressed. If a rule fires, the code is wrong.
+Never suggest disabling linting or type-checking rules. This includes `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `noqa`, `noinspection`, or any language/framework equivalent. The code must be fixed, not suppressed. If a rule fires, the code is wrong. One exception: `// @ts-expect-error -- <why>` in a test that passes something wrong on purpose.
 
 For test mocks: suggest properly typed partial objects (`Partial<RealType>`, typed mock interfaces) instead of `any` or type-suppression comments. Tests are production code.
 
@@ -46,10 +46,6 @@ If a configuration or validation surface is defined with bare type declarations 
 
 Flag any new code that uses Zod 3 patterns or adds a `zod@^3` dependency. Zod 4 (`zod@^4`) is required for all new work.
 
-### Test Coverage
-
-If a PR adds a new module without a corresponding test file in the same PR, flag it. Tests should cover both happy paths and representative error paths.
-
 ### CHANGELOG Edits
 
 Flag manual CHANGELOG edits. The changelog is generated from conventional commits during the release process.
@@ -69,8 +65,8 @@ If `package.json` (or equivalent manifest) is modified but the lock file is not 
 
 ### Testing
 
-- **Adequate coverage.** Tests should exercise meaningful behavior: decision branches, edge cases, error paths, and integration boundaries. Flag PRs that add non-trivial logic without corresponding tests.
-- **No trivial tests.** Flag tests that assert only the obvious (e.g. testing that a constant equals itself, that a constructor sets a field, or that a mock returns what it was configured to return). Tests should prove behavior, not restate implementation.
+- **Missing tests.** Never ask for a test only because a module, a branch or a line has none. Ask for one when you can name the bug that would ship and the harm it would do (lost data, leaked access or secrets, wrong money, a broken upgrade, a silent failure), and the compiler, lint, the unused-code check or the build can't catch it. If a lint rule, a stricter type or a schema could catch it, suggest that instead.
+- **Tests to delete.** Flag a test for a bug that another check or another test already catches, and one that makes someone maintain the same content in two places: the wording of a text, or a declared constant, default or list. Flag a test whose mock only returns what it was told to.
 - **Table-driven cases.** When the same logic is tested with multiple inputs, suggest table-driven patterns over copy-pasted test blocks.
 
 ### Style

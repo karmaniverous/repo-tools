@@ -12,10 +12,13 @@ const levelBlock = (config: Linter.Config[]): Linter.Config => {
 };
 
 /** What ESLint applies to a file under the preset. */
-const resolvedConfig = async (file: string) => {
+const resolvedConfig = async (
+  file: string,
+  options?: Parameters<typeof createEslintConfig>[0],
+) => {
   const eslint = new ESLint({
     overrideConfigFile: true,
-    overrideConfig: createEslintConfig(),
+    overrideConfig: createEslintConfig(options),
   });
   return (await eslint.calculateConfigForFile(file)) as {
     rules: Partial<Record<string, [number, ...unknown[]]>>;
@@ -102,6 +105,17 @@ describe('createEslintConfig', () => {
     expect(rules['vitest/no-disabled-tests']?.[0]).toBe(severity);
   });
 
+  it('makes tests say why they exist only when asked to, and nothing but tests', async () => {
+    const on = { justifyTests: {} };
+    const severity = async (file: string, options?: typeof on) =>
+      (await resolvedConfig(file, options)).rules[
+        'repo-tools/justify-tests'
+      ]?.[0];
+    expect(await severity('src/a.test.ts', on)).toBe(2);
+    expect(await severity('src/a.ts', on)).toBeUndefined();
+    expect(await severity('src/a.test.ts')).toBeUndefined();
+  });
+
   it('limits code lines when maxLines is set', () => {
     expect(levelBlock(createEslintConfig({ maxLines: 300 })).rules).toEqual(
       expect.objectContaining({
@@ -139,6 +153,7 @@ describe('createEslintConfig', () => {
 
   it.each([
     [{ maxLines: 0 }, /maxLines/],
+    [{ justifyTests: { harms: { access: 'x' } } }, /already a shared harm/],
     [{ rules: { x: {} } }, /a rule entry/],
     [{ rules: { x: 'warn' } }, /a rule entry/],
     [{ rules: { x: 1 } }, /a rule entry/],

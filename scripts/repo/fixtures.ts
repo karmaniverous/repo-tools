@@ -66,6 +66,20 @@ export const libraryRepo: RepoFiles = {
   },
   'README.md': '# widget\n',
   ...source('next'),
+  // The compiler knows `harm` only through the preset's types, so this file
+  // fails the repo's typecheck if the tarball loses them.
+  'src/reason.test.ts': `import { expect, it } from 'vitest';
+
+import { next } from './index';
+
+it(
+  'says why it exists',
+  { meta: { harm: 'silent-failure', catches: 'a sum that is off by one' } },
+  () => {
+    expect(next(2)).toBe(3);
+  },
+);
+`,
 };
 
 /**

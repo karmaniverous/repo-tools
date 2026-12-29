@@ -7,6 +7,8 @@
  *
  * @module
  */
+import './testMeta.ts';
+
 import {
   configDefaults,
   defineConfig,
