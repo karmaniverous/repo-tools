@@ -78,7 +78,7 @@ The tools are peers: a repo installs `eslint`, `typescript`, `vitest`, `@vitest/
 | TypeScript | `tsconfig/base.json`, plus `library.json`, `service.json` and `app.json` (JSX and the DOM) to compose after it | `tsconfig.json`: `extends`, `include` |
 | TypeDoc | `typedoc/base.json`, with no paths: leaves out what a page marks with `<!-- TYPEDOC_EXCLUDE -->` … `<!-- /TYPEDOC_EXCLUDE -->`, shows each published package's current release under the home page's title, and [wants a comment on everything exported](#documented-properties) | `typedoc.json` at the root: `extends`, `entryPoints`, `out` |
 | Prettier | `@karmaniverous/repo-tools/prettier`: single quotes, and Markdown paragraphs on one line | `"prettier": "@karmaniverous/repo-tools/prettier"` in `package.json` |
-| ESLint | `createEslintConfig()`: every strict and stylistic type-checked TypeScript rule except `no-non-null-assertion`, no [unchecked type assertions](#type-assertions), TSDoc syntax, sorted imports, Prettier, Vitest rules for tests, every finding an error; options `maxLines` (code lines, not counting blanks and comments), [`justifyTests`](#tests), `ignores`, `rules` (`error` or `off`), `tsconfigRootDir` | `eslint.config.ts` |
+| ESLint | `createEslintConfig()`: every strict and stylistic type-checked TypeScript rule except `no-non-null-assertion`, no [unchecked type assertions](#type-assertions), TSDoc syntax, sorted imports, Prettier, Vitest rules for tests, every finding an error; options `maxLines` (code lines, not counting blanks and comments), [`justifyTests`](#tests), [`markdownLinks`, `skills`](#instead-of-tests), `ignores`, `rules` (`error` or `off`), `tsconfigRootDir` | `eslint.config.ts` |
 | Vitest | `createVitestConfig({ root })`: V8 coverage over `src/` when asked for, with `npx vitest run --coverage`; no tests from `dist/` or `.rollup.cache/`; 30 seconds for a test, a hook and the shutdown, and 10 for `expect.poll`; jsdom for an `app`; any Vitest config merges over it | `vitest.config.ts` |
 | Rollup | `createRollupConfig({ entries, bin, plugins })`: ESM and `.d.ts` per entry, a CLI with a shebang per `bin` (`dist/cli/<name>/index.js`), dependencies and peers external; `plugins`, a function, adds the package's own to each JavaScript build | `rollup.config.ts` |
 | knip | `createKnipConfig({ root, overrides })`: a workspace per package, entries and project files found by layout, an export used only in its own file accepted; `overrides` merge per workspace directory | `knip.config.ts` |
@@ -117,6 +117,17 @@ Give the value its type instead: `const x: T = { … }`, `satisfies T`, a factor
 ### Tests
 
 With `createEslintConfig({ justifyTests: true })`, ESLint refuses a test that doesn't say in its `meta` which harm it prevents and which bug it catches. [Tests in a repo that uses repo-tools](https://github.com/karmaniverous/repo-tools/blob/main/guides/tests.md) has the details, and how a repo adds harms, in its `AGENTS.md`, and rules of its own.
+
+### Instead of tests
+
+Four checks take the place of whole kinds of test. Each is off until a repo turns it on; [the guide](https://github.com/karmaniverous/repo-tools/blob/main/guides/tests.md#checks-that-replace-tests) shows how.
+
+| Check | Replaces tests that |
+| --- | --- |
+| `repo-tools check-generated` runs the repo's `generate` script and fails when that changes a file | a generated file is current |
+| `writeDeclarations()` writes a module's schemas, constants and export names to a file, for `generate` to call | a limit, default, list or table is what it is |
+| `createEslintConfig({ markdownLinks: true })` | links between Markdown files, and to their headings, work |
+| `createEslintConfig({ skills: { maxDescription, maxLength } })` | each `SKILL.md` has front matter that an agent can read, is named after its folder, and isn't too long |
 
 ## Scripts
 

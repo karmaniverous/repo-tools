@@ -1,6 +1,6 @@
 /**
  * Builds the `repo-tools` command-line program: `sync [--check]`,
- * `pack-check`, and the release commands `changelog`, `check-siblings` and
+ * `check-generated`, `pack-check`, and the release commands `changelog`, `check-siblings` and
  * `plugin-version`, with any extensions an extender passes layered after
  * `repo-tools`' own templates.
  *
@@ -9,6 +9,7 @@
 import { Command, Option } from '@commander-js/extra-typings';
 
 import { version as ownVersion } from '../../../package.json';
+import { checkGenerated } from '../../generated/checkGenerated.ts';
 import { packCheckRepo } from '../../pack/packCheck.ts';
 import { writeChangelog } from '../../release/changelog.ts';
 import {
@@ -73,6 +74,22 @@ export const createProgram = ({
         const report = await syncRepo({ check, extensions });
         process.stdout.write(`${formatSync(report, check, name)}\n`);
         return report.ok;
+      }),
+    );
+  program
+    .command('check-generated')
+    .description(
+      "Run the generate script of the repo in the current directory, and fail when it changed a file: that file wasn't current.",
+    )
+    .action(() =>
+      guarded(async () => {
+        const changed = await checkGenerated('.');
+        process.stdout.write(
+          changed.length === 0
+            ? 'check-generated: every generated file is current\n'
+            : `check-generated: npm run generate changed these files; review and commit them:\n${changed.map((file) => `  ${file}\n`).join('')}`,
+        );
+        return changed.length === 0;
       }),
     );
   program

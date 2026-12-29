@@ -41,6 +41,83 @@ A `describe` with both fields speaks for every test in it, also for a hundred th
 
 In a repo without `justifyTests`, give the harm and the bug of each new test in the pull request.
 
+## Checks that replace tests
+
+Each of these is off until the repo turns it on.
+
+### Generated files
+
+Give the root a `generate` script that writes every generated file, and check it in `verify:repo`:
+
+```json
+{
+  "scripts": {
+    "generate": "tsx scripts/write-declarations.ts",
+    "verify:repo": "repo-tools check-generated"
+  }
+}
+```
+
+In a repo with workspaces, the root's is `npm run generate --workspaces --if-present`, and each package has its own. `check-generated` runs it, names the files that it changed or added, and fails if there are any. They are current from then on: review and commit them. It sees only files that git doesn't ignore, so a generated file has to be committed, and it has to come out the same on every machine: no dates, no absolute paths.
+
+### Settings, limits and tables
+
+A test that a default is 30 repeats the default. Write what the code declares to a file instead, so that every change to it shows in the pull request:
+
+```ts
+// scripts/write-declarations.ts
+import { writeDeclarations } from '@karmaniverous/repo-tools';
+
+import * as core from '../src/index.ts';
+
+await writeDeclarations('declarations.json', core);
+```
+
+The file has every Zod schema as JSON Schema, with its limits and defaults, every constant, list and table, and the name of every export except types. Pass only what isn't in another generated file already.
+
+- Nothing fails when a declaration changes: whoever reviews the pull request sees the line and judges it. A declaration that alone decides access, secrets, deleting data or a live system still needs a test of what it does.
+- A schema's own code, such as `refine` and `transform`, isn't in the file. It needs a test if you would mind its bug.
+
+### Documents
+
+`markdownLinks: true` in `createEslintConfig` checks every link from a Markdown file to another file, and to a heading in either. It doesn't open web addresses, and skips a link with a part to fill in, such as `{name}.md` or `$DIR/a.md`.
+
+`skills: {}` checks each `SKILL.md`: front matter in valid YAML, with a `description` and a `name` that is the folder's. `maxDescription` and `maxLength` limit the characters of the description and of the file.
+
+For words that must not appear, such as a private path, ESLint's own `no-restricted-syntax` works on Markdown once either option is on:
+
+```ts
+{
+  files: ['skills/**/*.md'],
+  rules: {
+    'no-restricted-syntax': [
+      'error',
+      // \u002F is a slash, which a selector's regex can't hold.
+      { selector: '[value=/\\u002Fsrv\\u002F/]', message: 'No private paths.' },
+    ],
+  },
+}
+```
+
+### Imports
+
+To say what a folder may import, turn ESLint's own rule around: refuse whatever isn't on the list.
+
+```ts
+{
+  files: ['src/browser/**/*.ts'],
+  ignores: ['**/*.test.ts'],
+  rules: {
+    '@typescript-eslint/no-restricted-imports': [
+      'error',
+      { patterns: [{ regex: '^(?!(\\./.*|zod)$)', message: 'Only zod: this runs in a browser.' }] },
+    ],
+  },
+}
+```
+
+Where the list allows only files that the same block covers, it holds for everything the folder reaches, not only for what it names itself. The rule doesn't see `import()`: add a `no-restricted-syntax` selector, `ImportExpression`, where that matters.
+
 ## Deleting tests
 
 A deleted test may have been the only one to catch a bug you would mind. Where the tests to delete touch a harm on the list, put the bug they caught into the code and run what is left. If nothing fails, keep one test for it, at least until a person approves a rule that replaces it. Have someone other than the author of the deletion look for such bugs as well.

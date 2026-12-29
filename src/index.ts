@@ -1,7 +1,7 @@
 /**
  * `@karmaniverous/repo-tools`: shared tooling for karmaniverous repos. It
  * detects a repo's shape and each package's kinds, `bin` and template
- * status, syncs the shared files (`sync`, `sync --check`), with an extension
+ * status, writes what a module declares to a file, syncs the shared files (`sync`, `sync --check`), with an extension
  * API for packages that layer their own templates, and proves what a package
  * publishes (the pack check).
  *
@@ -23,6 +23,7 @@ export {
   type Shape,
   shapeSchema,
 } from './detect/schema.ts';
+export { writeDeclarations } from './generated/declarations.ts';
 export {
   packCheck,
   type PackCheckOptions,
