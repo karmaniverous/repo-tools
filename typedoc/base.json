@@ -1,5 +1,6 @@
 {
   "$schema": "https://typedoc.org/schema.json",
+  "favicon": "./favicon.ico",
   "plugin": [
     "typedoc-plugin-mdn-links",
     "typedoc-plugin-replace-text",
